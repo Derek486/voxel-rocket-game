@@ -1,0 +1,496 @@
+Blender 5.2.2 LTS (hash d13f752e3b9c built 2026-10-13 09:33:20)
+[ALSOFT] (EE) Failed to connect PipeWire event context (errno: 1)
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:45: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat=bpy.data.materials.new(name); mat.use_nodes=True
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:211: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:225: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  scene.world.use_nodes=True; scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.18,.23,.32,1); scene.world.node_tree.nodes['Background'].inputs[1].default_value=.45
+
+FBX export starting... '/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/variantes/01_Ligera/CoheteVoxel.fbx'
+export finished in 0.0641 sec.
+INFO Draco is available, use library at /usr/lib/blender/5.2/scripts/addons_core/io_scene_gltf2/libbf_intern_draco_bridge.so
+ERROR MeshOptimizer is not available because library could not be found at /usr/lib/blender/5.2/scripts/addons_core/io_scene_gltf2/libbf_intern_meshopt_bridge.so
+18:33:37 | INFO: Starting glTF 2.0 export
+18:33:37 | INFO: Extracting primitive: 01_Fuselage_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 02_Cabin_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 03_Window_Front_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 03_Window_Left_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 03_Window_Rear_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 03_Window_Right_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 04_Nose_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 05_Antenna_Mesh
+18:33:37 | INFO: Primitives created: 2
+18:33:37 | INFO: Extracting primitive: 10_Booster_FL_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 11_Nozzle_FL_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 12_Core_FL_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 10_Booster_FR_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 11_Nozzle_FR_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 12_Core_FR_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 10_Booster_RL_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 11_Nozzle_RL_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 12_Core_RL_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 10_Booster_RR_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 11_Nozzle_RR_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 12_Core_RR_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 20_Fin_Front_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 20_Fin_Left_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 20_Fin_Rear_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 20_Fin_Right_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 21_Hinge_Front_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 21_Hinge_Left_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 21_Hinge_Rear_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 21_Hinge_Right_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 30_ServicePanel_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 31_Vents_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 32_Latch_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 33_RearSpine_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Extracting primitive: 34_RearClips_Mesh
+18:33:37 | INFO: Primitives created: 1
+18:33:37 | INFO: Finished glTF 2.0 export in 0.09095597267150879 s
+
+Info: Saved as "CoheteVoxel.blend"
+Info: Saved as "CoheteVoxel.blend"
+VX_BUILD_OK {"total_vertices": 982, "total_triangles": 1438, "dimensions_m": [1.495, 1.495, 3.77]}
+FBX version: 7400
+18:33:38 | INFO: Data are loaded, start creating Blender stuff
+18:33:38 | INFO: Blender create Mesh node 01_Fuselage_Mesh
+18:33:38 | INFO: Blender create Mesh node 02_Cabin_Mesh
+18:33:38 | INFO: Blender create Mesh node 03_Window_Front_Mesh
+18:33:38 | INFO: Blender create Mesh node 03_Window_Left_Mesh
+18:33:38 | INFO: Blender create Mesh node 03_Window_Rear_Mesh
+18:33:38 | INFO: Blender create Mesh node 03_Window_Right_Mesh
+18:33:38 | INFO: Blender create Mesh node 04_Nose_Mesh
+18:33:38 | INFO: Blender create Mesh node 05_Antenna_Mesh
+18:33:38 | INFO: Blender create Mesh node 10_Booster_FL_Mesh
+18:33:38 | INFO: Blender create Mesh node 11_Nozzle_FL_Mesh
+18:33:38 | INFO: Blender create Mesh node 12_Core_FL_Mesh
+18:33:38 | INFO: Blender create Mesh node 10_Booster_FR_Mesh
+18:33:38 | INFO: Blender create Mesh node 11_Nozzle_FR_Mesh
+18:33:38 | INFO: Blender create Mesh node 12_Core_FR_Mesh
+18:33:38 | INFO: Blender create Mesh node 10_Booster_RL_Mesh
+18:33:38 | INFO: Blender create Mesh node 11_Nozzle_RL_Mesh
+18:33:38 | INFO: Blender create Mesh node 12_Core_RL_Mesh
+18:33:38 | INFO: Blender create Mesh node 10_Booster_RR_Mesh
+18:33:38 | INFO: Blender create Mesh node 11_Nozzle_RR_Mesh
+18:33:38 | INFO: Blender create Mesh node 12_Core_RR_Mesh
+18:33:38 | INFO: Blender create Mesh node 20_Fin_Front_Mesh
+18:33:38 | INFO: Blender create Mesh node 20_Fin_Left_Mesh
+18:33:38 | INFO: Blender create Mesh node 20_Fin_Rear_Mesh
+18:33:38 | INFO: Blender create Mesh node 20_Fin_Right_Mesh
+18:33:38 | INFO: Blender create Mesh node 21_Hinge_Front_Mesh
+18:33:38 | INFO: Blender create Mesh node 21_Hinge_Left_Mesh
+18:33:38 | INFO: Blender create Mesh node 21_Hinge_Rear_Mesh
+18:33:38 | INFO: Blender create Mesh node 21_Hinge_Right_Mesh
+18:33:38 | INFO: Blender create Mesh node 30_ServicePanel_Mesh
+18:33:38 | INFO: Blender create Mesh node 31_Vents_Mesh
+18:33:38 | INFO: Blender create Mesh node 32_Latch_Mesh
+18:33:38 | INFO: Blender create Mesh node 33_RearSpine_Mesh
+18:33:38 | INFO: Blender create Mesh node 34_RearClips_Mesh
+18:33:38 | INFO: glTF import finished in 0.04s
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:45: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat=bpy.data.materials.new(name); mat.use_nodes=True
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:211: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:225: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  scene.world.use_nodes=True; scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.18,.23,.32,1); scene.world.node_tree.nodes['Background'].inputs[1].default_value=.45
+VX_VALIDATION_OK {"fbx": {"mesh_objects": 33, "triangles": 1438, "dimensions_m": [1.4950000047683716, 1.4950001239776611, 3.7699997881950225], "positive_signed_volumes": true, "UVs": true, "component_names_and_hierarchy": true, "no_studio_objects": true}, "glb": {"mesh_objects": 33, "triangles": 1438, "dimensions_m": [1.4950000047683716, 1.4950000047683716, 3.7699997425079346], "positive_signed_volumes": true, "UVs": true, "component_names_and_hierarchy": true, "no_studio_objects": true, "nearest_sampler": true, "embedded_texture": true}, "status": "PASS"}
+
+FBX export starting... '/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/variantes/02_Actual/CoheteVoxel.fbx'
+export finished in 0.0506 sec.
+18:33:38 | INFO: Starting glTF 2.0 export
+18:33:38 | INFO: Extracting primitive: 01_Fuselage_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 02_Cabin_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 03_Window_Front_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 03_Window_Left_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 03_Window_Rear_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 03_Window_Right_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 04_Nose_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 05_Antenna_Mesh
+18:33:38 | INFO: Primitives created: 2
+18:33:38 | INFO: Extracting primitive: 10_Booster_FL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 11_Nozzle_FL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 12_Core_FL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 10_Booster_FR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 11_Nozzle_FR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 12_Core_FR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 10_Booster_RL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 11_Nozzle_RL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 12_Core_RL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 10_Booster_RR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 11_Nozzle_RR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 12_Core_RR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 20_Fin_Front_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 20_Fin_Left_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 20_Fin_Rear_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 20_Fin_Right_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 21_Hinge_Front_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 21_Hinge_Left_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 21_Hinge_Rear_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 21_Hinge_Right_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 30_ServicePanel_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 31_Vents_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 32_Latch_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 33_RearSpine_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 34_RearClips_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Finished glTF 2.0 export in 0.04603934288024902 s
+
+Info: Saved as "CoheteVoxel.blend"
+Info: Saved as "CoheteVoxel.blend"
+VX_BUILD_OK {"total_vertices": 1708, "total_triangles": 2704, "dimensions_m": [1.89, 1.89, 4.41]}
+FBX version: 7400
+18:33:38 | INFO: Data are loaded, start creating Blender stuff
+18:33:38 | INFO: Blender create Mesh node 01_Fuselage_Mesh
+18:33:38 | INFO: Blender create Mesh node 02_Cabin_Mesh
+18:33:38 | INFO: Blender create Mesh node 03_Window_Front_Mesh
+18:33:38 | INFO: Blender create Mesh node 03_Window_Left_Mesh
+18:33:38 | INFO: Blender create Mesh node 03_Window_Rear_Mesh
+18:33:38 | INFO: Blender create Mesh node 03_Window_Right_Mesh
+18:33:38 | INFO: Blender create Mesh node 04_Nose_Mesh
+18:33:38 | INFO: Blender create Mesh node 05_Antenna_Mesh
+18:33:38 | INFO: Blender create Mesh node 10_Booster_FL_Mesh
+18:33:38 | INFO: Blender create Mesh node 11_Nozzle_FL_Mesh
+18:33:38 | INFO: Blender create Mesh node 12_Core_FL_Mesh
+18:33:38 | INFO: Blender create Mesh node 10_Booster_FR_Mesh
+18:33:38 | INFO: Blender create Mesh node 11_Nozzle_FR_Mesh
+18:33:38 | INFO: Blender create Mesh node 12_Core_FR_Mesh
+18:33:38 | INFO: Blender create Mesh node 10_Booster_RL_Mesh
+18:33:38 | INFO: Blender create Mesh node 11_Nozzle_RL_Mesh
+18:33:38 | INFO: Blender create Mesh node 12_Core_RL_Mesh
+18:33:38 | INFO: Blender create Mesh node 10_Booster_RR_Mesh
+18:33:38 | INFO: Blender create Mesh node 11_Nozzle_RR_Mesh
+18:33:38 | INFO: Blender create Mesh node 12_Core_RR_Mesh
+18:33:38 | INFO: Blender create Mesh node 20_Fin_Front_Mesh
+18:33:38 | INFO: Blender create Mesh node 20_Fin_Left_Mesh
+18:33:38 | INFO: Blender create Mesh node 20_Fin_Rear_Mesh
+18:33:38 | INFO: Blender create Mesh node 20_Fin_Right_Mesh
+18:33:38 | INFO: Blender create Mesh node 21_Hinge_Front_Mesh
+18:33:38 | INFO: Blender create Mesh node 21_Hinge_Left_Mesh
+18:33:38 | INFO: Blender create Mesh node 21_Hinge_Rear_Mesh
+18:33:38 | INFO: Blender create Mesh node 21_Hinge_Right_Mesh
+18:33:38 | INFO: Blender create Mesh node 30_ServicePanel_Mesh
+18:33:38 | INFO: Blender create Mesh node 31_Vents_Mesh
+18:33:38 | INFO: Blender create Mesh node 32_Latch_Mesh
+18:33:38 | INFO: Blender create Mesh node 33_RearSpine_Mesh
+18:33:38 | INFO: Blender create Mesh node 34_RearClips_Mesh
+18:33:38 | INFO: glTF import finished in 0.05s
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:45: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat=bpy.data.materials.new(name); mat.use_nodes=True
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:211: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:225: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  scene.world.use_nodes=True; scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.18,.23,.32,1); scene.world.node_tree.nodes['Background'].inputs[1].default_value=.45
+VX_VALIDATION_OK {"fbx": {"mesh_objects": 33, "triangles": 2704, "dimensions_m": [1.8899999856948853, 1.8900001049041748, 4.40999992062671], "positive_signed_volumes": true, "UVs": true, "component_names_and_hierarchy": true, "no_studio_objects": true}, "glb": {"mesh_objects": 33, "triangles": 2704, "dimensions_m": [1.8899999856948853, 1.8899999856948853, 4.409999862313271], "positive_signed_volumes": true, "UVs": true, "component_names_and_hierarchy": true, "no_studio_objects": true, "nearest_sampler": true, "embedded_texture": true}, "status": "PASS"}
+
+FBX export starting... '/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/variantes/03_Expedicion/CoheteVoxel.fbx'
+export finished in 0.0544 sec.
+18:33:38 | INFO: Starting glTF 2.0 export
+18:33:38 | INFO: Extracting primitive: 01_Fuselage_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 02_Cabin_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 03_Window_Front_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 03_Window_Left_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 03_Window_Rear_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 03_Window_Right_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 04_Nose_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 05_Antenna_Mesh
+18:33:38 | INFO: Primitives created: 2
+18:33:38 | INFO: Extracting primitive: 10_Booster_FL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 11_Nozzle_FL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 12_Core_FL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 10_Booster_FR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 11_Nozzle_FR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 12_Core_FR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 10_Booster_RL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 11_Nozzle_RL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 12_Core_RL_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 10_Booster_RR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 11_Nozzle_RR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 12_Core_RR_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 20_Fin_Front_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 20_Fin_Left_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 20_Fin_Rear_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 20_Fin_Right_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 21_Hinge_Front_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 21_Hinge_Left_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 21_Hinge_Rear_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 21_Hinge_Right_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 30_ServicePanel_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 31_Vents_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 32_Latch_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 33_RearSpine_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Extracting primitive: 34_RearClips_Mesh
+18:33:38 | INFO: Primitives created: 1
+18:33:38 | INFO: Finished glTF 2.0 export in 0.05700182914733887 s
+
+Info: Saved as "CoheteVoxel.blend"
+Info: Saved as "CoheteVoxel.blend"
+VX_BUILD_OK {"total_vertices": 2251, "total_triangles": 3574, "dimensions_m": [2.17, 2.17, 4.83]}
+FBX version: 7400
+18:33:39 | INFO: Data are loaded, start creating Blender stuff
+18:33:39 | INFO: Blender create Mesh node 01_Fuselage_Mesh
+18:33:39 | INFO: Blender create Mesh node 02_Cabin_Mesh
+18:33:39 | INFO: Blender create Mesh node 03_Window_Front_Mesh
+18:33:39 | INFO: Blender create Mesh node 03_Window_Left_Mesh
+18:33:39 | INFO: Blender create Mesh node 03_Window_Rear_Mesh
+18:33:39 | INFO: Blender create Mesh node 03_Window_Right_Mesh
+18:33:39 | INFO: Blender create Mesh node 04_Nose_Mesh
+18:33:39 | INFO: Blender create Mesh node 05_Antenna_Mesh
+18:33:39 | INFO: Blender create Mesh node 10_Booster_FL_Mesh
+18:33:39 | INFO: Blender create Mesh node 11_Nozzle_FL_Mesh
+18:33:39 | INFO: Blender create Mesh node 12_Core_FL_Mesh
+18:33:39 | INFO: Blender create Mesh node 10_Booster_FR_Mesh
+18:33:39 | INFO: Blender create Mesh node 11_Nozzle_FR_Mesh
+18:33:39 | INFO: Blender create Mesh node 12_Core_FR_Mesh
+18:33:39 | INFO: Blender create Mesh node 10_Booster_RL_Mesh
+18:33:39 | INFO: Blender create Mesh node 11_Nozzle_RL_Mesh
+18:33:39 | INFO: Blender create Mesh node 12_Core_RL_Mesh
+18:33:39 | INFO: Blender create Mesh node 10_Booster_RR_Mesh
+18:33:39 | INFO: Blender create Mesh node 11_Nozzle_RR_Mesh
+18:33:39 | INFO: Blender create Mesh node 12_Core_RR_Mesh
+18:33:39 | INFO: Blender create Mesh node 20_Fin_Front_Mesh
+18:33:39 | INFO: Blender create Mesh node 20_Fin_Left_Mesh
+18:33:39 | INFO: Blender create Mesh node 20_Fin_Rear_Mesh
+18:33:39 | INFO: Blender create Mesh node 20_Fin_Right_Mesh
+18:33:39 | INFO: Blender create Mesh node 21_Hinge_Front_Mesh
+18:33:39 | INFO: Blender create Mesh node 21_Hinge_Left_Mesh
+18:33:39 | INFO: Blender create Mesh node 21_Hinge_Rear_Mesh
+18:33:39 | INFO: Blender create Mesh node 21_Hinge_Right_Mesh
+18:33:39 | INFO: Blender create Mesh node 30_ServicePanel_Mesh
+18:33:39 | INFO: Blender create Mesh node 31_Vents_Mesh
+18:33:39 | INFO: Blender create Mesh node 32_Latch_Mesh
+18:33:39 | INFO: Blender create Mesh node 33_RearSpine_Mesh
+18:33:39 | INFO: Blender create Mesh node 34_RearClips_Mesh
+18:33:39 | INFO: glTF import finished in 0.05s
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:45: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat=bpy.data.materials.new(name); mat.use_nodes=True
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:211: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate.py:225: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  scene.world.use_nodes=True; scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.18,.23,.32,1); scene.world.node_tree.nodes['Background'].inputs[1].default_value=.45
+VX_VALIDATION_OK {"fbx": {"mesh_objects": 33, "triangles": 3574, "dimensions_m": [2.1700000762939453, 2.170000195503235, 4.830000026722978], "positive_signed_volumes": true, "UVs": true, "component_names_and_hierarchy": true, "no_studio_objects": true}, "glb": {"mesh_objects": 33, "triangles": 3574, "dimensions_m": [2.1700000762939453, 2.1700000762939453, 4.829999938607216], "positive_signed_volumes": true, "UVs": true, "component_names_and_hierarchy": true, "no_studio_objects": true, "nearest_sampler": true, "embedded_texture": true}, "status": "PASS"}
+
+FBX export starting... '/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/variantes/04_Robusta/CoheteVoxel.fbx'
+export finished in 0.0960 sec.
+18:33:39 | INFO: Starting glTF 2.0 export
+18:33:39 | INFO: Extracting primitive: 01_Fuselage_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 02_Cabin_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 03_Window_Front_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 03_Window_Left_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 03_Window_Rear_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 03_Window_Right_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 04_Nose_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 05_Antenna_Mesh
+18:33:39 | INFO: Primitives created: 2
+18:33:39 | INFO: Extracting primitive: 06_Braces_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 10_Booster_FL_Mesh
+18:33:39 | INFO: Primitives created: 2
+18:33:39 | INFO: Extracting primitive: 11_Nozzle_FL_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 12_Core_FL_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 10_Booster_FR_Mesh
+18:33:39 | INFO: Primitives created: 2
+18:33:39 | INFO: Extracting primitive: 11_Nozzle_FR_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 12_Core_FR_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 10_Booster_RL_Mesh
+18:33:39 | INFO: Primitives created: 2
+18:33:39 | INFO: Extracting primitive: 11_Nozzle_RL_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 12_Core_RL_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 10_Booster_RR_Mesh
+18:33:39 | INFO: Primitives created: 2
+18:33:39 | INFO: Extracting primitive: 11_Nozzle_RR_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 12_Core_RR_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 20_Fin_Front_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 20_Fin_Left_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 20_Fin_Rear_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 20_Fin_Right_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 21_Hinge_Front_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 21_Hinge_Left_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 21_Hinge_Rear_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 21_Hinge_Right_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 30_ServicePanel_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 31_Vents_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 32_Latch_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 33_RearSpine_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 34_RearClips_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Extracting primitive: 35_ArmorRails_Mesh
+18:33:39 | INFO: Primitives created: 1
+18:33:39 | INFO: Finished glTF 2.0 export in 0.0587005615234375 s
+
+Info: Saved as "CoheteVoxel.blend"
+Info: Saved as "CoheteVoxel.blend"
+VX_BUILD_OK {"total_vertices": 4106, "total_triangles": 6682, "dimensions_m": [2.625, 2.625, 5.775]}
+FBX version: 7400
+18:33:39 | INFO: Data are loaded, start creating Blender stuff
+18:33:39 | INFO: Blender create Mesh node 01_Fuselage_Mesh
+18:33:39 | INFO: Blender create Mesh node 02_Cabin_Mesh
+18:33:39 | INFO: Blender create Mesh node 03_Window_Front_Mesh
+18:33:39 | INFO: Blender create Mesh node 03_Window_Left_Mesh
+18:33:39 | INFO: Blender create Mesh node 03_Window_Rear_Mesh
+18:33:39 | INFO: Blender create Mesh node 03_Window_Right_Mesh
+18:33:39 | INFO: Blender create Mesh node 04_Nose_Mesh
+18:33:39 | INFO: Blender create Mesh node 05_Antenna_Mesh
+18:33:39 | INFO: Blender create Mesh node 06_Braces_Mesh
+18:33:39 | INFO: Blender create Mesh node 10_Booster_FL_Mesh
+18:33:39 | INFO: Blender create Mesh node 11_Nozzle_FL_Mesh
+18:33:39 | INFO: Blender create Mesh node 12_Core_FL_Mesh
+18:33:39 | INFO: Blender create Mesh node 10_Booster_FR_Mesh
+18:33:39 | INFO: Blender create Mesh node 11_Nozzle_FR_Mesh
+18:33:39 | INFO: Blender create Mesh node 12_Core_FR_Mesh
+18:33:39 | INFO: Blender create Mesh node 10_Booster_RL_Mesh
+18:33:39 | INFO: Blender create Mesh node 11_Nozzle_RL_Mesh
+18:33:39 | INFO: Blender create Mesh node 12_Core_RL_Mesh
+18:33:39 | INFO: Blender create Mesh node 10_Booster_RR_Mesh
+18:33:39 | INFO: Blender create Mesh node 11_Nozzle_RR_Mesh
+18:33:39 | INFO: Blender create Mesh node 12_Core_RR_Mesh
+18:33:39 | INFO: Blender create Mesh node 20_Fin_Front_Mesh
+18:33:39 | INFO: Blender create Mesh node 20_Fin_Left_Mesh
+18:33:39 | INFO: Blender create Mesh node 20_Fin_Rear_Mesh
+18:33:39 | INFO: Blender create Mesh node 20_Fin_Right_Mesh
+18:33:39 | INFO: Blender create Mesh node 21_Hinge_Front_Mesh
+18:33:39 | INFO: Blender create Mesh node 21_Hinge_Left_Mesh
+18:33:39 | INFO: Blender create Mesh node 21_Hinge_Rear_Mesh
+18:33:39 | INFO: Blender create Mesh node 21_Hinge_Right_Mesh
+18:33:39 | INFO: Blender create Mesh node 30_ServicePanel_Mesh
+18:33:39 | INFO: Blender create Mesh node 31_Vents_Mesh
+18:33:39 | INFO: Blender create Mesh node 32_Latch_Mesh
+18:33:39 | INFO: Blender create Mesh node 33_RearSpine_Mesh
+18:33:39 | INFO: Blender create Mesh node 34_RearClips_Mesh
+18:33:39 | INFO: Blender create Mesh node 35_ArmorRails_Mesh
+18:33:39 | INFO: glTF import finished in 0.06s
+00:03.086  blend            | Read blend: "/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/variantes/02_Actual/CoheteVoxel.blend"
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate_variants.py:59: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m=bpy.data.materials.new(name);m.use_nodes=True
+/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/scripts/generate_variants.py:72: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  scene.world.use_nodes=True;bg=scene.world.node_tree.nodes.get('Background');bg.inputs[0].default_value=(.18,.23,.3,1);bg.inputs[1].default_value=.5
+00:55.004  render           | Saved: '/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/variantes/renders/isometrica.png'
+01:15.948  render           | Saved: '/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/variantes/renders/frontal.png'
+02:08.777  render           | Saved: '/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/variantes/renders/superior.png'
+VX_VALIDATION_OK {"fbx": {"mesh_objects": 35, "triangles": 6682, "dimensions_m": [2.6250001192092896, 2.625000238418579, 5.775000734180551], "positive_signed_volumes": true, "UVs": true, "component_names_and_hierarchy": true, "no_studio_objects": true}, "glb": {"mesh_objects": 35, "triangles": 6682, "dimensions_m": [2.6250001192092896, 2.6250001192092896, 5.77500057220459], "positive_signed_volumes": true, "UVs": true, "component_names_and_hierarchy": true, "no_studio_objects": true, "nearest_sampler": true, "embedded_texture": true}, "status": "PASS"}
+Info: Saved as "CoheteVoxel_Variantes.blend"
+Info: Saved as "CoheteVoxel.blend"
+Info: Saved as "CoheteVoxel_Variantes.blend"
+Info: Saved as "CoheteVoxel.blend"
+VX_VARIANTS_OK [{"id": "ligera", "folder": "01_Ligera", "label": "01 / LIGERA", "blender": "variantes/01_Ligera/CoheteVoxel.blend", "x_m": -4.8, "voxel_size_m": 0.065, "dimensions_m": [1.495, 1.495, 3.77], "triangles": 1438, "pieces": 33}, {"id": "actual", "folder": "02_Actual", "label": "02 / ACTUAL", "blender": "variantes/02_Actual/CoheteVoxel.blend", "x_m": -1.6, "voxel_size_m": 0.07, "dimensions_m": [1.89, 1.89, 4.41], "triangles": 2704, "pieces": 33}, {"id": "expedicion", "folder": "03_Expedicion", "label": "03 / EXPEDICION", "blender": "variantes/03_Expedicion/CoheteVoxel.blend", "x_m": 1.6, "voxel_size_m": 0.07, "dimensions_m": [2.17, 2.17, 4.83], "triangles": 3574, "pieces": 33}, {"id": "robusta", "folder": "04_Robusta", "label": "04 / ROBUSTA", "blender": "variantes/04_Robusta/CoheteVoxel.blend", "x_m": 5.0, "voxel_size_m": 0.075, "dimensions_m": [2.625, 2.625, 5.775], "triangles": 6682, "pieces": 35}]
+pa_write() failed while trying to wake up the mainloop: Operation not permitted

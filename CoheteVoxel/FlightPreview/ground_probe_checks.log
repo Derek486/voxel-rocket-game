@@ -1,0 +1,6 @@
+PASS physical feet start near platform
+PASS airborne probe follows Rigidbody instead of stale launch renderer
+PASS stale grounded state cannot block steering at altitude
+PASS probe uses actual body rotation
+PASS probe tracks lateral physical pose
+GROUND_PROBE_CHECKS_PASS 5

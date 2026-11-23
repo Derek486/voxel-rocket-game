@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "assets": [
+    {
+      "asset": "Assets/Escenas/SampleScene.unity",
+      "convex_mesh_colliders": 6,
+      "disabled_box_templates": 6,
+      "single_rigidbody": true,
+      "constraints": 122,
+      "linear_damping": 0.2,
+      "angular_damping": 0.6,
+      "ccd": "ContinuousSpeculative"
+    },
+    {
+      "asset": "Assets/CoheteVoxel/Flight/CoheteJugador.prefab",
+      "convex_mesh_colliders": 6,
+      "disabled_box_templates": 6,
+      "single_rigidbody": true,
+      "constraints": 122,
+      "linear_damping": 0.2,
+      "angular_damping": 0.6,
+      "ccd": "ContinuousSpeculative"
+    }
+  ],
+  "factory": {
+    "vertices": 8,
+    "triangles": 12,
+    "closed_manifold": true,
+    "volume_m3": 1.0
+  },
+  "damping_owned_by_inspector": true,
+  "native_editor_import": "pending unless physics_concepts_report.json exists"
+}

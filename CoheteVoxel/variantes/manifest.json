@@ -1,0 +1,62 @@
+[
+  {
+    "id": "ligera",
+    "folder": "01_Ligera",
+    "label": "01 / LIGERA",
+    "blender": "variantes/01_Ligera/CoheteVoxel.blend",
+    "x_m": -4.8,
+    "voxel_size_m": 0.065,
+    "dimensions_m": [
+      1.495,
+      1.495,
+      3.77
+    ],
+    "triangles": 1410,
+    "pieces": 33
+  },
+  {
+    "id": "actual",
+    "folder": "02_Actual",
+    "label": "02 / ACTUAL",
+    "blender": "variantes/02_Actual/CoheteVoxel.blend",
+    "x_m": -1.6,
+    "voxel_size_m": 0.07,
+    "dimensions_m": [
+      1.89,
+      1.89,
+      4.41
+    ],
+    "triangles": 2664,
+    "pieces": 33
+  },
+  {
+    "id": "expedicion",
+    "folder": "03_Expedicion",
+    "label": "03 / EXPEDICION",
+    "blender": "variantes/03_Expedicion/CoheteVoxel.blend",
+    "x_m": 1.6,
+    "voxel_size_m": 0.07,
+    "dimensions_m": [
+      2.17,
+      2.17,
+      4.83
+    ],
+    "triangles": 3534,
+    "pieces": 33
+  },
+  {
+    "id": "robusta",
+    "folder": "04_Robusta",
+    "label": "04 / ROBUSTA",
+    "blender": "variantes/04_Robusta/CoheteVoxel.blend",
+    "x_m": 5.0,
+    "voxel_size_m": 0.075,
+    "dimensions_m": [
+      2.625,
+      2.625,
+      5.775
+    ],
+    "triangles": 6630,
+    "pieces": 35
+  }
+]

@@ -1,0 +1,32 @@
+{
+  "models": [
+    {
+      "id": "Ligera",
+      "assetPath": "Assets/CoheteVoxel/Variants/Ligera.fbx",
+      "texturePath": "Assets/CoheteVoxel/Variants/Textures/Ligera_Atlas.png",
+      "x": -4.8,
+      "pieces": 33
+    },
+    {
+      "id": "Actual",
+      "assetPath": "Assets/CoheteVoxel/CoheteVoxel.fbx",
+      "texturePath": "Assets/CoheteVoxel/Textures/VX_PixelAtlas.png",
+      "x": -1.6,
+      "pieces": 33
+    },
+    {
+      "id": "Expedicion",
+      "assetPath": "Assets/CoheteVoxel/Variants/Expedicion.fbx",
+      "texturePath": "Assets/CoheteVoxel/Variants/Textures/Expedicion_Atlas.png",
+      "x": 1.6,
+      "pieces": 33
+    },
+    {
+      "id": "Robusta",
+      "assetPath": "Assets/CoheteVoxel/Variants/Robusta.fbx",
+      "texturePath": "Assets/CoheteVoxel/Variants/Textures/Robusta_Atlas.png",
+      "x": 5.0,
+      "pieces": 35
+    }
+  ]
+}

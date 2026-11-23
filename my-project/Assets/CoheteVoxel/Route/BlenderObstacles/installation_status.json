@@ -1,0 +1,9 @@
+{
+    "status": "PASS",
+    "revision": "blender-vertical-v1",
+    "backup": "/home/jcondorip/Desktop/UNSA/LABB_IDSE/ObstaculosVoxel/UnityBackup/SampleScene_before_vertical_20261028_190511.unity",
+    "error": "",
+    "models": 6,
+    "instances": 12,
+    "colliders": 261
+}

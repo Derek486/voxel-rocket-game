@@ -1,0 +1,21 @@
+PASS gradual startup
+PASS full throttle consumes fuel
+PASS empty fuel locks engine with no pulses
+PASS holding throttle cannot regenerate fuel
+PASS release regenerates and unlocks at ten percent
+PASS restart after regeneration
+PASS regeneration never exceeds capacity
+PASS equivalent motor behavior at 50 and 100 Hz
+PASS zero timestep does not consume fuel
+PASS input and fuel stay bounded
+PASS ground contact blocks right differential thrust
+PASS ground contact blocks left differential thrust
+PASS airborne steering requires engine power
+PASS stick noise does not turn rocket
+PASS right input works only with airborne thrust
+PASS left input works only with airborne thrust
+PASS equal engines give centered force and zero torque
+PASS right turn follows real clockwise differential moment
+PASS left and right engine moments are symmetric
+PASS differential steering conserves total thrust and fuel budget
+MOTOR_CHECKS_PASS 20

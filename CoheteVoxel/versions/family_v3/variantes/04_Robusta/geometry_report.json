@@ -1,0 +1,193 @@
+{
+  "seed": 42,
+  "voxel_size_m": 0.075,
+  "occupied_voxels": 22539,
+  "removed_internal_faces": 121200,
+  "retained_animation_seam_faces_before_merging": 5364,
+  "components": {
+    "01_Fuselage": {
+      "vertices": 802,
+      "quads": 687,
+      "triangles": 1374
+    },
+    "02_Cabin": {
+      "vertices": 220,
+      "quads": 162,
+      "triangles": 324
+    },
+    "03_Window_Front": {
+      "vertices": 20,
+      "quads": 14,
+      "triangles": 28
+    },
+    "03_Window_Left": {
+      "vertices": 20,
+      "quads": 14,
+      "triangles": 28
+    },
+    "03_Window_Rear": {
+      "vertices": 20,
+      "quads": 14,
+      "triangles": 28
+    },
+    "03_Window_Right": {
+      "vertices": 20,
+      "quads": 14,
+      "triangles": 28
+    },
+    "04_Nose": {
+      "vertices": 808,
+      "quads": 668,
+      "triangles": 1336
+    },
+    "05_Antenna": {
+      "vertices": 12,
+      "quads": 10,
+      "triangles": 20
+    },
+    "06_Braces": {
+      "vertices": 304,
+      "quads": 224,
+      "triangles": 448
+    },
+    "10_Booster_FL": {
+      "vertices": 208,
+      "quads": 180,
+      "triangles": 360
+    },
+    "10_Booster_FR": {
+      "vertices": 208,
+      "quads": 180,
+      "triangles": 360
+    },
+    "10_Booster_RL": {
+      "vertices": 208,
+      "quads": 180,
+      "triangles": 360
+    },
+    "10_Booster_RR": {
+      "vertices": 212,
+      "quads": 180,
+      "triangles": 360
+    },
+    "11_Nozzle_FL": {
+      "vertices": 96,
+      "quads": 82,
+      "triangles": 164
+    },
+    "11_Nozzle_FR": {
+      "vertices": 96,
+      "quads": 82,
+      "triangles": 164
+    },
+    "11_Nozzle_RL": {
+      "vertices": 96,
+      "quads": 82,
+      "triangles": 164
+    },
+    "11_Nozzle_RR": {
+      "vertices": 96,
+      "quads": 82,
+      "triangles": 164
+    },
+    "12_Core_FL": {
+      "vertices": 8,
+      "quads": 6,
+      "triangles": 12
+    },
+    "12_Core_FR": {
+      "vertices": 8,
+      "quads": 6,
+      "triangles": 12
+    },
+    "12_Core_RL": {
+      "vertices": 8,
+      "quads": 6,
+      "triangles": 12
+    },
+    "12_Core_RR": {
+      "vertices": 8,
+      "quads": 6,
+      "triangles": 12
+    },
+    "20_Fin_Front": {
+      "vertices": 96,
+      "quads": 65,
+      "triangles": 130
+    },
+    "20_Fin_Left": {
+      "vertices": 90,
+      "quads": 61,
+      "triangles": 122
+    },
+    "20_Fin_Rear": {
+      "vertices": 96,
+      "quads": 67,
+      "triangles": 134
+    },
+    "20_Fin_Right": {
+      "vertices": 86,
+      "quads": 59,
+      "triangles": 118
+    },
+    "21_Hinge_Front": {
+      "vertices": 16,
+      "quads": 12,
+      "triangles": 24
+    },
+    "21_Hinge_Left": {
+      "vertices": 16,
+      "quads": 12,
+      "triangles": 24
+    },
+    "21_Hinge_Rear": {
+      "vertices": 16,
+      "quads": 12,
+      "triangles": 24
+    },
+    "21_Hinge_Right": {
+      "vertices": 16,
+      "quads": 12,
+      "triangles": 24
+    },
+    "30_ServicePanel": {
+      "vertices": 36,
+      "quads": 26,
+      "triangles": 52
+    },
+    "31_Vents": {
+      "vertices": 16,
+      "quads": 12,
+      "triangles": 24
+    },
+    "32_Latch": {
+      "vertices": 8,
+      "quads": 6,
+      "triangles": 12
+    },
+    "33_RearSpine": {
+      "vertices": 24,
+      "quads": 18,
+      "triangles": 36
+    },
+    "34_RearClips": {
+      "vertices": 16,
+      "quads": 12,
+      "triangles": 24
+    },
+    "35_ArmorRails": {
+      "vertices": 96,
+      "quads": 88,
+      "triangles": 176
+    }
+  },
+  "total_vertices": 4106,
+  "total_triangles": 6682,
+  "dimensions_m": [
+    2.625,
+    2.625,
+    5.775
+  ],
+  "texture": "128x64 RGBA, nearest",
+  "note": "Closed seam caps intentionally preserved for independent animation. Greedy meshing may create coplanar T junctions; designed for rigid game props, not subdivision."
+}

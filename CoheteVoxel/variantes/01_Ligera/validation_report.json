@@ -1,0 +1,31 @@
+{
+  "fbx": {
+    "mesh_objects": 33,
+    "triangles": 1410,
+    "dimensions_m": [
+      1.4950000047683716,
+      1.4950001239776611,
+      3.7699997881950225
+    ],
+    "positive_signed_volumes": true,
+    "UVs": true,
+    "component_names_and_hierarchy": true,
+    "no_studio_objects": true
+  },
+  "glb": {
+    "mesh_objects": 33,
+    "triangles": 1410,
+    "dimensions_m": [
+      1.4950000047683716,
+      1.4950000047683716,
+      3.7699997425079346
+    ],
+    "positive_signed_volumes": true,
+    "UVs": true,
+    "component_names_and_hierarchy": true,
+    "no_studio_objects": true,
+    "nearest_sampler": true,
+    "embedded_texture": true
+  },
+  "status": "PASS"
+}

@@ -1,0 +1,49 @@
+{
+  "seed": 42,
+  "voxel_size": 0.07,
+  "render_resolution": 1000,
+  "samples": 48,
+  "palette": {
+    "hull": [
+      88,
+      102,
+      113
+    ],
+    "copper": [
+      131,
+      90,
+      58
+    ],
+    "graphite": [
+      29,
+      39,
+      48
+    ],
+    "steel": [
+      101,
+      116,
+      126
+    ],
+    "glass": [
+      17,
+      48,
+      63
+    ],
+    "cyan": [
+      43,
+      129,
+      147
+    ],
+    "marking": [
+      153,
+      164,
+      168
+    ],
+    "shadow": [
+      60,
+      74,
+      85
+    ]
+  },
+  "variant": "expedicion"
+}
