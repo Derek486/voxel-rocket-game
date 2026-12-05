@@ -1,2 +1,22 @@
 *.docx
 *.pdf
+
+# Cachés y salidas locales de Unity
+/game/[Ll]ibrary/
+/game/[Tt]emp/
+/game/[Oo]bj/
+/game/[Bb]uild/
+/game/[Bb]uilds/
+/game/[Ll]ogs/
+/game/[Uu]ser[Ss]ettings/
+/game/[Mm]emoryCaptures/
+/game/[Rr]ecordings/
+/game/.idea/
+/game/.vs/
+/game/.vscode/
+/game/*.csproj
+/game/*.sln
+/game/*.slnx
+
+# Copias automáticas de Blender
+/models/**/*.blend[0-9]*

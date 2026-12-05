@@ -1,5 +1,0 @@
-Blender 5.2.2 LTS (hash d13f752e3b9c built 2026-10-13 09:33:20)
-[ALSOFT] (EE) Failed to connect PipeWire event context (errno: 1)
-00:00.609  blend            | Read blend: "/home/jcondorip/Desktop/UNSA/LABB_IDSE/CoheteVoxel/variantes/02_Actual/CoheteVoxel.blend"
-SAVED_MESH_BALANCE_PASS 18 pairs [0.0350000262260437, 0.0350000262260437, 2.2049999237060547]
-pa_write() failed while trying to wake up the mainloop: Operation not permitted
