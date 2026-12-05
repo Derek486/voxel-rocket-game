@@ -84,6 +84,7 @@ public sealed class AnimationReview : WorldInteraction
         Label(header, "VISOR · clips de gameplay", true).style.flexGrow = 1;
         Button(header, "Cerrar", () => visible = false, false);
         var entries = Row(window);
+        entries.style.flexWrap = Wrap.Wrap;
         for (int i = 0; i < tracks.Length; i++)
         {
             int selected = i;

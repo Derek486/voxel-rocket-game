@@ -8,11 +8,15 @@ Pilota el cohete de A a B pasando por las balizas en orden. Las recargas reponen
 
 | Acción | Teclado y ratón | Mando |
 | --- | --- | --- |
-| Empuje | Espacio, W o ↑ | Gatillo derecho |
-| Giro en vuelo | A/D o ←/→ | Stick izquierdo |
-| Freno | S o ↓ | Gatillo izquierdo |
+| Vuelo XY | WASD o flechas | Stick izquierdo |
+| Boost (con dirección) | Shift | Gatillo derecho |
+| Freno activo | Espacio | Gatillo izquierdo |
 | Reiniciar | R | Start |
 | Zoom / centrar cámara | Rueda / C | Cruceta vertical / pulsar stick derecho |
+
+Suelta la dirección para que la nave desacelere por inercia mientras vuelve a quedar
+horizontal. Para aterrizar, desciende hasta tocar una superficie y suelta el movimiento.
+El perfil compartido de vuelo es `game/Assets/Overborne/Configuracion/NaveArcade.asset`.
 
 ## Developer Playground
 
@@ -25,7 +29,7 @@ La escena queda fuera del perfil de campaña. Para ejecutarla como jugador indep
 | --- | --- |
 | A pie | WASD, Shift para correr, Espacio para saltar, E para interactuar, I para la mochila |
 | Combate | Apunta con el ratón; clic izquierdo para golpear, derecho para disparar. R reaparece si caes |
-| Nave | E en el embarque; Espacio para empuje, A/D para giro con motor, S para frenar, R para reiniciar |
+| Nave | E en el embarque; WASD/flechas para volar, Shift para boost, Espacio para frenar, R para reiniciar |
 | Dentro de la nave | I consulta el manifiesto desde los mandos. F, en tierra y con la nave estable, lleva al camarote |
 | Camarote | E en Bodega abre el inventario de la nave; `⇄` mueve una unidad, **Todo** mueve la pila. Mueve combustible refinado a la bodega y pulsa **Usar** si el tanque admite recarga |
 | Salida | E en la esclusa, o E desde los mandos con la nave aterrizada y la salida libre |
@@ -34,6 +38,25 @@ La escena queda fuera del perfil de campaña. Para ejecutarla como jugador indep
 Embarca, abre el manifiesto, ciérralo y entra al camarote con **F**. Interactúa con **Bodega**,
 transfiere el mineral y sal por la esclusa. En **Combate**, prueba ambos ataques, el daño recibido
 y **F1 → Estación actual** para repetir. En **Animaciones**, abre el visor con **E**.
+
+El Playground usa al **Piloto Rebelde** a pie y la nave **Expedición** en el Hangar. En
+**Enemigos** están los seis androides penitenciales; usa **F1** para desactivar la IA o
+desplegar una unidad por separado. **Combate** empieza con Watcher y Sentinel; los otros
+cuatro se pueden activar desde el mismo panel. **Animaciones** permite revisar los clips del
+piloto y de cada androide, además de la escotilla de la nave y la compuerta.
+
+**Validación de vuelo:** en el Hangar, embarca y activa los vectores con **F2** sin bloquear
+los mandos. El panel muestra estado, entrada, velocidad, proa, objetivo, reposo, giro y los
+dos porcentajes de estabilización.
+
+1. Sube, baja y vuela en diagonal. Suelta cada dirección: el vector de velocidad debe
+   conservar su rumbo mientras se acorta y la proa regresa a horizontal.
+2. Vuela a la izquierda, luego solo en vertical. Al soltar, la proa debe volver a la
+   izquierda. Repite a la derecha y prueba una nueva dirección durante la estabilización.
+3. Prueba Shift con y sin dirección. Suelta el movimiento durante boost y compara
+   la distancia de parada con Espacio. En `Hovering`, verifica velocidad y giro cero.
+4. A la altura de la recarga, vuela a la derecha y suelta la dirección antes de tocar
+   la barrera cian. El contacto debe aparecer en el panel sin reiniciar la ruta.
 
 Para añadir una estación, registra su punto de llegada y sus puntos de despliegue en
 `game/Assets/Overborne/DeveloperPlayground/Editor/PlaygroundBuilder.cs`, luego usa
@@ -46,9 +69,9 @@ Abre los `.blend` directamente en Blender 5.3. Los atlas de los cohetes voxel es
 
 | Carpeta | Contenido |
 | --- | --- |
-| [`models/cohete/`](models/cohete/) | Cohete original, cuatro variantes voxel y escena comparativa. `variantes/02_Actual/CoheteVoxel.blend` corresponde al modelo visual jugable. |
+| [`models/cohete/`](models/cohete/) | Cohete original y cuatro variantes voxel. La campaña usa `02_Actual`; el Hangar del Playground usa `03_Expedicion`. |
 | [`models/ambiente/`](models/ambiente/) | Naturaleza (rocas, asteroide y cristales), estructuras (columna, portal, plataforma y terreno) y chatarra (satélite). |
-| [`models/personajes/`](models/personajes/) | `Persona.blend`, reconstrucción editable del prototipo de cápsula y esfera de Unity. |
+| [`models/personajes/`](models/personajes/) | [Piloto Rebelde](models/personajes/piloto_rebelde/) del Playground y `Persona.blend`, prototipo editable. |
 | [`models/enemigos/`](models/enemigos/) | [Androides penitenciales](models/enemigos/androides_penitenciales/): seis enemigos voxel articulados en Blender y GLB. |
 
 Para actualizar un modelo usado en Unity, exporta su geometría a FBX desde Blender (sin luces ni cámaras) y reemplaza el FBX correspondiente en `game/Assets/Overborne/Cohete/Modelos/` o `game/Assets/Overborne/Ambiente/Obstaculos/Modelos/`. Conserva el `.meta` y los nombres y jerarquía de las mallas. Si cambias la silueta, revisa los colliders del cohete o del prefab del obstáculo.

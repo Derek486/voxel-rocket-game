@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
@@ -19,7 +20,9 @@ public sealed class PlaygroundBuilder
     readonly List<PlaygroundStation> stations = new();
     readonly Color labelColor = new(.70f, .93f, 1);
     readonly Color warningColor = new(1, .71f, .25f);
-    GameObject explorer, sentry, lancer;
+    GameObject explorer;
+    GameObject[] penitents;
+    static readonly string[] PenitentLabels = { "Watcher", "Censer", "Flagellant", "Archon", "Sentinel", "Martyr" };
     ResourceDefinition[] resources;
     ShipBoarding boarding;
     RocketRoute flightRoute;
@@ -48,9 +51,40 @@ public sealed class PlaygroundBuilder
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         Lighting();
         var complex = Group(null, "OVERBORNE   /   Campo de validación", Vector3.zero);
-        explorer = f.MakeActor("Exploradora", f.Ivory, f.Cyan);
-        sentry = f.MakeActor("Centinela", f.Rust, f.Orange, true);
-        lancer = f.MakeActor("Lancero", f.Trim, f.Crystal, true, true);
+        explorer = f.MakePlayer();
+        penitents = new[]
+        {
+            f.MakeEnemy("Penitent Watcher", "Penitent_Watcher", new EnemySpec
+            {
+                Height = 1.60f, Radius = .39f, Speed = 2.3f, Health = 60, Damage = 14,
+                Reach = 1.45f, Cooldown = .90f, ContactFrame = 13, Patrol = 1.1f
+            }),
+            f.MakeEnemy("Penitent Censer", "Penitent_Censer", new EnemySpec
+            {
+                Height = 1.85f, Radius = .50f, Speed = 1.65f, Health = 90, Healing = 16,
+                Reach = 3.7f, Cooldown = 2.2f, ContactFrame = 31
+            }),
+            f.MakeEnemy("Penitent Flagellant", "Penitent_Flagellant", new EnemySpec
+            {
+                Height = 1.90f, Radius = .37f, Speed = 3.7f, Health = 55, Damage = 22,
+                Reach = 1.9f, Cooldown = .95f, ContactFrame = 12
+            }),
+            f.MakeEnemy("Penitent Archon", "Penitent_Archon", new EnemySpec
+            {
+                Height = 2.25f, Radius = .52f, Speed = 1.7f, Health = 150, Damage = 19,
+                Ranged = true, Reach = 5.8f, Origin = 1.15f, Cooldown = 1.85f, ContactFrame = 31
+            }),
+            f.MakeEnemy("Floating Sentinel", "Floating_Sentinel", new EnemySpec
+            {
+                Height = 1.75f, Radius = .38f, Speed = 2.65f, Health = 75, Damage = 12,
+                Ranged = true, Reach = 5.2f, Origin = .65f, Cooldown = 1.4f, ContactFrame = 22
+            }),
+            f.MakeEnemy("Mechanical Martyr", "Mechanical_Martyr", new EnemySpec
+            {
+                Height = 2.22f, Radius = .82f, Speed = 1.5f, Health = 210, Damage = 30,
+                Reach = 2.25f, Cooldown = 2.25f, ContactFrame = 36
+            })
+        };
         resources = new[]
         {
             Resource("Mineral energético", "Fragmento crudo con vetas cobre; carga de prospección.", new Color(1, .65f, .38f)),
@@ -105,7 +139,7 @@ public sealed class PlaygroundBuilder
         Debug.Log($"Developer Playground: {stations.Count} estaciones → {ScenePath}");
     }
 
-    static GameObject ExtractShip()
+    GameObject ExtractShip()
     {
         var campaign = EditorSceneManager.OpenScene(Root + "/Escenas/Overborne.unity", OpenSceneMode.Single);
         var original = campaign.GetRootGameObjects().Select(root => root.GetComponentInChildren<NaveController>())
@@ -113,8 +147,43 @@ public sealed class PlaygroundBuilder
         var ship = Object.Instantiate(original.gameObject);
         ship.name = "Cohete jugador";
         ship.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        SetExpeditionVisual(ship.transform);
         RocketConvexColliders.Ensure(ship.transform, Load<Mesh>("Cohete/Colisiones/RocketUnitHull.asset"));
         return Prefab(ship.transform, Lab + "/Assets/CoheteJugador.prefab");
+    }
+
+    void SetExpeditionVisual(Transform ship)
+    {
+        var previous = ship.Find("Visual_Cohete_Voxel");
+        Object.DestroyImmediate(previous.gameObject);
+        var visual = f.InstantiateModel("Cohete_Expedicion", ship, "Visual_Cohete_Voxel").transform;
+        var colliders = ship.Find("FlightColliders").GetComponents<BoxCollider>();
+        float bottom = colliders.Min(box => box.center.y - box.size.y * .5f);
+        var bounds = ModelBounds(visual);
+        visual.localPosition = new Vector3(-bounds.center.x, bottom - bounds.min.y, -bounds.center.z);
+        var fit = new[]
+        {
+            ModelBounds(visual, "01_"), ModelBounds(visual, "02_", "03_"), ModelBounds(visual, "04_"),
+            ModelBounds(visual, "20_Fin_Left", "20_Fin_Right", "21_Hinge_Left", "21_Hinge_Right"),
+            ModelBounds(visual, "20_Fin_Front", "20_Fin_Rear", "21_Hinge_Front", "21_Hinge_Rear"),
+            ModelBounds(visual, "10_", "11_", "12_")
+        };
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            colliders[i].center = ship.InverseTransformPoint(fit[i].center);
+            colliders[i].size = fit[i].size;
+        }
+    }
+
+    static Bounds ModelBounds(Transform visual, params string[] parts)
+    {
+        var renderers = visual.GetComponentsInChildren<Renderer>().Where(renderer => parts.Length == 0 ||
+            parts.Any(part => renderer.name.StartsWith(part, StringComparison.Ordinal)));
+        return renderers.Select(renderer => renderer.bounds).Aggregate((bounds, part) =>
+        {
+            bounds.Encapsulate(part);
+            return bounds;
+        });
     }
 
     ResourceDefinition Resource(string name, string description, Color color, float fuel = 0)
@@ -297,7 +366,7 @@ public sealed class PlaygroundBuilder
             Cube(t, "Banda de aproximación", new Vector3(i * .69f, .012f, -3.7f), new Vector3(.45f, .022f, .11f), f.Orange);
             Cube(t, "Banda de aproximación", new Vector3(i * .69f, .012f, -8.45f), new Vector3(.45f, .022f, .11f), f.Orange);
         }
-        f.Text(t, "ESPACIO EMPUJE · A/D GIRO · S FRENO\nF CAMAROTE · I MANIFIESTO · E SALIR EN TIERRA",
+        f.Text(t, "WASD VUELO · SHIFT BOOST · ESPACIO FRENO\nF CAMAROTE · I MANIFIESTO · E SALIR EN TIERRA",
             new Vector3(0, .06f, -1.5f), .3f, labelColor, 75);
         foreach (int side in new[] { -1, 1 })
         {
@@ -305,6 +374,7 @@ public sealed class PlaygroundBuilder
             Cube(t, "Pilar de impacto", new Vector3(side * 6.4f, 2.05f, -6.15f), new Vector3(.85f, 4.1f, 1.8f), f.Rust, true);
             Cube(t, "Remate de pilar", new Vector3(side * 6.4f, 4.14f, -6.15f), new Vector3(.94f, .13f, 1.85f), f.Orange);
         }
+        Cube(t, "Barrera de estabilización", new Vector3(7.3f, 9.5f, -6.15f), new Vector3(.5f, 4.5f, 1.8f), f.Cyan, true);
         var routeRoot = Group(t, "Circuito de vuelo y recarga", Vector3.zero);
         flightRoute = routeRoot.gameObject.AddComponent<RocketRoute>();
         var checkpoints = new List<RocketRouteCheckpoint>();
@@ -329,12 +399,14 @@ public sealed class PlaygroundBuilder
         foreach (Transform part in t)
             if (part.name == "Pilar de impacto") part.gameObject.AddComponent<RocketRouteObstacle>().Configure(flightRoute);
         var station = t.GetComponent<PlaygroundStation>();
-        Set(station, "enemies", new[] { Slot(t, sentry, new Vector3(5.4f, .09f, -3.15f), false) });
+        Set(station, "enemies", new[] { Slot(t, penitents[0], new Vector3(5.4f, .09f, -3.15f), false) });
     }
 
     Animation Hatch(Transform parent)
     {
-        var root = Group(parent, "Escotilla exterior", new Vector3(0, .32f, -.79f));
+        var fuselage = ModelBounds(parent.Find("Visual_Cohete_Voxel"), "01_");
+        var anchor = parent.InverseTransformPoint(new Vector3(fuselage.center.x, fuselage.center.y, fuselage.min.z - .04f));
+        var root = Group(parent, "Escotilla exterior", anchor);
         var leaf = Group(root, "Hoja", Vector3.zero);
         Cube(leaf, "Panel de escotilla", Vector3.zero, new Vector3(.42f, .49f, .12f), f.Steel);
         Cube(leaf, "Identificación", new Vector3(0, .075f, -.07f), new Vector3(.26f, .083f, .05f), f.Cyan);
@@ -483,17 +555,22 @@ public sealed class PlaygroundBuilder
             Crate(t, new Vector3(-3.6f, 0, -1.2f), f.Cyan);
             Crate(t, new Vector3(3.6f, 0, 1.65f), f.Orange);
         }
-        else
-            Model(t, "Peñasco de lectura", "Roca_Estratificada", new Vector3(0, 0, 4.75f), 2.3f);
         f.Text(t, combat ? "CLIC IZQ. · GOLPE  /  CLIC DER. · PULSO\nAPUNTA CON EL RATÓN · R PARA REAPARECER"
-            : "CENTINELA · MELEE    /    LANCERO · PULSO", new Vector3(0, .055f, -4.5f), .34f, warningColor, 77);
-        var slots = new List<PlaygroundEnemySlot>
+            : "ANDROIDES PENITENCIALES\nF1 · DESPLIEGUE Y CONTROL DE IA", new Vector3(0, .055f, -4.5f), .34f, warningColor, 77);
+        var slots = new PlaygroundEnemySlot[penitents.Length];
+        var combatPositions = new[]
         {
-            Slot(t, sentry, new Vector3(-2.9f, .09f, combat ? 1.05f : 2.7f)),
-            Slot(t, lancer, new Vector3(2.9f, .09f, combat ? 3.15f : 2.7f))
+            new Vector3(-2.4f, .09f, .65f), new Vector3(-4.65f, .09f, 3.7f),
+            new Vector3(4.6f, .09f, -.95f), new Vector3(-.6f, .09f, 4.5f),
+            new Vector3(2.9f, .09f, 3.15f), new Vector3(4.9f, .09f, 5.1f)
         };
-        if (combat) slots.Add(Slot(t, sentry, new Vector3(-4.9f, .09f, 4.8f), false));
-        Set(station, "enemies", slots.ToArray());
+        for (int i = 0; i < penitents.Length; i++)
+        {
+            Vector3 line = new Vector3((i % 3 - 1) * 4.35f, .09f, i < 3 ? .3f : 4.2f);
+            slots[i] = Slot(t, penitents[i], combat ? combatPositions[i] : line, !combat || i is 0 or 4);
+            if (!combat) f.Text(t, PenitentLabels[i], line + new Vector3(0, 0, -1.35f), .31f, labelColor, 72);
+        }
+        Set(station, "enemies", slots);
     }
 
     void BuildReview(Transform t, GameObject shipPrefab)
@@ -501,19 +578,20 @@ public sealed class PlaygroundBuilder
         var panel = Console(t, "VISOR DE CLIPS", new Vector3(0, 0, -3.1f), f.Crystal);
         var review = panel.gameObject.AddComponent<AnimationReview>();
         var tracks = new List<AnimationReview.Track>();
-        PreviewActor(explorer, "Personaje", -5.8f);
-        PreviewActor(sentry, "Centinela", -2.95f);
-        PreviewActor(lancer, "Lancero", -.1f);
-        var shipBay = Group(t, "Nave", new Vector3(3, .31f, 1.65f));
+        PreviewActor("Piloto_Rebelde", "Piloto", 0);
+        for (int i = 0; i < penitents.Length; i++)
+            PreviewActor(Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(penitents[i])), PenitentLabels[i], i + 1);
+        var shipPosition = new Vector3(5.7f, 0, 4.25f);
+        var shipBay = Group(t, "Nave Expedición", shipPosition + Up * .31f);
         var shipVisual = Object.Instantiate(shipPrefab.transform.Find("Visual_Cohete_Voxel"), shipBay, false);
-        shipVisual.localPosition += Up * .72f;
+        shipVisual.name = "Visual_Cohete_Voxel";
+        shipVisual.localPosition += Up * (shipBay.position.y - ModelBounds(shipVisual).min.y);
         var hatch = Hatch(shipBay);
-        hatch.transform.localPosition += Up * .72f;
-        Pedestal(t, new Vector3(3, 0, 1.65f), "Nave");
+        Pedestal(t, shipPosition, "Nave Expedición");
         tracks.Add(Track(hatch, "Nave", AnimationUtility.GetAnimationClips(hatch.gameObject)));
-        var door = Door(t, new Vector3(6.2f, .31f, 1.65f), false);
+        var door = Door(t, new Vector3(6.2f, .31f, -2.7f), false);
         var motion = door.GetComponentInChildren<Animation>();
-        Pedestal(t, new Vector3(6.2f, 0, 1.65f), "Compuerta");
+        Pedestal(t, new Vector3(6.2f, 0, -2.7f), "Compuerta");
         tracks.Add(Track(motion, "Compuerta", f.DoorClips));
         var data = new SerializedObject(review);
         var array = data.FindProperty("tracks");
@@ -529,14 +607,18 @@ public sealed class PlaygroundBuilder
         }
         data.ApplyModifiedPropertiesWithoutUndo();
 
-        void PreviewActor(GameObject prefab, string title, float x)
+        void PreviewActor(string model, string title, int index)
         {
-            var p = new Vector3(x, 0, 1.65f);
+            var p = new Vector3(-5.7f + index % 4 * 3.8f, 0, index < 4 ? .8f : 4.25f);
             Pedestal(t, p, title);
-            var rig = Object.Instantiate(prefab.GetComponentInChildren<Animation>(), t, false);
-            rig.transform.localPosition = p + Up * .31f;
-            rig.transform.localRotation = Quaternion.Euler(0, 158, 0);
-            tracks.Add(Track(rig, title, f.ActorClips));
+            var pose = Group(t, title, p + Up * .31f);
+            pose.localRotation = Quaternion.Euler(0, 164, 0);
+            var rig = f.InstantiateModel(model, pose, "Rig voxel").GetComponent<Animation>();
+            rig.playAutomatically = false;
+            var clips = AnimationUtility.GetAnimationClips(rig.gameObject)
+                .Where(clip => !clip.name.StartsWith("__preview__", StringComparison.Ordinal))
+                .OrderBy(clip => clip.name == "Idle" ? 0 : 1).ThenBy(clip => clip.name).ToArray();
+            tracks.Add(Track(rig, title, clips));
         }
     }
 

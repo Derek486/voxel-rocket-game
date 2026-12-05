@@ -9,12 +9,12 @@ public sealed class GroundWeapon : MonoBehaviour
     [SerializeField] AudioSource audioSource;
     [SerializeField] AudioClip swing, shot, hit;
     [SerializeField] int meleeDamage = 28, rangedDamage = 18;
-    [SerializeField] float meleeReach = 1.45f, cooldown = .45f;
+    [SerializeField] float meleeReach = 1.45f, cooldown = .45f, originHeight = .8f;
     readonly List<GroundProjectile> activeShots = new();
     GroundActor actor;
     float readyAt;
 
-    public Vector3 Origin => transform.position + Vector3.up * .8f;
+    public Vector3 Origin => transform.position + Vector3.up * originHeight;
     public bool Ready => Time.time >= readyAt;
     public float MeleeReach => meleeReach;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -28,12 +28,16 @@ public sealed class GroundWeapon : MonoBehaviour
 
     void Awake() => actor = GetComponent<GroundActor>();
 
-    public bool Attack(Vector3 direction, bool ranged)
+    public bool Attack(Vector3 direction, bool ranged, bool playGesture = true)
     {
         if (!actor.Alive || !Ready || direction.sqrMagnitude < .01f || (ranged && projectile == null)) return false;
         direction.Normalize();
         readyAt = Time.time + cooldown;
-        actor.Gesture(ranged ? "Disparo" : "Golpe", .35f);
+        if (playGesture)
+        {
+            string pose = ranged ? "Disparo" : "Golpe";
+            actor.Gesture(pose, Mathf.Max(.35f, actor.ClipLength(pose)));
+        }
         Play(ranged ? shot : swing);
         if (ranged)
         {
@@ -52,6 +56,16 @@ public sealed class GroundWeapon : MonoBehaviour
             if (Trace(Origin, direction, MeleeRadius, meleeReach, out var contact)) Hit(contact, meleeDamage);
         }
         return true;
+    }
+
+    public void Support(float radius, int amount)
+    {
+        if (!actor.Alive || !Ready) return;
+        readyAt = Time.time + cooldown;
+        Play(shot);
+        foreach (var contact in Physics.OverlapSphere(Origin, radius, ~0, QueryTriggerInteraction.Ignore))
+            if (contact.TryGetComponent<GroundActor>(out var ally) && ally != actor && ally.Faction == actor.Faction)
+                ally.RestoreHealth(amount);
     }
 
     public bool Trace(Vector3 origin, Vector3 direction, float radius, float distance, out RaycastHit contact)

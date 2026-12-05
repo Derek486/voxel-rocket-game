@@ -3826,20 +3826,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NaveController
   acciones: {fileID: -944628639613478452, guid: ddf6633cbf4f40d5a5e0a24176ccd33e, type: 3}
+  perfil: {fileID: 11400000, guid: 17b30ff7424843c8b186dbcca2e8854c, type: 2}
+  reposoInicial: 0
+  zonaMuertaDireccion: 0.08
   fuerzaPropulsion: 28
   respuestaMotor: 0.18
   velocidadHorizontalMaxima: 12
   velocidadAscensoMaxima: 16
   velocidadCaidaMaxima: 20
-  diferenciaEmpuje: 0.8
   distanciaSuelo: 0.06
   capasSuelo:
     serializedVersion: 2
     m_Bits: 4294967295
-  velocidadAngularMaxima: 1.6
-  respuestaDireccion: 8
-  mantenerTrayectoriaVertical: 1
-  umbralGiroIntencional: 0.08
   combustibleMaximo: 100
   consumoPorSegundo: 15
   regeneracionPorSegundo: 0
@@ -3856,8 +3854,8 @@ Rigidbody:
   m_GameObject: {fileID: 650614656}
   serializedVersion: 5
   m_Mass: 1.5
-  m_LinearDamping: 0.2
-  m_AngularDamping: 0.6
+  m_LinearDamping: 0
+  m_AngularDamping: 0
   m_CenterOfMass: {x: 0, y: 0.8018061, z: 0}
   m_InertiaTensor: {x: 1.4630613, y: 0.26946253, z: 1.4630613}
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
@@ -3869,10 +3867,10 @@ Rigidbody:
     m_Bits: 0
   m_ImplicitCom: 0
   m_ImplicitTensor: 0
-  m_UseGravity: 1
+  m_UseGravity: 0
   m_IsKinematic: 0
   m_Interpolate: 1
-  m_Constraints: 122
+  m_Constraints: 56
   m_CollisionDetection: 3
 --- !u!82 &650614659
 AudioSource:

@@ -258,7 +258,7 @@ public sealed class CrewSession : MonoBehaviour
             $"VIDA  {actor.Health}/{actor.MaxHealth}    |    " + (Mode == TravelMode.Pilot
                 ? $"NAVE  {Mathf.CeilToInt(boarded.Ship.Fuel01 * 100)}% combustible"
                 : Mode == TravelMode.Cabin ? "CAMAROTE" : "A PIE"));
-        string hint = Mode == TravelMode.Pilot ? "Espacio motor · A/D giro · S freno · F camarote · E salir · I manifiesto"
+        string hint = Mode == TravelMode.Pilot ? "WASD mover · Shift boost · Espacio freno · F camarote · E salir · I manifiesto"
             : "WASD mover · Shift correr · Espacio salto · E usar · I mochila";
         GUI.Label(new Rect(24, height - 95, 490, 23), !actor.Alive ? "Fuera de combate · R reaparecer" : hint);
         string prompt = focused != null && Mode != TravelMode.Pilot && actor.Alive ? focused.Prompt(this) : null;

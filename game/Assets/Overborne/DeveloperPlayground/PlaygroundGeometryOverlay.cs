@@ -38,6 +38,29 @@ public static class PlaygroundGeometryOverlay
         GUI.color = previous;
     }
 
+    public static void DrawFlight(Camera camera, NaveController ship)
+    {
+        var previous = GUI.color;
+        Vector3 origin = ship.Body.position;
+        Arrow(camera, origin, Vector3.ClampMagnitude(ship.Body.linearVelocity * .23f, 5), Solid);
+        Arrow(camera, origin, ship.DireccionSolicitada * 3.4f, Color.white);
+        Arrow(camera, origin, NaveController.DireccionDeProa(ship.AnguloActual) * 2.3f, Color.green);
+        Arrow(camera, origin, NaveController.DireccionDeProa(ship.AnguloObjetivo) * 1.8f, Hit);
+        Arrow(camera, origin, NaveController.DireccionDeProa(ship.AnguloReposo) * 1.3f, Trigger);
+        GUI.color = previous;
+    }
+
+    static void Arrow(Camera camera, Vector3 origin, Vector3 vector, Color color)
+    {
+        if (vector.sqrMagnitude < .0025f) return;
+        Vector3 end = origin + vector;
+        Vector3 back = vector.normalized * Mathf.Min(.24f, vector.magnitude * .4f);
+        Vector3 side = Vector3.Cross(Vector3.forward, back) * .65f;
+        Line(camera, origin, end, color);
+        Line(camera, end, end - back + side, color);
+        Line(camera, end, end - back - side, color);
+    }
+
     static void DrawCollider(Camera cam, Collider c, Color color)
     {
         if (c is CharacterController character)

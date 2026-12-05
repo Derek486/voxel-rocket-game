@@ -5,26 +5,24 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(Rigidbody), typeof(AudioSource))]
 public class NaveController : MonoBehaviour
 {
+    public enum NavigationState { Grounded, TakingOff, Steering, Thrusting, Boosting, AutoStabilizing, Braking, Hovering, Landing }
+    private enum OrientacionInicial { Derecha, Izquierda }
+
     [Header("Entradas: teclado y mando")]
     [SerializeField] private InputActionAsset acciones;
-    [Header("Propulsión")]
+    [Header("Navegación")]
+    [SerializeField] private RocketNavigationSettings perfil;
+    [SerializeField] private OrientacionInicial reposoInicial;
+    [SerializeField, Range(.01f, .5f)] private float zonaMuertaDireccion = .08f;
+    [SerializeField, Min(.001f)] private float distanciaSuelo = .06f;
+    [SerializeField] private LayerMask capasSuelo = ~0;
+    [Header("Motor")]
     [SerializeField, Min(0)] private float fuerzaPropulsion = 28f;
     [SerializeField, Min(.01f)] private float respuestaMotor = .18f;
     [SerializeField, Min(0)] private float velocidadHorizontalMaxima = 12f;
     [SerializeField, Min(0)] private float velocidadAscensoMaxima = 16f;
     [SerializeField, Min(0)] private float velocidadCaidaMaxima = 20f;
-    [Header("Giro por empuje diferencial")]
-    [SerializeField, Range(0, .85f)] private float diferenciaEmpuje = .8f;
-    [SerializeField, Min(.001f)] private float distanciaSuelo = .06f;
-    [SerializeField] private LayerMask capasSuelo = ~0;
-    [SerializeField, Min(.01f)] private float velocidadAngularMaxima = 1.6f;
-    [SerializeField, Min(.01f)] private float respuestaDireccion = 8f;
-    [Header("Estabilidad de despegue")]
-    [SerializeField] private bool mantenerTrayectoriaVertical = true;
-    [SerializeField, Range(0, .5f)] private float umbralGiroIntencional = .08f;
-    public bool TrayectoriaVerticalActiva { get; private set; }
     public static RigidbodyConstraints RestriccionesVuelo => RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationY;
-    public static RigidbodyConstraints RestriccionesVerticales => RigidbodyConstraints.FreezePositionX | RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
     [Header("Combustible")]
     [SerializeField, Min(.01f)] private float combustibleMaximo = 100f;
     [SerializeField, Min(0)] private float consumoPorSegundo = 15f;
@@ -41,153 +39,361 @@ public class NaveController : MonoBehaviour
     public bool VueloHabilitado { get; private set; } = true;
     public bool EntradaPilotoHabilitada { get; private set; } = true;
     public float Throttle01 { get; private set; }
+    public float Boost01 { get; private set; }
     public Rigidbody Body => rb;
     public bool EnSuelo { get; private set; }
-    public bool PuedeGirar => !EnSuelo && Throttle01 > .01f;
-    public float DireccionLeida => solicitudGiro;
-    public float DireccionAplicada => giroSuave;
-    public Vector3 PuntoEmpujeLocal(int index) => index >= 0 && index < puntosEmpuje.Length ? puntosEmpuje[index] : Vector3.zero;
-    public float PotenciaMotor(int index) => index >= 0 && index < potencias.Length ? potencias[index] : 0;
-    private readonly Vector3[] puntosEmpuje = new Vector3[4];
-    private readonly float[] potencias = new float[4];
-    private readonly RaycastHit[] impactosSuelo = new RaycastHit[16];
-    private Collider[] colisiones;
-    private Bounds[] formasSuelo;
-    private int numeroFormasSuelo;
-    private RocketThrusterEffects efectos;
+    public NavigationState Estado { get; private set; }
+    public Vector2 DireccionSolicitada { get; private set; }
+    public float AnguloActual => Mathf.DeltaAngle(0, rb.rotation.eulerAngles.z);
+    public float AnguloObjetivo { get; private set; }
+    public float AnguloReposo { get; private set; }
+    public float VelocidadAngular => rb.angularVelocity.z * Mathf.Rad2Deg;
+    public float EstabilizacionLineal { get; private set; }
+    public float EstabilizacionAngular { get; private set; }
+    public string UltimoImpacto { get; private set; }
+    public static Vector2 DireccionDeProa(float angulo) => Quaternion.AngleAxis(angulo, Vector3.forward) * Vector3.up;
 
     public event Action Reiniciada;
-    private float combustibleActual, volumenOriginal, solicitudMotor, solicitudGiro, solicitudFreno, giroSuave;
-    private bool combustibleAgotado, tieneFoco = true;
+    private readonly RaycastHit[] impactosSuelo = new RaycastHit[16];
+    private Bounds[] formasSuelo;
+    private int numeroFormasSuelo;
+    private RocketNavigationSettings ajustes;
+    private RocketThrusterEffects efectos;
+    private Transform visualPivot;
+    private float combustibleActual, motor, boostMezcla, potenciaVisual, correccionVisual, volumenOriginal;
+    private float intensidadDireccion, solicitudFreno, alturaAlDespegar, anguloEstacionado;
+    private float velocidadInicialEstabilizacion, errorInicialEstabilizacion;
+    private float giroVisual, velocidadGiroVisual, flotacionVisual;
+    private bool combustibleAgotado, tieneFoco = true, solicitaBoost, contactoSuelo, estabilizando, izquierdaVisual;
     private AudioSource audioSource;
     private Rigidbody rb;
     private RocketInputActions entradas;
-    private InputActionMap flight;
-    private InputAction thrust, steer, brake, reset;
+    private InputAction move, boost, brake, reset;
     private Vector3 posicionInicial;
     private Quaternion rotacionInicial;
 
     void Awake()
     {
-        rb = GetComponent<Rigidbody>(); audioSource = GetComponent<AudioSource>();
-        rb.isKinematic = false; rb.useGravity = true;
+        rb = GetComponent<Rigidbody>();
+        audioSource = GetComponent<AudioSource>();
+        ajustes = perfil != null ? perfil : ScriptableObject.CreateInstance<RocketNavigationSettings>();
+        rb.isKinematic = false;
+        rb.constraints = RestriccionesVuelo;
+        rb.linearDamping = 0;
+        rb.angularDamping = 0;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        rb.maxAngularVelocity = ajustes.velocidadAngular * Mathf.Deg2Rad;
         CentrarModeloVisual();
-        TrayectoriaVerticalActiva = mantenerTrayectoriaVertical;
-        rb.constraints = TrayectoriaVerticalActiva ? RestriccionesVerticales : RestriccionesVuelo;
         RocketConvexColliders.Ensure(transform);
-        RecalcularMasaCentrada();
-        rb.maxAngularVelocity = velocidadAngularMaxima;
-        colisiones = GetComponentsInChildren<Collider>();
+        Vector3 desplazamientoPivote = CentrarPivoteFisico();
         CrearSondasSuelo();
-        ConfigurarPuntosEmpuje();
-        efectos = new RocketThrusterEffects(transform, puntosEmpuje);
-        ActualizarSuelo();
-        // Damping is authored on Rigidbody in the Inspector; respect those values.
-        combustibleActual = combustibleMaximo;
+        CrearPresentacion(desplazamientoPivote);
         posicionInicial = rb.position;
-        rotacionInicial = mantenerTrayectoriaVertical ? Quaternion.identity : rb.rotation;
-        rb.rotation = rotacionInicial; rb.WakeUp();
+        rotacionInicial = rb.rotation;
         volumenOriginal = audioSource.volume;
-        audioSource.playOnAwake = false; audioSource.loop = true;
-        audioSource.Stop(); audioSource.volume = 0;
+        audioSource.playOnAwake = false;
+        audioSource.loop = true;
+        InicializarNavegacion();
     }
+
     void OnEnable()
     {
         entradas = new RocketInputActions(acciones);
-        flight = entradas.Asset.FindActionMap("Flight", true);
-        thrust = flight.FindAction("Thrust", true); steer = flight.FindAction("Steer", true);
-        brake = flight.FindAction("Brake", true); reset = flight.FindAction("Reset", true);
+        var flight = entradas.Asset.FindActionMap("Flight", true);
+        move = flight.FindAction("Move", true);
+        boost = flight.FindAction("Boost", true);
+        brake = flight.FindAction("Brake", true);
+        reset = flight.FindAction("Reset", true);
         flight.Enable();
     }
+
     void OnDisable()
     {
-        entradas?.Dispose(); entradas = null;
+        entradas?.Dispose();
+        entradas = null;
         LimpiarEntrada();
-        if (audioSource != null) { audioSource.Stop(); audioSource.volume = 0; }
+        ApagarMotores();
     }
-    void OnDestroy() { efectos?.Dispose(); RocketConvexColliders.ReleaseRuntimeMeshes(transform); }
-    void LateUpdate() { efectos?.Update(potencias); }
+
+    void OnDestroy()
+    {
+        efectos?.Dispose();
+        RocketConvexColliders.ReleaseRuntimeMeshes(transform);
+        if (perfil == null && ajustes != null) Destroy(ajustes);
+    }
+
+    void LateUpdate()
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0) return;
+        float proaX = (transform.rotation * Vector3.up).x;
+        if (Mathf.Abs(proaX) > .12f) izquierdaVisual = proaX < 0;
+        // El medio giro alrededor de la proa conserva proa y silueta, con la cubierta hacia arriba.
+        giroVisual = Mathf.SmoothDamp(giroVisual, izquierdaVisual ? 180f : 0f, ref velocidadGiroVisual, .09f);
+        flotacionVisual = Mathf.MoveTowards(flotacionVisual, Estado == NavigationState.Hovering ? 1f : 0f, dt * 2);
+        visualPivot.localPosition = transform.InverseTransformVector(Vector3.up * (Mathf.Sin(Time.time * 2f) * .018f * flotacionVisual));
+        visualPivot.localRotation = Quaternion.AngleAxis(giroVisual, Vector3.up);
+        efectos.Update(potenciaVisual, correccionVisual);
+    }
+
     void OnApplicationFocus(bool focused)
     {
         tieneFoco = focused;
-        if (!focused) { LimpiarEntrada(); if (audioSource != null) audioSource.Stop(); }
+        if (!focused) LimpiarEntrada();
     }
+
     void LimpiarEntrada()
     {
-        solicitudMotor = solicitudGiro = solicitudFreno = giroSuave = 0; Throttle01 = 0;
-        Array.Clear(potencias, 0, potencias.Length); efectos?.Update(potencias);
+        DireccionSolicitada = Vector2.zero;
+        intensidadDireccion = solicitudFreno = 0;
+        solicitaBoost = false;
     }
+
     void Update()
     {
         if (!tieneFoco || Time.timeScale <= 0)
+            LimpiarEntrada();
+        else
         {
-            LimpiarEntrada(); ActualizarAudioPropulsion(); return;
+            if (EntradaPilotoHabilitada && reset.WasPressedThisFrame()) Reiniciar();
+            if (VueloHabilitado && EntradaPilotoHabilitada)
+            {
+                Vector2 entrada = move.ReadValue<Vector2>();
+                float magnitud = entrada.magnitude;
+                intensidadDireccion = magnitud > zonaMuertaDireccion ? Mathf.Min(1f, magnitud) : 0f;
+                DireccionSolicitada = intensidadDireccion > 0f ? entrada / magnitud : Vector2.zero;
+                solicitaBoost = boost.IsPressed();
+                solicitudFreno = Mathf.Clamp01(brake.ReadValue<float>());
+            }
         }
-        bool pilotando = VueloHabilitado && EntradaPilotoHabilitada;
-        solicitudMotor = pilotando ? Mathf.Clamp01(thrust.ReadValue<float>()) : 0;
-        solicitudGiro = pilotando ? Mathf.Clamp(steer.ReadValue<float>(), -1, 1) : 0;
-        solicitudFreno = pilotando ? Mathf.Clamp01(brake.ReadValue<float>()) : 0;
-        if (EntradaPilotoHabilitada && reset.WasPressedThisFrame()) Reiniciar();
         ActualizarAudioPropulsion();
     }
+
     void FixedUpdate()
     {
         if (!VueloHabilitado) return;
         float dt = Time.fixedDeltaTime;
-        ActualizarSuelo();
-        float motor = Throttle01;
-        float pedido = tieneFoco ? solicitudMotor * (1 - Mathf.Clamp01(solicitudFreno)) : 0;
-        RocketFlightDynamics.StepMotor(ref combustibleActual, ref motor, ref combustibleAgotado,
-            pedido, combustibleMaximo, consumoPorSegundo, regeneracionPorSegundo, respuestaMotor, dt);
-        Throttle01 = motor;
-        float giroPermitido = RocketFlightDynamics.PoweredSteering(
-            solicitudGiro, Throttle01, EnSuelo, umbralGiroIntencional);
-        if (Mathf.Abs(giroPermitido) > 0 && (TrayectoriaVerticalActiva || rb.constraints != RestriccionesVuelo))
+        bool tocoSuelo = contactoSuelo;
+        contactoSuelo = false;
+        EnSuelo = tocoSuelo || BuscarSuelo(distanciaSuelo);
+        Vector2 direccion = DireccionSolicitada;
+        if (Mathf.Abs(direccion.x * intensidadDireccion) > zonaMuertaDireccion)
+            AnguloReposo = direccion.x > 0 ? -90f : 90f;
+
+        bool frenando = solicitudFreno > .05f;
+        bool maniobra = intensidadDireccion > 0 && !frenando;
+        bool puedeDespegar = maniobra && direccion.y >= 0 && !combustibleAgotado && fuerzaPropulsion > 0;
+        if (Estado == NavigationState.Grounded && !EnSuelo) Estado = NavigationState.AutoStabilizing;
+        if (!puedeDespegar && Estado != NavigationState.Grounded && tocoSuelo && rb.linearVelocity.y < .35f)
+            Estado = NavigationState.Landing;
+        if (Estado == NavigationState.Grounded || Estado == NavigationState.Landing)
         {
-            TrayectoriaVerticalActiva = false;
-            rb.constraints = RestriccionesVuelo;
-            RecalcularMasaCentrada();
-            rb.maxAngularVelocity = velocidadAngularMaxima; rb.WakeUp();
+            if (puedeDespegar && EnSuelo)
+            {
+                alturaAlDespegar = rb.position.y;
+                Estado = NavigationState.TakingOff;
+            }
+            else if (Estado == NavigationState.Grounded || EnSuelo || BuscarSuelo(ajustes.alcanceAterrizaje))
+            {
+                SimularSuperficie(dt);
+                return;
+            }
+            else Estado = NavigationState.AutoStabilizing;
         }
-        if (TrayectoriaVerticalActiva)
+        rb.useGravity = false;
+
+        if (maniobra)
         {
-            // Preserve the original launch corridor despite tiny contact-solver corrections.
-            Vector3 p = rb.position;
-            if (p.x != posicionInicial.x || p.z != posicionInicial.z)
-                rb.position = new Vector3(posicionInicial.x, p.y, posicionInicial.z);
+            bool despegando = Estado == NavigationState.TakingOff && puedeDespegar &&
+                rb.position.y - alturaAlDespegar < ajustes.alturaDespegue;
+            Propulsar(despegando ? Vector2.up : direccion, despegando, dt);
         }
-        // No counter-torque or target-angle servo. Only powered imbalance can command a turn.
-        giroSuave = PuedeGirar ? Mathf.MoveTowards(giroSuave, giroPermitido, respuestaDireccion * dt) : 0;
-        Vector3 eje = rb.rotation * Vector3.up;
-        for (int i = 0; i < puntosEmpuje.Length; i++)
+        else
         {
-            float fraccion = RocketFlightDynamics.EngineFraction(giroSuave, puntosEmpuje[i].x, diferenciaEmpuje);
-            potencias[i] = Throttle01 * fraccion * 4;
-            if (Throttle01 <= 0) continue;
-            Vector3 punto = rb.position + rb.rotation * Vector3.Scale(puntosEmpuje[i], transform.lossyScale);
-            rb.AddForceAtPosition(eje * (fuerzaPropulsion * Throttle01 * fraccion), punto, ForceMode.Force);
+            InterrumpirPropulsion(dt);
+            AnguloObjetivo = AnguloReposo;
+            bool estable = Estabilizar(frenando ? Mathf.Lerp(1, ajustes.multiplicadorFreno, solicitudFreno) : 1, dt, out _);
+            Estado = frenando ? NavigationState.Braking : estable ? NavigationState.Hovering : NavigationState.AutoStabilizing;
         }
-        Vector3 v = rb.linearVelocity;
-        v.x = Mathf.Clamp(v.x, -velocidadHorizontalMaxima, velocidadHorizontalMaxima);
-        v.y = Mathf.Clamp(v.y, -velocidadCaidaMaxima, velocidadAscensoMaxima);
-        rb.linearVelocity = v;
+        ActualizarEmision(dt);
     }
-    private void ConfigurarPuntosEmpuje()
+
+    private void SimularSuperficie(float dt)
     {
-        string[] labels = { "FL", "FR", "RL", "RR" };
+        InterrumpirPropulsion(dt);
+        AnguloObjetivo = Estado == NavigationState.Grounded ? anguloEstacionado : AnguloReposo;
+        float amortiguacion = EnSuelo || solicitudFreno > .05f ? ajustes.multiplicadorFreno : 1f;
+        bool estable = Estabilizar(amortiguacion, dt, out bool actitudEstable);
+        // Durante el giro de aterrizaje, dejar que el contacto resuelva el espacio del casco sin cargarlo con su peso.
+        rb.useGravity = Estado == NavigationState.Grounded || actitudEstable;
+        if (estable && EnSuelo)
+        {
+            anguloEstacionado = AnguloObjetivo;
+            Estado = NavigationState.Grounded;
+        }
+        ActualizarEmision(dt);
+    }
+
+    private void Propulsar(Vector2 direccion, bool despegando, float dt)
+    {
+        estabilizando = false;
+        EstabilizacionLineal = EstabilizacionAngular = 0;
+        AnguloObjetivo = Vector2.SignedAngle(Vector2.up, direccion);
+        float alineacion = Mathf.Max(0, Vector2.Dot(DireccionDeProa(AnguloActual), direccion));
+        CorregirActitud(dt);
+        ActualizarMotor(fuerzaPropulsion > 0 ? intensidadDireccion * alineacion * alineacion : 0, solicitaBoost, dt);
+        if (Throttle01 > 0)
+        {
+            float velocidad = VelocidadMaxima(direccion) * Mathf.Lerp(1, ajustes.velocidadBoost, boostMezcla);
+            float aceleracion = fuerzaPropulsion / rb.mass * Mathf.Lerp(1, ajustes.aceleracionBoost, boostMezcla);
+            Vector2 actual = rb.linearVelocity;
+            Vector2 siguiente = Vector2.MoveTowards(actual, direccion * velocidad, aceleracion * Throttle01 * dt);
+            rb.AddForce(siguiente - actual, ForceMode.VelocityChange);
+        }
+        else if (combustibleAgotado || fuerzaPropulsion <= 0)
+            Desacelerar(1, dt);
+
+        if (despegando && !combustibleAgotado) Estado = NavigationState.TakingOff;
+        else if (Throttle01 <= .01f || alineacion < .85f) Estado = NavigationState.Steering;
+        else Estado = solicitaBoost ? NavigationState.Boosting : NavigationState.Thrusting;
+    }
+
+    private float VelocidadMaxima(Vector2 direccion)
+    {
+        float vertical = direccion.y >= 0 ? velocidadAscensoMaxima : velocidadCaidaMaxima;
+        if ((Mathf.Abs(direccion.x) > .001f && velocidadHorizontalMaxima <= 0) ||
+            (Mathf.Abs(direccion.y) > .001f && vertical <= 0)) return 0;
+        var limite = new Vector2(direccion.x / Mathf.Max(.001f, velocidadHorizontalMaxima),
+            direccion.y / Mathf.Max(.001f, vertical));
+        return 1f / limite.magnitude;
+    }
+
+    private void ActualizarMotor(float pedido, bool quiereBoost, float dt)
+    {
+        boostMezcla = Mathf.MoveTowards(boostMezcla, quiereBoost && !combustibleAgotado ? 1 : 0, dt / ajustes.transicionBoost);
+        float consumo = consumoPorSegundo * Mathf.Lerp(1, ajustes.consumoBoost, boostMezcla);
+        Throttle01 = RocketFlightDynamics.StepMotor(ref combustibleActual, ref motor, ref combustibleAgotado,
+            pedido, combustibleMaximo, consumo, regeneracionPorSegundo, respuestaMotor, dt);
+        Boost01 = Throttle01 * boostMezcla;
+    }
+
+    private void InterrumpirPropulsion(float dt)
+    {
+        boostMezcla = 0;
+        ActualizarMotor(0, false, dt);
+    }
+
+    private bool Estabilizar(float intensidadFreno, float dt, out bool angular)
+    {
+        float velocidad = rb.linearVelocity.magnitude;
+        float error = Mathf.Abs(Mathf.DeltaAngle(AnguloActual, AnguloObjetivo));
+        if (!estabilizando)
+        {
+            velocidadInicialEstabilizacion = ajustes.toleranciaVelocidad;
+            errorInicialEstabilizacion = ajustes.toleranciaAngular;
+            estabilizando = true;
+        }
+        velocidadInicialEstabilizacion = Mathf.Max(velocidadInicialEstabilizacion, velocidad);
+        errorInicialEstabilizacion = Mathf.Max(errorInicialEstabilizacion, error);
+        bool lineal = Desacelerar(intensidadFreno, dt);
+        angular = CorregirActitud(dt);
+        EstabilizacionLineal = lineal ? 1 : 1 - velocidad / velocidadInicialEstabilizacion;
+        EstabilizacionAngular = angular ? 1 : 1 - error / errorInicialEstabilizacion;
+        return lineal && angular;
+    }
+
+    private bool Desacelerar(float intensidad, float dt)
+    {
+        Vector3 actual = rb.linearVelocity;
+        Vector3 siguiente = actual * Mathf.Exp(-ajustes.amortiguacionLineal * intensidad * dt);
+        bool estable = siguiente.sqrMagnitude <= ajustes.toleranciaVelocidad * ajustes.toleranciaVelocidad;
+        if (estable) siguiente = Vector3.zero;
+        if (actual.sqrMagnitude > 0) rb.linearVelocity = siguiente;
+        return estable;
+    }
+
+    private bool CorregirActitud(float dt)
+    {
+        float error = Mathf.DeltaAngle(AnguloActual, AnguloObjetivo);
+        float velocidad = VelocidadAngular;
+        if (Mathf.Abs(error) <= ajustes.toleranciaAngular && Mathf.Abs(velocidad) <= ajustes.toleranciaVelocidadAngular)
+        {
+            if (Mathf.Abs(error) > .0001f) rb.rotation = Quaternion.AngleAxis(AnguloObjetivo, Vector3.forward);
+            if (velocidad != 0) rb.angularVelocity = Vector3.zero;
+            return true;
+        }
+        float nueva = RocketFlightDynamics.AngularRate(error, velocidad, ajustes.velocidadAngular,
+            ajustes.aceleracionAngular, ajustes.respuestaAngular, dt);
+        rb.angularVelocity = Vector3.forward * (nueva * Mathf.Deg2Rad);
+        return false;
+    }
+
+    private void ActualizarEmision(float dt)
+    {
+        float minima = Estado == NavigationState.Hovering ? .065f : 0f;
+        potenciaVisual = Mathf.MoveTowards(potenciaVisual, Mathf.Max(minima, Throttle01 + .75f * Boost01), dt / .25f);
+        float objetivo = estabilizando && Estado != NavigationState.Grounded && Estado != NavigationState.Hovering
+            ? VelocidadAngular / ajustes.velocidadAngular : 0f;
+        correccionVisual = Mathf.MoveTowards(correccionVisual, objetivo, dt / .12f);
+    }
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        UltimoImpacto = $"{collision.gameObject.name} · {Estado}";
+        RegistrarApoyo(collision);
+    }
+
+    private void OnCollisionStay(Collision collision) => RegistrarApoyo(collision);
+
+    private void RegistrarApoyo(Collision collision)
+    {
+        if ((capasSuelo.value & (1 << collision.gameObject.layer)) == 0) return;
+        for (int i = 0; i < collision.contactCount; i++)
+            if (collision.GetContact(i).normal.y > .55f)
+            {
+                contactoSuelo = true;
+                return;
+            }
+    }
+
+    private Vector3 CentrarPivoteFisico()
+    {
+        // Mover el origen al centro de masa conserva la pose del modelo y evita traslación por giro.
+        rb.ResetCenterOfMass();
+        Vector3 centro = new Vector3(0, rb.centerOfMass.y, 0);
+        foreach (Transform hijo in transform) hijo.localPosition -= centro;
+        rb.position += transform.TransformVector(centro);
+        rb.centerOfMass = Vector3.zero;
+        rb.ResetInertiaTensor();
+        return centro;
+    }
+
+    private void CrearPresentacion(Vector3 desplazamientoPivote)
+    {
         var visual = transform.Find("Visual_Cohete_Voxel");
-        var meshes = visual == null ? new MeshFilter[0] : visual.GetComponentsInChildren<MeshFilter>();
-        for (int i = 0; i < labels.Length; i++)
+        var escotilla = transform.Find("Escotilla exterior");
+        visualPivot = new GameObject("Presentación de vuelo").transform;
+        visualPivot.SetParent(transform, false);
+        if (visual != null) visual.SetParent(visualPivot, false);
+        if (escotilla != null) escotilla.SetParent(visualPivot, false);
+
+        string[] labels = { "FL", "FR", "RL", "RR" };
+        var meshes = visual == null ? Array.Empty<MeshFilter>() : visual.GetComponentsInChildren<MeshFilter>();
+        var nozzles = new Vector3[labels.Length];
+        for (int i = 0; i < nozzles.Length; i++)
         {
             var nozzle = Array.Find(meshes, f => f.name == "11_Nozzle_" + labels[i] && f.sharedMesh != null);
-            if (nozzle != null) puntosEmpuje[i] = transform.InverseTransformPoint(nozzle.transform.TransformPoint(nozzle.sharedMesh.bounds.center));
-            else puntosEmpuje[i] = new Vector3((i % 2 == 0 ? -1 : 1) * .21f, -.71f, (i < 2 ? -1 : 1) * .21f);
+            nozzles[i] = nozzle != null
+                ? visualPivot.InverseTransformPoint(nozzle.transform.TransformPoint(nozzle.sharedMesh.bounds.center))
+                : new Vector3((i % 2 == 0 ? -1 : 1) * .21f, -.71f, (i < 2 ? -1 : 1) * .21f) - desplazamientoPivote;
         }
+        efectos = new RocketThrusterEffects(visualPivot, nozzles);
     }
+
     private void CrearSondasSuelo()
     {
+        var colisiones = GetComponentsInChildren<Collider>();
         formasSuelo = new Bounds[colisiones.Length]; numeroFormasSuelo = 0;
         foreach (var c in colisiones)
         {
@@ -212,9 +418,9 @@ public class NaveController : MonoBehaviour
     {
         return RocketGroundProbeMath.WorldBounds(formasSuelo[index], transform.lossyScale, rb.position, rb.rotation);
     }
-    private void ActualizarSuelo()
+    private bool BuscarSuelo(float alcance)
     {
-        EnSuelo = false; if (formasSuelo == null || numeroFormasSuelo == 0) return;
+        if (numeroFormasSuelo == 0) return false;
         // Queries use the physical Rigidbody pose, never interpolated renderer/Collider bounds.
         float lowest = float.PositiveInfinity;
         for (int i = 0; i < numeroFormasSuelo; i++) lowest = Mathf.Min(lowest, FormaSueloFisica(i).min.y);
@@ -226,29 +432,50 @@ public class NaveController : MonoBehaviour
                 float x = i == 0 ? 0 : ((i & 1) == 0 ? -.8f : .8f);
                 float z = i == 0 ? 0 : ((i & 2) == 0 ? -.8f : .8f);
                 Vector3 origin = new Vector3(b.center.x + b.extents.x * x, lowest + .04f, b.center.z + b.extents.z * z);
-                int count = Physics.RaycastNonAlloc(origin, Vector3.down, impactosSuelo, .04f + distanciaSuelo, capasSuelo, QueryTriggerInteraction.Ignore);
+                int count = Physics.RaycastNonAlloc(origin, Vector3.down, impactosSuelo, .04f + alcance, capasSuelo, QueryTriggerInteraction.Ignore);
                 for (int j = 0; j < count; j++)
                 {
                     var hit = impactosSuelo[j];
                     if (hit.collider != null && hit.collider.attachedRigidbody != rb &&
                         !hit.collider.transform.IsChildOf(transform) && hit.normal.y > .55f)
-                    { EnSuelo = true; return; }
+                        return true;
                 }
             }
         }
+        return false;
     }
+
     public void Reiniciar()
     {
         VueloHabilitado = true;
-        LimpiarEntrada(); combustibleActual = combustibleMaximo; combustibleAgotado = false;
-        TrayectoriaVerticalActiva = mantenerTrayectoriaVertical;
-        rb.constraints = TrayectoriaVerticalActiva ? RestriccionesVerticales : RestriccionesVuelo;
-        rb.isKinematic = false; rb.useGravity = true;
-        rb.position = posicionInicial; rb.rotation = rotacionInicial;
-        rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.WakeUp();
-        audioSource.Stop(); audioSource.volume = 0;
-        ActualizarSuelo();
+        rb.isKinematic = false;
+        rb.position = posicionInicial;
+        rb.rotation = rotacionInicial;
+        rb.linearVelocity = rb.angularVelocity = Vector3.zero;
+        InicializarNavegacion();
+        rb.WakeUp();
         Reiniciada?.Invoke();
+    }
+
+    private void InicializarNavegacion()
+    {
+        LimpiarEntrada();
+        ApagarMotores();
+        combustibleActual = combustibleMaximo;
+        combustibleAgotado = contactoSuelo = estabilizando = false;
+        UltimoImpacto = null;
+        anguloEstacionado = AnguloActual;
+        AnguloReposo = reposoInicial == OrientacionInicial.Derecha ? -90f : 90f;
+        EnSuelo = BuscarSuelo(distanciaSuelo);
+        AnguloObjetivo = EnSuelo ? anguloEstacionado : AnguloReposo;
+        Estado = EnSuelo ? NavigationState.Grounded : NavigationState.AutoStabilizing;
+        rb.useGravity = EnSuelo;
+        EstabilizacionLineal = 1f;
+        EstabilizacionAngular = EnSuelo ? 1f : 0f;
+        izquierdaVisual = DireccionDeProa(AnguloActual).x < -.12f;
+        giroVisual = izquierdaVisual ? 180f : 0f;
+        velocidadGiroVisual = flotacionVisual = 0;
+        visualPivot.SetLocalPositionAndRotation(Vector3.zero, Quaternion.AngleAxis(giroVisual, Vector3.up));
     }
     /// <summary>Recarga inmediata; permite volver a encender incluso tras agotar el deposito.</summary>
     public float RestaurarCombustible(float cantidad)
@@ -268,13 +495,15 @@ public class NaveController : MonoBehaviour
     /// <summary>Finaliza el intento sin desactivar el componente ni la entrada de reinicio.</summary>
     public void DetenerVuelo()
     {
+        if (!VueloHabilitado) return;
         VueloHabilitado = false;
         LimpiarEntrada();
-        rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
+        ApagarMotores();
+        rb.linearVelocity = rb.angularVelocity = Vector3.zero;
         rb.isKinematic = true;
-        audioSource.Stop(); audioSource.volume = 0;
     }
-    public void CentrarModeloVisual()
+
+    private void CentrarModeloVisual()
     {
         var visual = transform.Find("Visual_Cohete_Voxel"); if (visual == null) return;
         bool first = true; Bounds bounds = new Bounds();
@@ -292,45 +521,20 @@ public class NaveController : MonoBehaviour
         }
         if (!first) visual.localPosition -= new Vector3(bounds.center.x, 0, bounds.center.z);
     }
-    public void RecalcularMasaCentrada()
+    private void ApagarMotores()
     {
-        if (rb == null) rb = GetComponent<Rigidbody>();
-        var collisionRoot = transform.Find("FlightColliders");
-        if (collisionRoot == null)
-        {
-            rb.ResetCenterOfMass(); Vector3 center = rb.centerOfMass;
-            rb.centerOfMass = new Vector3(0, center.y, 0); rb.ResetInertiaTensor(); return;
-        }
-        var boxes = collisionRoot.GetComponentsInChildren<Collider>();
-        var centers = new Vector3[boxes.Length]; var sizes = new Vector3[boxes.Length];
-        float volume = 0, momentY = 0;
-        for (int i = 0; i < boxes.Length; i++)
-        {
-            if (!boxes[i].enabled || boxes[i].isTrigger) continue;
-            Bounds shape;
-            if (boxes[i] is BoxCollider box) shape = new Bounds(box.center, box.size);
-            else if (boxes[i] is MeshCollider mesh && mesh.sharedMesh != null) shape = mesh.sharedMesh.bounds;
-            else continue;
-            Vector3 scale = boxes[i].transform.lossyScale, parentScale = transform.lossyScale;
-            sizes[i] = Vector3.Scale(shape.size, new Vector3(
-                Mathf.Abs(scale.x / parentScale.x), Mathf.Abs(scale.y / parentScale.y), Mathf.Abs(scale.z / parentScale.z)));
-            centers[i] = transform.InverseTransformPoint(boxes[i].transform.TransformPoint(shape.center));
-            float v = sizes[i].x * sizes[i].y * sizes[i].z;
-            volume += v; momentY += v * centers[i].y;
-        }
-        if (volume <= 0) return;
-        Vector3 massCenter = new Vector3(0, momentY / volume, 0), inertia = Vector3.zero;
-        for (int i = 0; i < boxes.Length; i++)
-        {
-            Vector3 size = sizes[i], d = centers[i] - massCenter;
-            float mass = rb.mass * size.x * size.y * size.z / volume;
-            inertia.x += mass * ((size.y * size.y + size.z * size.z) / 12f + d.y * d.y + d.z * d.z);
-            inertia.y += mass * ((size.x * size.x + size.z * size.z) / 12f + d.x * d.x + d.z * d.z);
-            inertia.z += mass * ((size.x * size.x + size.y * size.y) / 12f + d.x * d.x + d.y * d.y);
-        }
-        rb.centerOfMass = massCenter; rb.inertiaTensor = inertia;
-        rb.inertiaTensorRotation = Quaternion.identity;
+        Throttle01 = Boost01 = motor = boostMezcla = potenciaVisual = correccionVisual = 0;
+        efectos?.Update(0, 0);
+        SilenciarMotor();
     }
+
+    private void SilenciarMotor()
+    {
+        if (audioSource == null) return;
+        audioSource.Stop();
+        audioSource.volume = 0;
+    }
+
     private void ActualizarAudioPropulsion()
     {
         if (audioSource.clip == null) return;
@@ -341,9 +545,10 @@ public class NaveController : MonoBehaviour
         float inicio = Mathf.Clamp(inicioBucle, 0, fin - .02f);
         if (activo && audioSource.time >= fin) audioSource.time = inicio;
         float duracion = activo ? duracionFadeIn : duracionFadeOut;
-        audioSource.volume = Mathf.MoveTowards(audioSource.volume, activo ? volumenOriginal * Throttle01 : 0,
+        audioSource.volume = Mathf.MoveTowards(audioSource.volume, activo ? Mathf.Min(1, volumenOriginal * (Throttle01 + Boost01 * .5f)) : 0,
             volumenOriginal * Time.unscaledDeltaTime / Mathf.Max(.01f, duracion));
-        audioSource.pitch = Mathf.Lerp(.92f, 1.08f, Throttle01);
+        audioSource.pitch = Mathf.Lerp(audioSource.pitch, .92f + .16f * Throttle01 + .22f * Boost01,
+            1 - Mathf.Exp(-8f * Time.unscaledDeltaTime));
         if (!activo && audioSource.volume <= 0) audioSource.Stop();
     }
 }

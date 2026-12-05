@@ -5,12 +5,15 @@ public sealed class GroundEnemy : MonoBehaviour
 {
     [SerializeField] bool ranged;
     [SerializeField] float detection = 8, leash = 9;
+    [SerializeField] float rangedReach = 5.4f, attackContact, patrolDistance, supportRadius;
+    [SerializeField] int supportHealing;
     GroundActor actor;
     GroundWeapon weapon;
     CrewSession target;
     Vector3 home, windupDirection;
     Quaternion homeRotation;
-    float strikingAt;
+    float strikingAt, recoveryUntil;
+    int patrolSide = 1;
 
     public bool AIEnabled { get; private set; } = true;
     public GroundActor Actor => actor;
@@ -28,7 +31,7 @@ public sealed class GroundEnemy : MonoBehaviour
     public void SetAI(bool active)
     {
         AIEnabled = active;
-        strikingAt = 0;
+        strikingAt = recoveryUntil = 0;
     }
 
     public void ResetEnemy()
@@ -36,7 +39,8 @@ public sealed class GroundEnemy : MonoBehaviour
         actor.Heal();
         actor.Place(home, homeRotation);
         weapon.ResetWeapon();
-        strikingAt = 0;
+        strikingAt = recoveryUntil = 0;
+        patrolSide = 1;
     }
 
     void Update()
@@ -46,26 +50,44 @@ public sealed class GroundEnemy : MonoBehaviour
         if (AIEnabled && HasTarget(out Vector3 delta))
         {
             face = delta.normalized;
-            float reach = ranged ? 5.4f : weapon.MeleeReach;
+            float reach = supportRadius > 0 ? supportRadius : ranged ? rangedReach : weapon.MeleeReach;
             bool inRange = delta.sqrMagnitude <= reach * reach;
+            if (attackContact > 0 && actor.Pose == "Impacto" && strikingAt > 0)
+                strikingAt = 0;
             if (strikingAt > 0 && Time.time >= strikingAt)
             {
-                weapon.Attack(windupDirection, ranged);
+                if (supportRadius > 0) weapon.Support(supportRadius, supportHealing);
+                else weapon.Attack(windupDirection, ranged, attackContact <= 0);
                 strikingAt = 0;
             }
-            else if (strikingAt == 0 && inRange && weapon.Ready)
+            else if (strikingAt == 0 && Time.time >= recoveryUntil && inRange && weapon.Ready)
             {
                 windupDirection = face;
-                strikingAt = Time.time + .36f;
-                actor.Gesture("Alerta", .36f);
+                if (attackContact > 0)
+                {
+                    float duration = actor.ClipLength("Ataque");
+                    strikingAt = Time.time + attackContact;
+                    recoveryUntil = Time.time + duration;
+                    actor.Gesture("Ataque", duration);
+                }
+                else
+                {
+                    strikingAt = Time.time + .36f;
+                    actor.Gesture("Alerta", .36f);
+                }
             }
-            if (!inRange && strikingAt == 0) movement = face;
+            if (!inRange && strikingAt == 0 && Time.time >= recoveryUntil) movement = face;
         }
         else
         {
             strikingAt = 0;
-            var offset = Vector3.ProjectOnPlane(home - transform.position, Vector3.up);
-            if (AIEnabled && offset.sqrMagnitude > .16f) face = movement = offset.normalized;
+            if (AIEnabled && Time.time >= recoveryUntil)
+            {
+                Vector3 goal = home + homeRotation * Vector3.right * (patrolDistance * patrolSide);
+                var offset = Vector3.ProjectOnPlane(goal - transform.position, Vector3.up);
+                if (offset.sqrMagnitude > .16f) face = movement = offset.normalized;
+                else patrolSide = -patrolSide;
+            }
         }
         actor.Move(movement, false, false, face, Time.deltaTime);
     }

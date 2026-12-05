@@ -10,9 +10,8 @@ public sealed class ShipBoarding : WorldInteraction
     public NaveController Ship => ship;
     public ResourceInventory Cargo => cargo;
     public Transform CabinArrival => cabinArrival;
-    public bool Parked => ship.EnSuelo && ship.Body.linearVelocity.sqrMagnitude < .75f &&
-                          ship.Body.angularVelocity.sqrMagnitude < .5f && ship.Throttle01 < .05f &&
-                          Vector3.Dot(ship.transform.up, Vector3.up) > .8f;
+    public bool Parked => ship.Estado == NaveController.NavigationState.Grounded && ship.EnSuelo &&
+                          ship.Body.linearVelocity.sqrMagnitude < .75f && ship.Body.angularVelocity.sqrMagnitude < .5f;
 
     public override string Prompt(CrewSession crew) => Parked ? "Embarcar · tomar mandos" : "Nave sin aterrizaje seguro";
     public override void Use(CrewSession crew) => crew.Board(this);

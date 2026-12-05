@@ -11,14 +11,19 @@ public sealed class RocketInputActions : IDisposable
         if (source != null) { Asset = UnityEngine.Object.Instantiate(source); return; }
         Asset = ScriptableObject.CreateInstance<InputActionAsset>();
         var flight = Asset.AddActionMap("Flight");
-        var thrust = flight.AddAction("Thrust", InputActionType.Value);
-        foreach (string path in new[] { "<Keyboard>/space", "<Keyboard>/w", "<Keyboard>/upArrow", "<Gamepad>/rightTrigger", "<Gamepad>/buttonSouth" }) thrust.AddBinding(path);
-        var steer = flight.AddAction("Steer", InputActionType.Value);
-        steer.AddCompositeBinding("1DAxis").With("Negative", "<Keyboard>/a").With("Positive", "<Keyboard>/d");
-        steer.AddCompositeBinding("1DAxis").With("Negative", "<Keyboard>/leftArrow").With("Positive", "<Keyboard>/rightArrow");
-        steer.AddBinding("<Gamepad>/leftStick/x", processors: "axisDeadzone(min=0.12,max=0.95)");
+        var move = flight.AddAction("Move", InputActionType.Value, expectedControlLayout: "Vector2");
+        move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
+            .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
+        move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow")
+            .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
+        move.AddBinding("<Gamepad>/leftStick");
+        var boost = flight.AddAction("Boost", InputActionType.Button);
+        boost.AddBinding("<Keyboard>/leftShift");
+        boost.AddBinding("<Keyboard>/rightShift");
+        boost.AddBinding("<Gamepad>/rightTrigger");
         var brake = flight.AddAction("Brake", InputActionType.Value);
-        foreach (string path in new[] { "<Keyboard>/s", "<Keyboard>/downArrow", "<Gamepad>/leftTrigger" }) brake.AddBinding(path);
+        brake.AddBinding("<Keyboard>/space");
+        brake.AddBinding("<Gamepad>/leftTrigger");
         var reset = flight.AddAction("Reset", InputActionType.Button);
         reset.AddBinding("<Keyboard>/r"); reset.AddBinding("<Gamepad>/start");
         var camera = Asset.AddActionMap("Camera");

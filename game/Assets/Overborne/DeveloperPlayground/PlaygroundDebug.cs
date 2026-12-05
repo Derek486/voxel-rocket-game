@@ -16,11 +16,11 @@ public sealed class PlaygroundDebug : MonoBehaviour
     [SerializeField] PlaygroundStation[] stations;
     [SerializeField] ResourceDefinition[] resources;
     [SerializeField] PlaygroundStation hangar;
-    bool open, showColliders, showHitboxes, ai = true;
+    bool open, showColliders, showHitboxes, showFlightVectors, ai = true;
     int resourceIndex;
     float frameTime;
     VisualElement panel, tools, enemyTools;
-    Label title, summary, vectors, location, resourceLabel;
+    Label title, summary, vectors, navigation, location, resourceLabel;
     PlaygroundStation shownStation;
 
     void Start()
@@ -30,6 +30,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
         title = Label(panel, heading: true);
         summary = Label(panel);
         vectors = Label(panel);
+        navigation = Label(panel);
         location = Label(panel);
         var scroll = new ScrollView();
         scroll.style.maxHeight = Length.Percent(85);
@@ -49,6 +50,8 @@ public sealed class PlaygroundDebug : MonoBehaviour
             crew.RefreshPilotInput();
             Display(tools, open);
         }
+        if (Keyboard.current?.f2Key.wasPressedThisFrame == true)
+            showFlightVectors = !showFlightVectors;
 
         var station = NearestStation();
         UpdateTelemetry(station);
@@ -107,7 +110,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
     public void ResetAll()
     {
         ai = true;
-        showColliders = showHitboxes = false;
+        showColliders = showHitboxes = showFlightVectors = false;
         crew.Inventory.Clear();
         boarding.Cargo.Clear();
         ResetShip();
@@ -118,20 +121,34 @@ public sealed class PlaygroundDebug : MonoBehaviour
 
     void OnGUI()
     {
-        if (Event.current.type == EventType.Repaint && (showColliders || showHitboxes))
+        if (Event.current.type != EventType.Repaint) return;
+        if (showColliders || showHitboxes)
             PlaygroundGeometryOverlay.Draw(view, showColliders, showHitboxes);
+        if (showFlightVectors && crew.Mode == CrewSession.TravelMode.Pilot)
+            PlaygroundGeometryOverlay.DrawFlight(view, boarding.Ship);
     }
 
     void UpdateTelemetry(PlaygroundStation station)
     {
         bool pilot = crew.Mode == CrewSession.TravelMode.Pilot;
-        Vector3 position = pilot ? boarding.Ship.Body.position : crew.transform.position;
-        Vector3 velocity = pilot ? boarding.Ship.Body.linearVelocity : crew.Actor.Velocity;
-        string state = pilot ? (boarding.Parked ? "Nave · en tierra" : "Nave · en vuelo")
+        var ship = boarding.Ship;
+        Vector3 position = pilot ? ship.Body.position : crew.transform.position;
+        Vector3 velocity = pilot ? ship.Body.linearVelocity : crew.Actor.Velocity;
+        string state = pilot ? ship.Estado.ToString()
             : !crew.Actor.Alive ? "Fuera de combate" : $"{(crew.Mode == CrewSession.TravelMode.Cabin ? "Camarote" : "A pie")} · {crew.Actor.Pose}";
         title.text = $"OVERBORNE / DESARROLLO     ·     {(open ? "[F1] Cerrar" : "[F1] Herramientas")}";
         summary.text = $"{Mathf.RoundToInt(1 / Mathf.Max(frameTime, .001f))} FPS  |  {state}  |  {velocity.magnitude:F1} m/s";
         vectors.text = $"XYZ {position.x:F1}, {position.y:F1}, {position.z:F1}  |  V {velocity.x:F1}, {velocity.y:F1}, {velocity.z:F1}";
+        Display(navigation, pilot);
+        if (pilot)
+        {
+            Vector2 request = ship.DireccionSolicitada;
+            navigation.text = $"Entrada ({request.x:F2}, {request.y:F2})  |  Giro {ship.VelocidadAngular:F1}°/s\n" +
+                $"Proa {ship.AnguloActual:F1}°  |  Meta {ship.AnguloObjetivo:F1}°  |  Reposo {ship.AnguloReposo:F0}°\n" +
+                $"Estabilización: lineal {ship.EstabilizacionLineal:P0}  |  angular {ship.EstabilizacionAngular:P0}\n" +
+                $"Último contacto: {ship.UltimoImpacto ?? "—"}\n" +
+                "[F2] Vectores: velocidad cian · entrada blanca\nProa verde · objetivo naranja · reposo violeta";
+        }
         location.text = $"{station.Title}  |  Balizas {flightRoute.SiguienteIndice}/{flightRoute.TotalPuntos}  ·  Recargas {flightRoute.RecargasRecogidas}";
     }
 
@@ -174,6 +191,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
         enemyTools = new VisualElement();
         tools.Add(enemyTools);
         Label(tools, "GEOMETRÍA Y REINICIOS", true);
+        Label(tools, "En vuelo, pulsa F2 para superponer los vectores sin bloquear los mandos.");
         var overlays = Row(tools);
         Toggle(overlays, "Colliders · cian", false, value => showColliders = value);
         Toggle(overlays, "Hitboxes · naranja", false, value => showHitboxes = value);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -14,11 +15,13 @@ internal sealed class PlaygroundFactory
     internal Material Deck, Trim, Steel, Ivory, Orange, Cyan, Lime, Crystal, Ore, Stone, Soil, Rust, Fuel, ImpactMaterial;
     internal AudioClip Swing, Shot, ImpactSound, Servo;
     internal Font Font;
-    internal AnimationClip[] ActorClips, DoorClips;
+    internal AnimationClip[] DoorClips;
+    readonly Dictionary<string, Material> voxelMaterials = new();
+    const string CastMaterials = Lab + "/Assets/MaterialesVoxel";
 
     internal void Prepare()
     {
-        foreach (string path in new[] { Content + "/Movimiento", Content + "/Compuerta", Lab + "/Assets/Escotilla" })
+        foreach (string path in new[] { Content + "/Compuerta", Lab + "/Assets/Escotilla", CastMaterials })
             Directory.CreateDirectory(path);
         AssetDatabase.Refresh();
         Deck = Paint("Cubierta antracita", new Color(.115f, .17f, .23f));
@@ -40,7 +43,6 @@ internal sealed class PlaygroundFactory
         Shot = Sound("Pulso", .21f, 930, 290);
         ImpactSound = Sound("Impacto", .14f, 170, 76);
         Servo = Sound("Servo", .28f, 230, 310);
-        ActorClips = MakeActorClips();
         DoorClips = MakeDoorClips();
         MakeBolt();
         MakeBurst();
@@ -167,7 +169,7 @@ internal sealed class PlaygroundFactory
         return audio;
     }
 
-    internal void AddWeapon(Transform root, int melee, int ranged)
+    GroundWeapon AddWeapon(Transform root, int melee, int ranged)
     {
         var weapon = root.gameObject.AddComponent<GroundWeapon>();
         Set(weapon, "projectile", Load<GameObject>("Gameplay/Content/Proyectil.prefab").GetComponent<GroundProjectile>());
@@ -179,62 +181,118 @@ internal sealed class PlaygroundFactory
         Set(weapon, "meleeDamage", melee);
         Set(weapon, "rangedDamage", ranged);
         Set(weapon, "cooldown", melee == 28 ? .43f : .82f);
+        return weapon;
     }
 
-    internal GameObject MakeActor(string name, Material body, Material optic, bool enemy = false, bool ranged = false)
+    internal struct EnemySpec
+    {
+        internal float Height, Radius, Speed, Reach, Cooldown, Origin, Patrol;
+        internal int Health, Damage, ContactFrame, Healing;
+        internal bool Ranged;
+    }
+
+    internal GameObject MakePlayer()
+    {
+        var (root, actor, rig, clips) = MakeActor("Exploradora", "Piloto_Rebelde", 1.61f, .34f);
+        Bind(actor, rig, clips, ("Reposo", "Idle"), ("Marcha", "Walk"), ("Carrera", "Run"),
+            ("Salto", "Jump"), ("Caida", "Fall"), ("Golpe", "Combat"), ("Disparo", "Combat"),
+            ("Impacto", "Hit"), ("Caida final", "Destroy"));
+        AddWeapon(root, 28, 18);
+        root.gameObject.AddComponent<ResourceInventory>();
+        return Prefab(root, $"{Content}/Exploradora.prefab");
+    }
+
+    internal GameObject MakeEnemy(string name, string model, EnemySpec spec)
+    {
+        var (root, actor, rig, clips) = MakeActor(name, model, spec.Height, spec.Radius);
+        Bind(actor, rig, clips, ("Reposo", "Idle"), ("Marcha", "Move"), ("Caida", "Move"),
+            ("Ataque", "Attack"), ("Impacto", "Hit"), ("Caida final", "Destroy"));
+        Set(actor, "faction", 1);
+        Set(actor, "maxHealth", spec.Health);
+        Set(actor, "walkSpeed", spec.Speed);
+        var weapon = AddWeapon(root, spec.Damage, spec.Damage);
+        Set(weapon, "cooldown", spec.Cooldown);
+        Set(weapon, "originHeight", spec.Origin > 0 ? spec.Origin : .8f);
+        var brain = root.gameObject.AddComponent<GroundEnemy>();
+        Set(brain, "ranged", spec.Ranged);
+        Set(brain, "attackContact", (spec.ContactFrame - 1) / 24f);
+        Set(brain, "patrolDistance", spec.Patrol);
+        if (spec.Healing > 0)
+        {
+            Set(brain, "supportRadius", spec.Reach);
+            Set(brain, "supportHealing", spec.Healing);
+        }
+        else if (spec.Ranged) Set(brain, "rangedReach", spec.Reach);
+        else Set(weapon, "meleeReach", spec.Reach);
+        return Prefab(root, $"{Content}/{model}.prefab");
+    }
+
+    (Transform root, GroundActor actor, Animation rig, AnimationClip[] clips) MakeActor(
+        string name, string model, float height, float radius)
     {
         var root = Group(null, name, Vector3.zero);
-        var rig = Group(root, "Rig voxel", Vector3.zero);
-        var pose = Group(rig, "Pose", new Vector3(0, .84f, 0));
-        float width = ranged ? .75f : enemy ? .64f : .52f;
-        Cube(pose, "Carcasa segmentada", new Vector3(0, .11f, 0), new Vector3(width, .56f, .38f), body);
-        Cube(pose, "Núcleo", new Vector3(0, .09f, .2f), new Vector3(.21f, .2f, .06f), optic);
-        Cube(pose, "Cintura", new Vector3(0, -.22f, 0), new Vector3(width * .8f, .13f, .33f), Steel);
-        Cube(pose, "Módulo dorsal", new Vector3(0, .08f, -.27f), new Vector3(width * .78f, .4f, .18f), Steel);
-        Cube(pose, "Ranura dorsal", new Vector3(0, .08f, -.37f), new Vector3(.19f, .10f, .045f), optic);
-        var head = Group(pose, "Cabeza", new Vector3(0, .56f, 0));
-        Cube(head, "Casco", Vector3.zero, new Vector3(enemy ? .53f : .42f, .34f, .4f), body);
-        Cube(head, "Visor", new Vector3(0, .01f, .215f), new Vector3(enemy ? .47f : .36f, .12f, .045f), Steel);
-        foreach (int side in new[] { -1, 1 })
-        {
-            string id = side < 0 ? "I" : "D";
-            Cube(head, "Óptica " + id, new Vector3(side * .095f, .015f, .245f), new Vector3(.085f, .06f, .04f), optic);
-            var arm = Group(pose, "Brazo_" + id, new Vector3(side * (width * .5f + .085f), .30f, 0));
-            Cube(arm, "Hombrera", Vector3.zero, new Vector3(.25f, .2f, .39f), body);
-            Cube(arm, "Antebrazo", new Vector3(0, -.22f, 0), new Vector3(.17f, .3f, .22f), Steel);
-            Cube(arm, "Guante", new Vector3(0, -.39f, .025f), new Vector3(.19f, .13f, .23f), body);
-            if (side > 0 && (!enemy || ranged))
-            {
-                Cube(arm, "Módulo de pulso", new Vector3(0, -.36f, .25f), new Vector3(.19f, .16f, .48f), Steel);
-                Cube(arm, "Emisor", new Vector3(0, -.36f, .5f), new Vector3(.13f, .11f, .05f), optic);
-            }
-            var leg = Group(pose, "Pierna_" + id, new Vector3(side * (width * .28f), -.23f, 0));
-            Cube(leg, "Muslo", new Vector3(0, -.12f, 0), new Vector3(.22f, .23f, .28f), body);
-            Cube(leg, "Canilla", new Vector3(0, -.35f, -.01f), new Vector3(.19f, .25f, .23f), Steel);
-            Cube(leg, "Bota", new Vector3(0, -.53f, .065f), new Vector3(.26f, .15f, .38f), body);
-        }
-        if (ranged)
-            Cube(head, "Antena", new Vector3(.21f, .23f, -.11f), new Vector3(.08f, .3f, .08f), optic);
-
+        var body = InstantiateModel(model, root, "Rig voxel");
+        var rig = body.GetComponent<Animation>();
+        var clips = AssetDatabase.LoadAllAssetsAtPath($"{PlaygroundModelImporter.Models}/{model}.fbx")
+            .OfType<AnimationClip>().Where(clip => !clip.name.StartsWith("__preview__", StringComparison.Ordinal)).ToArray();
+        if (rig == null) rig = AddAnimation(body.transform, clips);
+        rig.playAutomatically = false;
         var controller = root.gameObject.AddComponent<CharacterController>();
-        controller.height = 1.61f;
-        controller.radius = enemy ? .44f : .34f;
-        controller.center = Up * .805f;
+        controller.height = height;
+        controller.radius = radius;
+        controller.center = Up * (height * .5f);
         controller.stepOffset = .34f;
         controller.skinWidth = .035f;
         var actor = root.gameObject.AddComponent<GroundActor>();
-        Set(actor, "rig", AddAnimation(rig, ActorClips));
-        Set(actor, "faction", enemy ? 1 : 0);
-        Set(actor, "maxHealth", enemy ? ranged ? 90 : 60 : 100);
-        AddWeapon(root, enemy ? 14 : 28, enemy ? 12 : 18);
-        if (enemy)
+        return (root, actor, rig, clips);
+    }
+
+    static void Bind(GroundActor actor, Animation rig, AnimationClip[] clips, params (string pose, string clip)[] bindings)
+    {
+        var byName = clips.ToDictionary(clip => clip.name);
+        actor.BindAnimation(rig, bindings.Select(pair => new GroundActor.ClipBinding
         {
-            var brain = root.gameObject.AddComponent<GroundEnemy>();
-            Set(brain, "ranged", ranged);
-            Set(actor, "walkSpeed", ranged ? 2.1f : 2.9f);
+            pose = pair.pose,
+            clip = byName[pair.clip]
+        }).ToArray());
+        byName["Idle"].SampleAnimation(rig.gameObject, 0);
+    }
+
+    internal GameObject InstantiateModel(string name, Transform parent, string visualName)
+    {
+        var model = Instance(Load<GameObject>($"DeveloperPlayground/Modelos/{name}.fbx"), parent, visualName, Vector3.zero);
+        foreach (var renderer in model.GetComponentsInChildren<Renderer>())
+            renderer.sharedMaterials = renderer.sharedMaterials.Select(material => VoxelMaterial(name, material.name)).ToArray();
+        return model;
+    }
+
+    Material VoxelMaterial(string model, string sourceName)
+    {
+        string key = model == "Cohete_Expedicion" ? "Expedición_" + sourceName
+            : model == "Piloto_Rebelde" ? "Piloto_Rebelde" : sourceName;
+        if (voxelMaterials.TryGetValue(key, out var existing)) return existing;
+        bool pilot = model == "Piloto_Rebelde", ship = model == "Cohete_Expedicion";
+        string atlasName = pilot ? "Piloto_Atlas" : ship ? "Expedicion_Atlas" : "Penitent_Atlas";
+        Texture2D Atlas(string id) => Load<Texture2D>($"DeveloperPlayground/Modelos/{id}.png");
+        var atlas = Atlas(atlasName);
+        var material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = key };
+        material.SetTexture("_BaseMap", atlas);
+        material.SetFloat("_Smoothness", ship && sourceName == "VX_Glass" ? .32f : .17f);
+        material.SetFloat("_Metallic", ship ? .24f : .12f);
+        float emission = sourceName.Split(new[] { "__" }, StringSplitOptions.None).Last() switch
+        {
+            "Cyan" => 1.75f, "Magenta" => 2, "Purple" => 1.55f, "VX_Light" => 1.15f, _ => pilot ? 1.2f : 0
+        };
+        if (emission > 0)
+        {
+            material.SetTexture("_EmissionMap", pilot ? Atlas("Piloto_Emision") : atlas);
+            material.SetColor("_EmissionColor", Color.white * emission);
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            material.EnableKeyword("_EMISSION");
         }
-        else root.gameObject.AddComponent<ResourceInventory>();
-        return Prefab(root, $"{Content}/{name}.prefab");
+        var stored = Save(material, $"{CastMaterials}/{key}.mat");
+        voxelMaterials.Add(key, stored);
+        return stored;
     }
 
     Material Paint(string name, Color color, float emission = 0)
@@ -331,44 +389,4 @@ internal sealed class PlaygroundFactory
         return new[] { Clip("Abrir", 0, 2.50f), Clip("Cerrar", 2.50f, 0) };
     }
 
-    AnimationClip[] MakeActorClips()
-    {
-        var specs = new (string name, float length, WrapMode wrap, float stride, float left, float right, float tilt, float drop)[]
-        {
-            ("Reposo", 1.2f, WrapMode.Loop, 0, 0, 0, 0, .025f),
-            ("Marcha", .72f, WrapMode.Loop, 32, 0, 0, 5, .065f),
-            ("Carrera", .48f, WrapMode.Loop, 50, 0, 0, 12, .085f),
-            ("Salto", .30f, WrapMode.ClampForever, 0, -50, -30, 13, .14f),
-            ("Caida", .38f, WrapMode.ClampForever, 0, -75, -75, -10, .065f),
-            ("Golpe", .37f, WrapMode.ClampForever, 0, 22, -118, 13, .015f),
-            ("Disparo", .36f, WrapMode.ClampForever, 0, -38, -95, -12, 0),
-            ("Impacto", .26f, WrapMode.ClampForever, 0, -30, -30, -25, -.10f),
-            ("Caida final", .58f, WrapMode.ClampForever, 0, -25, -35, -90, -.59f),
-            ("Alerta", .36f, WrapMode.ClampForever, 0, 48, 52, -17, -.11f)
-        };
-        var clips = new AnimationClip[specs.Length];
-        for (int i = 0; i < specs.Length; i++)
-        {
-            var s = specs[i];
-            var clip = new AnimationClip { name = s.name, legacy = true, wrapMode = s.wrap };
-            bool loop = s.wrap == WrapMode.Loop;
-            bool hold = s.name == "Caida final" || s.name == "Caida" || s.name == "Alerta" || s.name == "Salto";
-            float length = s.length;
-            const string rot = "localEulerAnglesRaw.x";
-            Curve(clip, "Pose", rot, 0, 0, length * .48f, hold ? s.tilt * .55f : s.tilt, length, hold || loop ? s.tilt : 0);
-            Curve(clip, "Pose", "m_LocalPosition.y", 0, .84f, length * .5f, .84f + (hold ? s.drop * .55f : s.drop),
-                length, hold ? .84f + s.drop : .84f);
-            foreach (int side in new[] { -1, 1 })
-            {
-                string id = side < 0 ? "I" : "D";
-                float arm = side < 0 ? s.left : s.right;
-                float leg = side * s.stride;
-                Curve(clip, "Pose/Pierna_" + id, rot, 0, 0, length * .25f, leg, length * .75f, -leg, length, 0);
-                Curve(clip, "Pose/Brazo_" + id, rot, 0, 0, length * .25f, arm - leg * .65f,
-                    length * .75f, arm + leg * .65f, length, hold ? arm : 0);
-            }
-            clips[i] = Save(clip, $"{Content}/Movimiento/{s.name}.anim");
-        }
-        return clips;
-    }
 }

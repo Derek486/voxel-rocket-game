@@ -4,7 +4,15 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public sealed class GroundActor : MonoBehaviour
 {
+    [Serializable]
+    public struct ClipBinding
+    {
+        public string pose;
+        public AnimationClip clip;
+    }
+
     [SerializeField] Animation rig;
+    [SerializeField] ClipBinding[] clips = Array.Empty<ClipBinding>();
     [SerializeField] float walkSpeed = 3.3f, runSpeed = 5.6f, jumpHeight = 1.2f;
     [SerializeField] int maxHealth = 100;
     [SerializeField] int faction;
@@ -24,8 +32,17 @@ public sealed class GroundActor : MonoBehaviour
     void Awake()
     {
         controller = GetComponent<CharacterController>();
+        foreach (var binding in clips) rig.AddClip(binding.clip, binding.pose);
         Heal();
     }
+
+    public void BindAnimation(Animation visual, ClipBinding[] bindings)
+    {
+        rig = visual;
+        clips = bindings;
+    }
+
+    public float ClipLength(string pose) => rig != null ? rig[pose]?.length ?? 0 : 0;
 
     public void Move(Vector3 direction, bool run, bool jump, Vector3 facing, float dt)
     {
@@ -60,7 +77,7 @@ public sealed class GroundActor : MonoBehaviour
     {
         if (damage <= 0 || !Alive) return false;
         Health = Mathf.Max(0, Health - damage);
-        if (Alive) Gesture("Impacto", .25f);
+        if (Alive) Gesture("Impacto", Mathf.Max(.25f, ClipLength("Impacto")));
         else
         {
             Velocity = Vector3.zero;
@@ -69,6 +86,11 @@ public sealed class GroundActor : MonoBehaviour
             Died?.Invoke();
         }
         return true;
+    }
+
+    public void RestoreHealth(int amount)
+    {
+        if (Alive && amount > 0) Health = Mathf.Min(Health + amount, maxHealth);
     }
 
     public void Heal()

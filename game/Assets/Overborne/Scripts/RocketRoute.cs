@@ -105,7 +105,7 @@ public class RocketRoute : MonoBehaviour
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         GUI.Box(new Rect(12, 12, 480, 126), "ASCENSO VOXEL  A -> B");
         GUI.Label(new Rect(24, 38, 460, 24), "Combustible: " + Mathf.CeilToInt(nave.Fuel01 * 100) + "%   |   Balizas: " + SiguienteIndice + "/" + TotalPuntos);
-        GUI.Label(new Rect(24, 62, 460, 24), "Espacio: motor | A/D: giro con motor | R: reiniciar");
+        GUI.Label(new Rect(24, 62, 460, 24), "WASD / flechas: vuelo | Shift: boost | Espacio: freno | R: reiniciar");
         string target = SiguientePunto == null ? "B" : SiguientePunto.name;
         GUI.Label(new Rect(24, 86, 460, 24), "Destino: " + target + " | Recargas: " + RecargasRecogidas + "/" + recargas.Length);
         if (Estado != RouteState.Flying || Time.time < avisoHasta)

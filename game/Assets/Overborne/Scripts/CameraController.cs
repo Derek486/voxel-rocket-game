@@ -10,6 +10,7 @@ public class CameraController : MonoBehaviour
     [SerializeField, Min(.01f)] private float suavizado = .18f;
     [SerializeField, Min(0)] private float anticipacion = .22f;
     [SerializeField, Min(0)] private float anticipacionMaxima = 2.5f;
+    [SerializeField, Min(0)] private float distanciaBoost = 2.3f;
     [SerializeField] private Vector2 limitesDistancia = new Vector2(8, 22);
     [SerializeField] private InputActionAsset acciones;
     public Transform Objetivo => objetivo;
@@ -58,9 +59,11 @@ public class CameraController : MonoBehaviour
         Vector3 prediccion = body == null ? Vector3.zero : Vector3.ClampMagnitude(body.linearVelocity * anticipacion, anticipacionMaxima);
         prediccion.z = 0;
         anticipacionSuave = Vector3.SmoothDamp(anticipacionSuave, prediccion, ref velocidadAnticipacion, .35f, Mathf.Infinity, dt);
-        Vector3 foco = objetivo.TransformPoint(centroVisual) + anticipacionSuave;
+        Vector3 foco = (nave == null ? objetivo.TransformPoint(centroVisual) : objetivo.position + centroVisual) + anticipacionSuave;
         Vector3 direccion = offset.sqrMagnitude > .01f ? offset.normalized : Vector3.back;
-        Vector3 deseada = foco + direccion * distancia;
+        float impulso = nave == null ? 0 : nave.Boost01;
+        float distanciaVuelo = Mathf.Min(limitesDistancia.y, distancia + impulso * distanciaBoost);
+        Vector3 deseada = foco + direccion * distanciaVuelo;
         bool salto = (deseada - transform.position).sqrMagnitude > 900;
         if (pendienteSnap || salto) { transform.position = deseada; pendienteSnap = false; }
         else transform.position = Vector3.SmoothDamp(transform.position, deseada, ref velocidadCamara, suavizado, Mathf.Infinity, dt);
