@@ -1,0 +1,642 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+using static PlaygroundFactory;
+
+public sealed class PlaygroundBuilder
+{
+    public const string ScenePath = Root + "/Escenas/Overborne_DeveloperPlayground.unity";
+    readonly PlaygroundFactory f = new();
+    readonly List<PlaygroundStation> stations = new();
+    readonly Color labelColor = new(.70f, .93f, 1);
+    readonly Color warningColor = new(1, .71f, .25f);
+    GameObject explorer, sentry, lancer;
+    ResourceDefinition[] resources;
+    ShipBoarding boarding;
+    RocketRoute flightRoute;
+    PlaygroundStation hub, hangar;
+
+    [MenuItem("Overborne/Abrir Developer Playground")]
+    static void Open()
+    {
+        if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(ScenePath);
+    }
+
+    [MenuItem("Overborne/Regenerar Developer Playground")]
+    static void GenerateFromMenu()
+    {
+        if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo() &&
+            EditorUtility.DisplayDialog("Regenerar playground", "Reemplaza el trazado y los assets generados del laboratorio.",
+                "Regenerar", "Cancelar")) Generate();
+    }
+
+    public static void Generate() => new PlaygroundBuilder().Build();
+
+    void Build()
+    {
+        f.Prepare();
+        var shipPrefab = ExtractShip();
+        Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        Lighting();
+        var complex = Group(null, "OVERBORNE   /   Campo de validación", Vector3.zero);
+        explorer = f.MakeActor("Exploradora", f.Ivory, f.Cyan);
+        sentry = f.MakeActor("Centinela", f.Rust, f.Orange, true);
+        lancer = f.MakeActor("Lancero", f.Trim, f.Crystal, true, true);
+        resources = new[]
+        {
+            Resource("Mineral energético", "Fragmento crudo con vetas cobre; carga de prospección.", new Color(1, .65f, .38f)),
+            Resource("Chatarra", "Aleación recuperada de estructuras orbitales.", new Color(.8f, .85f, .89f)),
+            Resource("Cristal alienígena", "Facetas violetas; almacenable como recurso energético.", new Color(.85f, .66f, 1)),
+            Resource("Combustible refinado", "Cápsula ámbar; aporta 30 unidades al tanque desde la bodega.", new Color(1, .80f, .35f), 30),
+            Resource("Componente tecnológico", "Núcleo de circuito de señal cian.", new Color(.49f, .95f, 1)),
+            Resource("Kit de reparación", "Módulo de mantenimiento identificado en marfil y lima.", new Color(.65f, 1, .61f)),
+            Resource("Fragmento basáltico", "Muestra oscura de terreno estratificado.", new Color(.73f, .73f, .80f))
+        };
+
+        hub = Station(complex, "00", "Base", Vector3.zero, new Vector3(0, .09f, .5f));
+        var movement = Station(complex, "01", "Movimiento", new Vector3(-17, 0, 0), new Vector3(0, .09f, -5));
+        hangar = Station(complex, "02", "Hangar", new Vector3(0, 0, 17), new Vector3(0, .09f, -8.4f), flight: true);
+        var cabin = Station(complex, "03", "Camarote", new Vector3(59, 0, 4), new Vector3(0, .09f, -3.8f), cabin: true);
+        var collection = Station(complex, "04", "Recursos", new Vector3(17, 0, 0), new Vector3(0, .09f, -4));
+        var enemies = Station(complex, "05", "Enemigos", new Vector3(-17, 0, 17), new Vector3(0, .09f, -6));
+        var combat = Station(complex, "06", "Combate", new Vector3(17, 0, 17), new Vector3(0, .09f, -6));
+        var animation = Station(complex, "07", "Animaciones", new Vector3(-17, 0, -17), new Vector3(0, .09f, -5));
+        var materials = Station(complex, "08", "Materiales", new Vector3(0, 0, -17), new Vector3(0, .09f, -5));
+        var systems = Station(complex, "09", "Sistemas", new Vector3(17, 0, -17), new Vector3(0, .09f, -6));
+        DressPerimeter(complex);
+        BuildHub(hub.transform);
+        BuildMovement(movement.transform);
+        BuildHangar(shipPrefab, hangar.transform, cabin.Arrival);
+        BuildCabin(cabin.transform);
+        BuildResources(collection.transform);
+        BuildArena(enemies, false);
+        BuildArena(combat, true);
+        BuildReview(animation.transform, shipPrefab);
+        BuildGallery(materials.transform);
+        BuildSystems(systems.transform);
+
+        var crewObject = Instance(explorer, null, "Exploradora", hub.Arrival.position);
+        var crew = crewObject.AddComponent<CrewSession>();
+        var camera = BuildCamera(hub.Arrival);
+        Set(crew, "spawn", hub.Arrival);
+        Set(crew, "cameraRig", camera);
+        Set(crew, "weapon", crewObject.GetComponent<GroundWeapon>());
+        Set(crew, "initialShip", boarding);
+        Set(crew, "panels", BuildUI());
+        var debug = Group(null, "F1 · Herramientas de desarrollo", Vector3.zero).gameObject.AddComponent<PlaygroundDebug>();
+        Set(debug, "crew", crew);
+        Set(debug, "boarding", boarding);
+        Set(debug, "view", camera.GetComponent<Camera>());
+        Set(debug, "flightRoute", flightRoute);
+        Set(debug, "stations", stations.ToArray());
+        Set(debug, "resources", resources);
+        Set(debug, "hangar", hangar);
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"Developer Playground: {stations.Count} estaciones → {ScenePath}");
+    }
+
+    static GameObject ExtractShip()
+    {
+        var campaign = EditorSceneManager.OpenScene(Root + "/Escenas/Overborne.unity", OpenSceneMode.Single);
+        var original = campaign.GetRootGameObjects().Select(root => root.GetComponentInChildren<NaveController>())
+            .Single(controller => controller != null);
+        var ship = Object.Instantiate(original.gameObject);
+        ship.name = "Cohete jugador";
+        ship.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        RocketConvexColliders.Ensure(ship.transform, Load<Mesh>("Cohete/Colisiones/RocketUnitHull.asset"));
+        return Prefab(ship.transform, Lab + "/Assets/CoheteJugador.prefab");
+    }
+
+    ResourceDefinition Resource(string name, string description, Color color, float fuel = 0)
+    {
+        var resource = ScriptableObject.CreateInstance<ResourceDefinition>();
+        resource.name = name;
+        resource.nombre = name;
+        resource.descripcion = description;
+        resource.color = color;
+        resource.combustiblePorUnidad = fuel;
+        return Save(resource, $"{Content}/{name}.asset");
+    }
+
+    PlaygroundStation Station(Transform complex, string code, string title, Vector3 center, Vector3 spawn,
+        bool cabin = false, bool flight = false)
+    {
+        var t = Group(complex, $"{code}  {title}", center);
+        var station = t.gameObject.AddComponent<PlaygroundStation>();
+        var arrival = Group(t, "Llegada", spawn);
+        Set(station, "title", title);
+        Set(station, "arrival", arrival);
+        Set(station, "cabin", cabin);
+        Set(station, "flight", flight);
+        Set(station, "enemies", Array.Empty<PlaygroundEnemySlot>());
+        stations.Add(station);
+        float side = cabin ? 12 : 17;
+        Cube(t, "Losa estructural", new Vector3(0, -.35f, 0), new Vector3(side, .70f, side), f.Deck, true);
+        foreach (int sign in new[] { -1, 1 })
+        {
+            Cube(t, "Canal lateral", new Vector3(sign * (side * .5f - .37f), .013f, 0), new Vector3(.10f, .025f, side - .3f), f.Trim);
+            Cube(t, "Canal transversal", new Vector3(0, .015f, sign * (side * .5f - .38f)), new Vector3(side - .8f, .025f, .1f), f.Trim);
+            for (int line = 1; line <= 3; line++)
+                Cube(t, "Testigo de módulo", new Vector3(sign * (side * .5f - .48f), .032f, -line * .65f), new Vector3(.16f, .035f, .34f), f.Cyan);
+        }
+        if (code != "00") Sign(t, $"{code} / {title.ToUpperInvariant()}", new Vector3(0, 2.35f, side * .5f - .8f), 4.5f);
+        return station;
+    }
+
+    void Lighting()
+    {
+        RenderSettings.skybox = null;
+        RenderSettings.ambientMode = AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(.59f, .66f, .77f);
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogColor = new Color(.081f, .124f, .19f);
+        RenderSettings.fogDensity = .012f;
+        var t = Group(null, "Luz de operación", Vector3.zero);
+        t.rotation = Quaternion.Euler(53, -36, 0);
+        var key = t.gameObject.AddComponent<Light>();
+        key.type = LightType.Directional;
+        key.color = new Color(1, .92f, .81f);
+        key.intensity = 1.65f;
+        key.shadows = LightShadows.Soft;
+        t = Group(null, "Relleno orbital", Vector3.zero);
+        t.rotation = Quaternion.Euler(31, 144, 0);
+        var fill = t.gameObject.AddComponent<Light>();
+        fill.type = LightType.Directional;
+        fill.color = new Color(.45f, .72f, 1);
+        fill.intensity = .64f;
+    }
+
+    static CameraController BuildCamera(Transform focus)
+    {
+        var root = Group(null, "Cámara de gameplay", focus.position + new Vector3(0, 8.6f, -9.7f));
+        root.gameObject.tag = "MainCamera";
+        root.LookAt(focus.position + Up * .45f);
+        var camera = root.gameObject.AddComponent<Camera>();
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(.081f, .124f, .19f);
+        camera.nearClipPlane = .08f;
+        camera.farClipPlane = 155;
+        root.gameObject.AddComponent<AudioListener>();
+        var rig = root.gameObject.AddComponent<CameraController>();
+        Set(rig, "offset", new Vector3(0, 8.6f, -9.7f));
+        Set(rig, "acciones", Load<UnityEngine.InputSystem.InputActionAsset>("Configuracion/CoheteFlight.inputactions"));
+        return rig;
+    }
+
+    static GameplayPanels BuildUI()
+    {
+        var settings = ScriptableObject.CreateInstance<PanelSettings>();
+        settings.name = "Gameplay Panels";
+        settings.themeStyleSheet = Load<ThemeStyleSheet>("DeveloperPlayground/Assets/PlaygroundTheme.tss");
+        settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+        settings.referenceResolution = new Vector2Int(1200, 690);
+        settings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+        settings.match = .5f;
+        var root = Group(null, "Interfaz de gameplay", Vector3.zero);
+        var document = root.gameObject.AddComponent<UIDocument>();
+        document.panelSettings = Save(settings, Lab + "/Assets/Gameplay Panels.asset");
+        return root.gameObject.AddComponent<GameplayPanels>();
+    }
+
+    void Sign(Transform parent, string title, Vector3 center, float width)
+    {
+        Cube(parent, "Placa de señalización", center, new Vector3(width, .62f, .18f), f.Steel);
+        Cube(parent, "Filo de señalización", center + new Vector3(0, .31f, 0), new Vector3(width, .063f, .23f), f.Cyan);
+        f.Text(parent, title, center + new Vector3(0, 0, -.106f), .36f, labelColor);
+    }
+
+    void DressPerimeter(Transform parent)
+    {
+        var perimeter = Group(parent, "Cinturón de roca y balizas", Vector3.zero);
+        for (int side = -1; side <= 1; side += 2)
+            for (int i = -3; i <= 3; i++)
+            {
+                Cube(perimeter, "Diente de contención", new Vector3(i * 7, .14f, side * 25.28f),
+                    new Vector3(5.9f, .28f, .4f), f.Trim, true);
+                Cube(perimeter, "Diente de contención", new Vector3(side * 25.28f, .14f, i * 7),
+                    new Vector3(.4f, .28f, 5.9f), f.Trim, true);
+                if (i % 2 != 0)
+                    Model(perimeter, "Roca de perímetro", "Roca_Estratificada", new Vector3(i * 8, -1, side * 28.5f), 5.1f);
+            }
+    }
+
+    void BuildHub(Transform t)
+    {
+        var tint = new Color(.54f, .84f, .91f);
+        Sign(t, "00 / OVERBORNE  //  LABORATORIO", new Vector3(-4.7f, 2.62f, 4.6f), 6.0f);
+        Cube(t, "Directorio", new Vector3(-4.7f, 1.64f, 4.63f), new Vector3(6, 1.32f, .18f), f.Steel);
+        f.Text(t, "NORTE  Enemigos / Hangar / Combate\nOESTE  Movimiento     ESTE  Recursos\nSUR  Animaciones / Materiales / Sistemas",
+            new Vector3(-4.7f, 1.65f, 4.519f), .28f, tint);
+        f.Text(t, "F1  /  SALTO ENTRE ESTACIONES\nE  /  INTERACCIÓN", new Vector3(0, .083f, 2.0f), .43f, tint, 80);
+        Cube(t, "Corredor de embarque", new Vector3(0, .006f, 5.28f), new Vector3(3.0f, .012f, 6.20f), f.Steel);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Cube(t, "Señal de corredor", new Vector3(side * 1.48f, .016f, 5.28f), new Vector3(.09f, .024f, 6.2f), f.Trim);
+            for (int i = 0; i < 3; i++)
+                Cube(t, "Marca de cubierta", new Vector3(side * (3.85f + .67f * i), .014f, -2.15f),
+                    new Vector3(.45f, .025f, .094f), f.Cyan);
+        }
+        for (int i = 0; i < 5; i++)
+            Cube(t, "Guía al hangar", new Vector3(0, .025f, 3.4f + i), new Vector3(.14f, .035f, .57f), f.Cyan);
+        foreach (var option in new[] { (-6f, "01 / MOVIMIENTO"), (6f, "04 / RECURSOS") })
+            f.Text(t, option.Item2, new Vector3(option.Item1, .04f, -.5f), .34f, labelColor, 78);
+        f.Text(t, "07 · 08 · 09 / GALERÍAS Y SISTEMAS", new Vector3(0, .08f, -6f), .4f, tint, 80);
+        Pickup(t, resources[0], new Vector3(2.6f, 0, 4.5f), 3, 0);
+    }
+
+    void BuildMovement(Transform t)
+    {
+        f.Text(t, "DESNIVELES  /  SALTO  /  INERCIA", new Vector3(0, .055f, -3.5f), .38f, labelColor, 78);
+        for (int i = 0; i < 5; i++)
+        {
+            float top = .26f + i * .26f;
+            Cube(t, "Peldaño", new Vector3(-3.1f, top * .5f, i * .86f - 2.4f), new Vector3(2.4f, top, .85f), f.Trim, true);
+            Cube(t, "Nariz del peldaño", new Vector3(-3.1f, top + .012f, i * .86f - 2.77f), new Vector3(2.4f, .025f, .10f), f.Cyan);
+        }
+        var ramp = Cube(t, "Rampa modular", new Vector3(1.9f, .65f, -.43f), new Vector3(2.5f, .22f, 3.9f), f.Trim, true);
+        ramp.transform.localRotation = Quaternion.Euler(-20, 0, 0);
+        Cube(t, "Plataforma de salto", new Vector3(1.9f, .66f, 2.13f), new Vector3(2.5f, 1.32f, 1.55f), f.Steel, true);
+        Cube(t, "Plataforma separada", new Vector3(1.9f, .82f, 4.58f), new Vector3(2.5f, 1.64f, 1.55f), f.Trim, true);
+        Cube(t, "Borde de caída", new Vector3(1.9f, 1.66f, 5.31f), new Vector3(2.5f, .04f, .10f), f.Orange);
+        Cube(t, "Obstáculo bajo", new Vector3(-.3f, .29f, -2.4f), new Vector3(1.05f, .58f, .65f), f.Rust, true);
+        var hall = Group(t, "Paso estrecho", new Vector3(5.93f, 0, 2.2f));
+        foreach (int side in new[] { -1, 1 })
+            Cube(hall, "Pared", new Vector3(side * 1.05f, .85f, 0), new Vector3(.3f, 1.7f, 4.8f), f.Steel, true);
+        Cube(hall, "Dintel", new Vector3(0, 1.83f, .78f), new Vector3(2.4f, .25f, 1.25f), f.Trim, true);
+        Pickup(t, resources[4], new Vector3(5.93f, 0, 4.4f), 1, 4);
+    }
+
+    void BuildHangar(GameObject prefab, Transform t, Transform cabin)
+    {
+        var ship = Instance(prefab, t, "Cohete · vuelo real", new Vector3(0, 0, -6.15f));
+        Physics.SyncTransforms();
+        float hullBottom = ship.GetComponentsInChildren<MeshCollider>().Where(c => c.enabled).Min(c => c.bounds.min.y);
+        ship.transform.position += Up * (.023f - hullBottom);
+        var controller = ship.GetComponent<NaveController>();
+        var board = Group(ship.transform, "Sensor de embarque", new Vector3(0, .85f - ship.transform.position.y, -2.1f));
+        Trigger(board, new Vector3(1.55f, 1.6f, 1.7f));
+        boarding = board.gameObject.AddComponent<ShipBoarding>();
+        Set(boarding, "ship", controller);
+        Set(boarding, "cargo", ship.AddComponent<ResourceInventory>());
+        Set(boarding, "cabinArrival", cabin);
+        Set(boarding, "hatch", Hatch(ship.transform));
+        f.Text(t, "E / EMBARQUE", new Vector3(0, .08f, -8.0f), .35f, warningColor, 78);
+        for (int i = -3; i <= 3; i++)
+        {
+            Cube(t, "Banda de aproximación", new Vector3(i * .69f, .012f, -3.7f), new Vector3(.45f, .022f, .11f), f.Orange);
+            Cube(t, "Banda de aproximación", new Vector3(i * .69f, .012f, -8.45f), new Vector3(.45f, .022f, .11f), f.Orange);
+        }
+        f.Text(t, "ESPACIO EMPUJE · A/D GIRO · S FRENO\nF CAMAROTE · I MANIFIESTO · E SALIR EN TIERRA",
+            new Vector3(0, .06f, -1.5f), .3f, labelColor, 75);
+        foreach (int side in new[] { -1, 1 })
+        {
+            Cube(t, "Guía de seguridad", new Vector3(side * 3.0f, .07f, -6.15f), new Vector3(.15f, .14f, 4.3f), f.Cyan);
+            Cube(t, "Pilar de impacto", new Vector3(side * 6.4f, 2.05f, -6.15f), new Vector3(.85f, 4.1f, 1.8f), f.Rust, true);
+            Cube(t, "Remate de pilar", new Vector3(side * 6.4f, 4.14f, -6.15f), new Vector3(.94f, .13f, 1.85f), f.Orange);
+        }
+        var routeRoot = Group(t, "Circuito de vuelo y recarga", Vector3.zero);
+        flightRoute = routeRoot.gameObject.AddComponent<RocketRoute>();
+        var checkpoints = new List<RocketRouteCheckpoint>();
+        for (int i = 0; i < 2; i++)
+        {
+            var checkpoint = Instance(Load<GameObject>("Ruta/Prefabs/Baliza.prefab"), routeRoot, $"Baliza {i + 1}",
+                new Vector3(i * 1.2f, 5.4f + 7.1f * i, -6.15f));
+            checkpoint.transform.localScale = new Vector3(.73f, .65f, 1);
+            var component = checkpoint.GetComponent<RocketRouteCheckpoint>();
+            component.Configure(flightRoute, checkpoint.GetComponentsInChildren<Renderer>(), f.Cyan, f.Lime);
+            checkpoints.Add(component);
+        }
+        var refill = Instance(Load<GameObject>("Ruta/Prefabs/Recarga.prefab"), routeRoot, "Recarga de vuelo",
+            new Vector3(0, 8.9f, -6.15f));
+        refill.transform.localScale = Vector3.one * .67f;
+        var pickup = refill.GetComponent<RocketFuelPickup>();
+        pickup.Configure(flightRoute, refill.transform.Find("Visual"), 35);
+        flightRoute.Configure(controller, checkpoints.ToArray(), new[] { pickup },
+            new Bounds(new Vector3(0, 13, ship.transform.position.z), new Vector3(44, 29, 8)));
+        Set(flightRoute, "mostrarAyuda", false);
+        Set(flightRoute, "detenerNaveAlCompletar", false);
+        foreach (Transform part in t)
+            if (part.name == "Pilar de impacto") part.gameObject.AddComponent<RocketRouteObstacle>().Configure(flightRoute);
+        var station = t.GetComponent<PlaygroundStation>();
+        Set(station, "enemies", new[] { Slot(t, sentry, new Vector3(5.4f, .09f, -3.15f), false) });
+    }
+
+    Animation Hatch(Transform parent)
+    {
+        var root = Group(parent, "Escotilla exterior", new Vector3(0, .32f, -.79f));
+        var leaf = Group(root, "Hoja", Vector3.zero);
+        Cube(leaf, "Panel de escotilla", Vector3.zero, new Vector3(.42f, .49f, .12f), f.Steel);
+        Cube(leaf, "Identificación", new Vector3(0, .075f, -.07f), new Vector3(.26f, .083f, .05f), f.Cyan);
+        var clips = new[]
+        {
+            SaveHatch("Abrir", 0, 0, .12f, .05f, .54f, .48f),
+            SaveHatch("Embarque", 0, 0, .28f, .48f, .49f, .48f, .88f, 0)
+        };
+        return f.AddAnimation(root, clips);
+    }
+
+    static AnimationClip SaveHatch(string name, params float[] timeline)
+    {
+        var clip = new AnimationClip { name = name, legacy = true, wrapMode = WrapMode.ClampForever };
+        Curve(clip, "Hoja", "m_LocalPosition.y", timeline);
+        return Save(clip, $"{Lab}/Assets/Escotilla/{name}.anim");
+    }
+
+    void BuildCabin(Transform t)
+    {
+        foreach (int side in new[] { -1, 1 })
+        {
+            Cube(t, "Mamparo longitudinal", new Vector3(side * 5.2f, 1.5f, 0), new Vector3(.44f, 3, 10.7f), f.Steel, true);
+            Cube(t, "Pasamanos luminoso", new Vector3(side * 4.95f, 1.1f, .2f), new Vector3(.13f, .085f, 9.2f), f.Cyan);
+            for (int i = -1; i <= 1; i++)
+                Cube(t, "Costilla interior", new Vector3(side * 4.97f, 1.4f, i * 3.2f), new Vector3(.26f, 2.8f, .43f), f.Trim);
+        }
+        Cube(t, "Mamparo de proa", new Vector3(0, 1.49f, 5.2f), new Vector3(10.4f, 2.98f, .44f), f.Steel, true);
+        Cube(t, "Umbral de esclusa", new Vector3(0, .26f, -5.25f), new Vector3(10.4f, .52f, .42f), f.Trim, true);
+        for (int i = 0; i < 3; i++) Crate(t, new Vector3(-3.8f, 0, i * 1.15f + .5f), f.Fuel);
+        CabinControl(t, "BODEGA", new Vector3(0, 0, -.9f), CabinTerminal.Function.Cargo, f.Lime);
+        CabinControl(t, "MANDOS", new Vector3(2.7f, 0, 2.9f), CabinTerminal.Function.Cockpit, f.Cyan);
+        CabinControl(t, "ESCLUSA · SALIR", new Vector3(3, 0, -3.2f), CabinTerminal.Function.Exit, f.Orange);
+        f.Text(t, "TRANSFERENCIA / MOCHILA    ⇄    NAVE", new Vector3(0, .07f, 2), .38f, labelColor, 78);
+    }
+
+    void CabinControl(Transform parent, string label, Vector3 position, CabinTerminal.Function type, Material accent)
+    {
+        var panel = Console(parent, label, position, accent);
+        var terminal = panel.gameObject.AddComponent<CabinTerminal>();
+        Set(terminal, "boarding", boarding);
+        Set(terminal, "function", type);
+    }
+
+    Transform Console(Transform parent, string name, Vector3 position, Material accent)
+    {
+        var t = Group(parent, name, position + Up * .85f);
+        Cube(t, "Base del terminal", new Vector3(0, -.44f, 0), new Vector3(.68f, .82f, .53f), f.Steel, true);
+        Cube(t, "Consola", new Vector3(0, .17f, 0), new Vector3(1.08f, .40f, .72f), f.Trim, true);
+        Cube(t, "Pantalla", new Vector3(0, .22f, -.37f), new Vector3(.84f, .16f, .04f), accent);
+        Trigger(t, new Vector3(1.35f, 1.1f, 1.25f));
+        f.Text(t, name, new Vector3(0, .58f, -.12f), .30f, labelColor);
+        return t;
+    }
+
+    void Crate(Transform t, Vector3 position, Material accent)
+    {
+        Cube(t, "Contenedor modular", position + Up * .42f, new Vector3(.94f, .84f, .88f), f.Steel, true);
+        Cube(t, "Tapa con banda", position + Up * .84f, new Vector3(1, .095f, .94f), f.Trim);
+        Cube(t, "Retén codificado", position + new Vector3(0, .57f, -.45f), new Vector3(.29f, .15f, .045f), accent);
+    }
+
+    void BuildResources(Transform parent)
+    {
+        for (int i = 0; i < resources.Length; i++)
+        {
+            var p = new Vector3((i % 4 - 1.5f) * 3.6f, 0, i < 4 ? -.8f : 3.5f);
+            Cube(parent, "Bandeja de extracción", p + Up * .09f, new Vector3(2.15f, .18f, 1.45f), f.Trim, true);
+            Pickup(parent, resources[i], p + Up * .19f, i % 3 + 1, i);
+            f.Text(parent, resources[i].nombre, p + new Vector3(0, .11f, -1.14f), .28f, resources[i].color, 75);
+        }
+    }
+
+    void Pickup(Transform parent, ResourceDefinition definition, Vector3 position, int amount, int model)
+    {
+        var t = Group(parent, definition.nombre, position + Up * .57f);
+        Trigger(t, new Vector3(1.23f, 1.2f, 1.23f));
+        var pickup = t.gameObject.AddComponent<ResourcePickup>();
+        Set(pickup, "resource", definition);
+        Set(pickup, "amount", amount);
+        var visual = Group(t, "Muestra recolectable", Up * -.56f);
+        switch (model)
+        {
+            case 0: Model(visual, "Mineral cortado", "Asteroide_Mineral", Vector3.zero, 1.0f); break;
+            case 1: Model(visual, "Recorte orbital", "Satelite_Chatarra", Vector3.zero, 1.06f); break;
+            case 2: Model(visual, "Grupo cristalino", "Cristales_Voxel", Vector3.zero, 1.0f); break;
+            case 3: Capsule(visual, Vector3.zero); break;
+            case 4:
+                Cube(visual, "Zócalo de circuito", new Vector3(0, .23f, 0), new Vector3(.61f, .36f, .61f), f.Steel);
+                Cube(visual, "Chip óptico", new Vector3(0, .45f, 0), new Vector3(.28f, .14f, .28f), f.Cyan);
+                for (int i = -1; i <= 1; i++)
+                    Cube(visual, "Contacto", new Vector3(i * .17f, .30f, -.32f), new Vector3(.085f, .09f, .12f), f.Ivory);
+                break;
+            case 5:
+                Cube(visual, "Cuerpo de mantenimiento", Up * .26f, new Vector3(.72f, .47f, .49f), f.Ivory);
+                Cube(visual, "Marca horizontal", new Vector3(0, .28f, -.26f), new Vector3(.30f, .075f, .038f), f.Lime);
+                Cube(visual, "Marca vertical", new Vector3(0, .28f, -.27f), new Vector3(.075f, .28f, .038f), f.Lime);
+                break;
+            case 6: Model(visual, "Núcleo estratificado", "Roca_Estratificada", Vector3.zero, .84f); break;
+        }
+    }
+
+    void Capsule(Transform t, Vector3 p)
+    {
+        Cube(t, "Cámara sellada", p + Up * .42f, new Vector3(.44f, .61f, .41f), f.Fuel);
+        foreach (float height in new[] { .12f, .73f })
+            Cube(t, "Tapa de cápsula", p + Up * height, new Vector3(.55f, .16f, .52f), f.Steel);
+        Cube(t, "Testigo de nivel", p + new Vector3(0, .4f, -.218f), new Vector3(.12f, .36f, .04f), f.Ivory);
+    }
+
+    void Model(Transform parent, string title, string model, Vector3 position, float size)
+    {
+        var pivot = Group(parent, title, position);
+        var go = Instance(Load<GameObject>($"Ambiente/Obstaculos/Prefabs/{model}.prefab"), pivot, model, Vector3.zero);
+        foreach (var c in go.GetComponentsInChildren<Collider>()) c.enabled = false;
+        var visible = go.GetComponentsInChildren<Renderer>();
+        Bounds bounds = visible[0].bounds;
+        foreach (var r in visible.Skip(1)) bounds.Encapsulate(r.bounds);
+        float scale = size / Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
+        pivot.localScale = Vector3.one * scale;
+        go.transform.localPosition = (pivot.position - bounds.center) + Up * bounds.extents.y;
+    }
+
+    PlaygroundEnemySlot Slot(Transform parent, GameObject variant, Vector3 position, bool initial = true)
+    {
+        var slot = Group(parent, $"Punto · {variant.name}", position);
+        slot.localRotation = Quaternion.Euler(0, 180, 0);
+        var component = slot.gameObject.AddComponent<PlaygroundEnemySlot>();
+        Set(component, "prefab", variant.GetComponent<GroundEnemy>());
+        Set(component, "spawnOnStart", initial);
+        Cube(slot, "Marca de despliegue", new Vector3(0, -.064f, 0), new Vector3(.95f, .04f, .95f), f.Orange);
+        return component;
+    }
+
+    void BuildArena(PlaygroundStation station, bool combat)
+    {
+        var t = station.transform;
+        foreach (int side in new[] { -1, 1 })
+        {
+            Cube(t, "Barricada", new Vector3(side * 6.8f, .64f, 1.1f), new Vector3(.44f, 1.28f, 9.9f), f.Steel, true);
+            Cube(t, "Señal de barricada", new Vector3(side * 6.8f, 1.29f, 1.1f), new Vector3(.51f, .07f, 9.9f), f.Orange);
+        }
+        Cube(t, "Protección de fondo", new Vector3(0, .62f, 6.45f), new Vector3(13.6f, 1.24f, .42f), f.Steel, true);
+        if (combat)
+        {
+            Crate(t, new Vector3(-3.6f, 0, -1.2f), f.Cyan);
+            Crate(t, new Vector3(3.6f, 0, 1.65f), f.Orange);
+        }
+        else
+            Model(t, "Peñasco de lectura", "Roca_Estratificada", new Vector3(0, 0, 4.75f), 2.3f);
+        f.Text(t, combat ? "CLIC IZQ. · GOLPE  /  CLIC DER. · PULSO\nAPUNTA CON EL RATÓN · R PARA REAPARECER"
+            : "CENTINELA · MELEE    /    LANCERO · PULSO", new Vector3(0, .055f, -4.5f), .34f, warningColor, 77);
+        var slots = new List<PlaygroundEnemySlot>
+        {
+            Slot(t, sentry, new Vector3(-2.9f, .09f, combat ? 1.05f : 2.7f)),
+            Slot(t, lancer, new Vector3(2.9f, .09f, combat ? 3.15f : 2.7f))
+        };
+        if (combat) slots.Add(Slot(t, sentry, new Vector3(-4.9f, .09f, 4.8f), false));
+        Set(station, "enemies", slots.ToArray());
+    }
+
+    void BuildReview(Transform t, GameObject shipPrefab)
+    {
+        var panel = Console(t, "VISOR DE CLIPS", new Vector3(0, 0, -3.1f), f.Crystal);
+        var review = panel.gameObject.AddComponent<AnimationReview>();
+        var tracks = new List<AnimationReview.Track>();
+        PreviewActor(explorer, "Personaje", -5.8f);
+        PreviewActor(sentry, "Centinela", -2.95f);
+        PreviewActor(lancer, "Lancero", -.1f);
+        var shipBay = Group(t, "Nave", new Vector3(3, .31f, 1.65f));
+        var shipVisual = Object.Instantiate(shipPrefab.transform.Find("Visual_Cohete_Voxel"), shipBay, false);
+        shipVisual.localPosition += Up * .72f;
+        var hatch = Hatch(shipBay);
+        hatch.transform.localPosition += Up * .72f;
+        Pedestal(t, new Vector3(3, 0, 1.65f), "Nave");
+        tracks.Add(Track(hatch, "Nave", AnimationUtility.GetAnimationClips(hatch.gameObject)));
+        var door = Door(t, new Vector3(6.2f, .31f, 1.65f), false);
+        var motion = door.GetComponentInChildren<Animation>();
+        Pedestal(t, new Vector3(6.2f, 0, 1.65f), "Compuerta");
+        tracks.Add(Track(motion, "Compuerta", f.DoorClips));
+        var data = new SerializedObject(review);
+        var array = data.FindProperty("tracks");
+        array.arraySize = tracks.Count;
+        for (int i = 0; i < tracks.Count; i++)
+        {
+            var entry = array.GetArrayElementAtIndex(i);
+            entry.FindPropertyRelative("label").stringValue = tracks[i].label;
+            entry.FindPropertyRelative("target").objectReferenceValue = tracks[i].target;
+            var clips = entry.FindPropertyRelative("clips");
+            clips.arraySize = tracks[i].clips.Length;
+            for (int j = 0; j < clips.arraySize; j++) clips.GetArrayElementAtIndex(j).objectReferenceValue = tracks[i].clips[j];
+        }
+        data.ApplyModifiedPropertiesWithoutUndo();
+
+        void PreviewActor(GameObject prefab, string title, float x)
+        {
+            var p = new Vector3(x, 0, 1.65f);
+            Pedestal(t, p, title);
+            var rig = Object.Instantiate(prefab.GetComponentInChildren<Animation>(), t, false);
+            rig.transform.localPosition = p + Up * .31f;
+            rig.transform.localRotation = Quaternion.Euler(0, 158, 0);
+            tracks.Add(Track(rig, title, f.ActorClips));
+        }
+    }
+
+    static AnimationReview.Track Track(Animation target, string label, AnimationClip[] clips) =>
+        new() { target = target, label = label, clips = clips };
+
+    void Pedestal(Transform t, Vector3 p, string label)
+    {
+        Cube(t, "Banco de exposición", p + Up * .145f, new Vector3(2.23f, .29f, 1.6f), f.Trim, true);
+        Cube(t, "Tira de banco", p + new Vector3(0, .16f, -.81f), new Vector3(1.65f, .09f, .045f), f.Cyan);
+        f.Text(t, label, p + new Vector3(0, .06f, -1.13f), .28f, labelColor, 72);
+    }
+
+    void BuildGallery(Transform t)
+    {
+        var samples = new (string title, string detail, Material material, string model)[]
+        {
+            ("METAL DE NAVE", "Casco espacial\nPlacas oscuras · atlas pixelado", Load<Material>("Cohete/Materiales/VX_Metal.mat"), null),
+            ("ACERO DESGASTADO", "Hangares y ruinas\nRemaches claros · óxido mate", f.Rust, null),
+            ("ROCA ALIENÍGENA", "Bioma exterior\nBordes quebrados · estratos", f.Stone, "Roca_Estratificada"),
+            ("SUELO CONTAMINADO", "Superficie hostil\nOliva · manchas de basalto", f.Soil, null),
+            ("CRISTAL ENERGÉTICO", "Extracción alienígena\nFacetas violetas · brillo local", f.Crystal, "Cristales_Voxel"),
+            ("PANEL LUMINOSO", "Guías e interfaces\nCian emisivo · legible en sombra", f.Cyan, null),
+            ("COMBUSTIBLE REFINADO", "Almacenamiento presurizado\nÁmbar · bandas oscuras", f.Fuel, null),
+            ("MINERAL CRUDO", "Prospección\nVetas cálidas en matriz oscura", f.Ore, "Asteroide_Mineral")
+        };
+        for (int i = 0; i < samples.Length; i++)
+        {
+            var sample = samples[i];
+            var p = new Vector3((i % 4 - 1.5f) * 3.72f, 0, i < 4 ? -1.8f : 3.9f);
+            var swatch = Group(t, sample.title, p);
+            Cube(swatch, "Peana", new Vector3(0, .17f, 0), new Vector3(2.6f, .34f, 1.85f), f.Trim, true);
+            Cube(swatch, "Panel de ficha", new Vector3(0, 1.32f, .91f), new Vector3(2.95f, .92f, .14f), f.Steel);
+            f.Text(swatch, sample.title, new Vector3(0, 1.57f, .827f), .238f, labelColor);
+            f.Text(swatch, sample.detail, new Vector3(0, 1.20f, .825f), .19f, new Color(.85f, .89f, .95f));
+            if (sample.model != null) Model(swatch, "Muestra in situ", sample.model, new Vector3(0, .35f, -.37f), 1.45f);
+            else if (i == 6) Capsule(swatch, new Vector3(0, .35f, -.27f));
+            else
+            {
+                Cube(swatch, "Material base", new Vector3(0, .57f, -.34f), new Vector3(1.56f, .44f, .81f), sample.material);
+                for (int j = -2; j <= 2; j++)
+                    Cube(swatch, "Detalle voxel", new Vector3(j * .28f, .82f, -.31f + (j % 2) * .16f),
+                        new Vector3(.18f, .10f + (j + 2) * .025f, .26f), i == 3 ? f.Stone : f.Steel);
+            }
+        }
+        f.Text(t, "MUESTRAS  /  PALETA DE PRODUCCIÓN", new Vector3(0, .075f, -4.2f), .39f, labelColor, 77);
+    }
+
+    void BuildSystems(Transform t)
+    {
+        var door = Door(t, new Vector3(0, 0, 1.2f), true);
+        var panel = Console(t, "ESTADO DE SISTEMAS", new Vector3(-2.7f, 0, -1.9f), f.Lime);
+        var terminal = panel.gameObject.AddComponent<StatusTerminal>();
+        Set(terminal, "door", door.GetComponent<SlidingDoor>());
+        Set(terminal, "ship", boarding.Ship);
+        var checkpoint = Group(t, "Registro de retorno", new Vector3(0, 0, 4.6f));
+        var trigger = Trigger(checkpoint, new Vector3(2.85f, 1.9f, 2.0f), Up);
+        trigger.gameObject.AddComponent<Rigidbody>().isKinematic = true;
+        var feature = checkpoint.gameObject.AddComponent<GroundCheckpoint>();
+        Set(feature, "arrival", Group(checkpoint, "Reaparición segura", new Vector3(0, .09f, 1.3f)));
+        Set(feature, "indicator", Cube(checkpoint, "Indicador de captura", Up * .055f, new Vector3(2.68f, .11f, 1.85f),
+            f.Cyan).GetComponent<Renderer>());
+        Set(feature, "idle", f.Cyan);
+        Set(feature, "reached", f.Lime);
+        f.Text(t, "CRUZA PARA GUARDAR EL PUNTO DE RETORNO", new Vector3(0, .09f, 3.1f), .26f, labelColor, 77);
+        foreach (int side in new[] { -1, 1 })
+            Cube(t, "Tabique de interbloqueo", new Vector3(side * 3.67f, .96f, 1.2f), new Vector3(4.9f, 1.92f, .37f), f.Trim, true);
+        Pickup(t, resources[5], new Vector3(3.9f, 0, 3.55f), 1, 5);
+    }
+
+    Transform Door(Transform t, Vector3 p, bool interactive)
+    {
+        var root = Group(t, "Compuerta de interbloqueo", p + Up * 1.05f);
+        foreach (int side in new[] { -1, 1 })
+            Cube(root, "Marco", new Vector3(side * 1.09f, .20f, 0), new Vector3(.21f, 2.50f, .52f), f.Steel, interactive);
+        Cube(root, "Carril superior", new Vector3(0, 1.31f, 0), new Vector3(2.42f, .31f, .48f), f.Trim, interactive);
+        var leaf = Group(root, "Hoja", Vector3.zero);
+        Cube(leaf, "Hoja blindada", Vector3.zero, new Vector3(2.03f, 2.1f, .28f), f.Steel, interactive);
+        Cube(leaf, "Estado luminoso", new Vector3(0, .34f, -.158f), new Vector3(1.72f, .10f, .044f), f.Cyan);
+        Cube(leaf, "Estado posterior", new Vector3(0, .34f, .158f), new Vector3(1.72f, .10f, .044f), f.Cyan);
+        var motion = f.AddAnimation(root, f.DoorClips);
+        if (interactive)
+        {
+            var door = root.gameObject.AddComponent<SlidingDoor>();
+            Set(door, "motion", motion);
+            Set(door, "closedVolume", Trigger(root, new Vector3(2.03f, 2.1f, .39f)));
+            Set(door, "sound", f.Speaker(root, f.Servo));
+        }
+        return root;
+    }
+}
+
+internal sealed class PlaygroundBuildGuard : IProcessSceneWithReport
+{
+    public int callbackOrder => 0;
+
+    public void OnProcessScene(Scene scene, BuildReport report)
+    {
+        if (scene.path == PlaygroundBuilder.ScenePath && report != null &&
+            (report.summary.options & BuildOptions.Development) == 0)
+            throw new BuildFailedException("Overborne_DeveloperPlayground requiere una Development Build.");
+    }
+}

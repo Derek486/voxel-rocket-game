@@ -39,6 +39,7 @@ public class NaveController : MonoBehaviour
     public float CombustibleActual => combustibleActual;
     public float CombustibleMaximo => combustibleMaximo;
     public bool VueloHabilitado { get; private set; } = true;
+    public bool EntradaPilotoHabilitada { get; private set; } = true;
     public float Throttle01 { get; private set; }
     public Rigidbody Body => rb;
     public bool EnSuelo { get; private set; }
@@ -124,10 +125,11 @@ public class NaveController : MonoBehaviour
         {
             LimpiarEntrada(); ActualizarAudioPropulsion(); return;
         }
-        solicitudMotor = VueloHabilitado ? Mathf.Clamp01(thrust.ReadValue<float>()) : 0;
-        solicitudGiro = VueloHabilitado ? Mathf.Clamp(steer.ReadValue<float>(), -1, 1) : 0;
-        solicitudFreno = VueloHabilitado ? Mathf.Clamp01(brake.ReadValue<float>()) : 0;
-        if (reset.WasPressedThisFrame()) Reiniciar();
+        bool pilotando = VueloHabilitado && EntradaPilotoHabilitada;
+        solicitudMotor = pilotando ? Mathf.Clamp01(thrust.ReadValue<float>()) : 0;
+        solicitudGiro = pilotando ? Mathf.Clamp(steer.ReadValue<float>(), -1, 1) : 0;
+        solicitudFreno = pilotando ? Mathf.Clamp01(brake.ReadValue<float>()) : 0;
+        if (EntradaPilotoHabilitada && reset.WasPressedThisFrame()) Reiniciar();
         ActualizarAudioPropulsion();
     }
     void FixedUpdate()
@@ -256,6 +258,12 @@ public class NaveController : MonoBehaviour
         combustibleActual = Mathf.Clamp(combustibleActual + cantidad, 0, combustibleMaximo);
         if (combustibleActual > 0) combustibleAgotado = false;
         return combustibleActual - anterior;
+    }
+    public void HabilitarEntradaPiloto(bool habilitada)
+    {
+        if (EntradaPilotoHabilitada == habilitada) return;
+        EntradaPilotoHabilitada = habilitada;
+        if (!habilitada) LimpiarEntrada();
     }
     /// <summary>Finaliza el intento sin desactivar el componente ni la entrada de reinicio.</summary>
     public void DetenerVuelo()

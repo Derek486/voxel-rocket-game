@@ -11,6 +11,7 @@ public class RocketRoute : MonoBehaviour
     [SerializeField] private Bounds limites = new Bounds(new Vector3(0, 54, 0), new Vector3(64, 132, 16));
     [SerializeField, Min(.1f)] private float demoraReinicio = 1.5f;
     [SerializeField] private bool mostrarAyuda = true;
+    [SerializeField] private bool detenerNaveAlCompletar = true;
 
     public RouteState Estado { get; private set; }
     public int SiguienteIndice { get; private set; }
@@ -18,6 +19,7 @@ public class RocketRoute : MonoBehaviour
     public int RecargasRecogidas { get; private set; }
     public NaveController Nave => nave;
     public RocketRouteCheckpoint SiguientePunto => SiguienteIndice < puntos.Length ? puntos[SiguienteIndice] : null;
+    private bool EnCurso => Estado == RouteState.Flying || (Estado == RouteState.Completed && !detenerNaveAlCompletar);
     private float reiniciarEn, avisoHasta;
     private string aviso = "Despega de A y cruza las balizas en orden.";
 
@@ -59,7 +61,7 @@ public class RocketRoute : MonoBehaviour
     {
         if (nave == null) return;
         if (Estado == RouteState.Crashed && Time.time >= reiniciarEn) nave.Reiniciar();
-        else if (Estado == RouteState.Flying && !limites.Contains(nave.Body.position))
+        else if (EnCurso && !limites.Contains(nave.Body.position))
             Crash(nave, "Fuera de la zona de vuelo");
     }
 
@@ -73,12 +75,12 @@ public class RocketRoute : MonoBehaviour
         {
             Estado = RouteState.Completed;
             aviso = "Ruta A -> B completada. Pulsa R para repetir.";
-            nave.DetenerVuelo();
+            if (detenerNaveAlCompletar) nave.DetenerVuelo();
         }
         return true;
     }
 
-    public bool CanCollect(NaveController ship) => ship == nave && Estado == RouteState.Flying;
+    public bool CanCollect(NaveController ship) => ship == nave && EnCurso;
 
     public void NotifyFuel(float restored)
     {
@@ -89,7 +91,7 @@ public class RocketRoute : MonoBehaviour
 
     public void Crash(NaveController ship, string reason)
     {
-        if (ship != nave || Estado != RouteState.Flying) return;
+        if (ship != nave || !EnCurso) return;
         Estado = RouteState.Crashed; aviso = reason + ". Reiniciando desde A...";
         reiniciarEn = Time.time + demoraReinicio;
         nave.DetenerVuelo();
