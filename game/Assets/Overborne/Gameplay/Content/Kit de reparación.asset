@@ -12,7 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a42c3885c65dfd3849b0e0e19e9f38a6, type: 3}
   m_Name: "Kit de reparaci\xF3n"
   m_EditorClassIdentifier: Assembly-CSharp::ResourceDefinition
+  id: repair
   nombre: "Kit de reparaci\xF3n"
-  descripcion: "M\xF3dulo de mantenimiento identificado en marfil y lima."
+  descripcion: Restaura 45 puntos de integridad desde la bodega.
   color: {r: 0.65, g: 1, b: 0.61, a: 1}
   combustiblePorUnidad: 0
+  integrityPerUnit: 45

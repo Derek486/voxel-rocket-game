@@ -5,16 +5,18 @@ using UnityEngine.InputSystem;
 public sealed class CrewSession : MonoBehaviour
 {
     public enum TravelMode { Foot, Pilot, Cabin }
-    public enum InventoryScreen { Closed, Personal, Manifest, Cargo }
+    public enum InventoryScreen { Closed, Personal, Manifest, Cargo, Engineering }
 
     [SerializeField] Transform spawn;
     [SerializeField] CameraController cameraRig;
     [SerializeField] GroundWeapon weapon;
     [SerializeField] ShipBoarding initialShip;
+    [SerializeField] bool beginSeated;
     [SerializeField] GameplayPanels panels;
     readonly Collider[] interactions = new Collider[32];
     GroundActor actor;
     GroundInventoryView inventoryView;
+    ShipUpgradeView engineering;
     ShipBoarding boarded;
     Transform checkpoint;
     WorldInteraction focused;
@@ -42,8 +44,14 @@ public sealed class CrewSession : MonoBehaviour
     void Start()
     {
         inventoryView = new GroundInventoryView(this);
+        engineering = new ShipUpgradeView(this);
         if (initialShip != null) initialShip.Ship.HabilitarEntradaPiloto(false);
         Respawn();
+        if (beginSeated && initialShip != null)
+        {
+            boarded = initialShip;
+            TakeControls(initialShip);
+        }
     }
 
     void Update()
@@ -72,6 +80,8 @@ public sealed class CrewSession : MonoBehaviour
         {
             if (key?.fKey.wasPressedThisFrame == true) EnterCabin();
             else if (key?.eKey.wasPressedThisFrame == true) Disembark();
+            else if (key?.gKey.isPressed == true || Mouse.current?.leftButton.isPressed == true)
+                boarded.Ship.GetComponent<ShipWeaponMount>()?.TryFire(out _);
             return;
         }
 
@@ -154,7 +164,7 @@ public sealed class CrewSession : MonoBehaviour
         actor.SetOnFoot(true);
         Place(boarded.CabinArrival.position, boarded.CabinArrival.rotation);
         CloseInventory();
-        Notify("Camarote · E en panel de carga para transferir");
+        Notify("Camarote · E en Bodega o Ingeniería");
         return true;
     }
 
@@ -176,11 +186,20 @@ public sealed class CrewSession : MonoBehaviour
         if (IsInside(ship)) SetScreen(InventoryScreen.Cargo);
     }
 
+    public void OpenEngineering(ShipBoarding ship)
+    {
+        if (!IsInside(ship) || ship.Systems == null) return;
+        SetScreen(InventoryScreen.Engineering);
+        engineering.Open(ship.Systems);
+    }
+
     public void CloseInventory() => SetScreen(InventoryScreen.Closed);
 
     void SetScreen(InventoryScreen value)
     {
         ScreenMode = value;
+        if (value != InventoryScreen.Engineering) engineering?.Close();
+        if (boarded != null) boarded.Systems?.SetCargoOpen(value == InventoryScreen.Cargo);
         inventoryView?.Refresh();
         RefreshPilotInput();
     }
@@ -190,6 +209,7 @@ public sealed class CrewSession : MonoBehaviour
         if (boarded != null)
             boarded.Ship.HabilitarEntradaPiloto(Mode == TravelMode.Pilot && !DebugInputBlocked && ScreenMode == InventoryScreen.Closed);
         inventoryView?.UpdateVisibility();
+        engineering?.UpdateVisibility();
     }
 
     public void SetCheckpoint(Transform point)
@@ -254,11 +274,14 @@ public sealed class CrewSession : MonoBehaviour
         GUI.matrix = Matrix4x4.Scale(Vector3.one * scale);
         float height = Screen.height / scale;
         GUI.Box(new Rect(12, height - 126, 510, 113), "");
-        GUI.Label(new Rect(24, height - 120, 490, 23),
-            $"VIDA  {actor.Health}/{actor.MaxHealth}    |    " + (Mode == TravelMode.Pilot
-                ? $"NAVE  {Mathf.CeilToInt(boarded.Ship.Fuel01 * 100)}% combustible"
-                : Mode == TravelMode.Cabin ? "CAMAROTE" : "A PIE"));
-        string hint = Mode == TravelMode.Pilot ? "WASD mover · Shift boost · Espacio freno · F camarote · E salir · I manifiesto"
+        string location = Mode == TravelMode.Cabin ? "CAMAROTE" : "A PIE";
+        if (Mode == TravelMode.Pilot)
+        {
+            location = $"NAVE  {Mathf.CeilToInt(boarded.Ship.Fuel01 * 100)}% combustible";
+            if (boarded.Systems is ShipSystems systems) location += $" · {systems.Integrity01:P0} casco";
+        }
+        GUI.Label(new Rect(24, height - 120, 490, 23), $"VIDA  {actor.Health}/{actor.MaxHealth}    |    {location}");
+        string hint = Mode == TravelMode.Pilot ? "WASD vuelo · Shift boost · Espacio freno · G pulso · F camarote · E salir · I manifiesto"
             : "WASD mover · Shift correr · Espacio salto · E usar · I mochila";
         GUI.Label(new Rect(24, height - 95, 490, 23), !actor.Alive ? "Fuera de combate · R reaparecer" : hint);
         string prompt = focused != null && Mode != TravelMode.Pilot && actor.Alive ? focused.Prompt(this) : null;
@@ -267,5 +290,9 @@ public sealed class CrewSession : MonoBehaviour
         GUI.matrix = previous;
     }
 
-    void OnDestroy() => inventoryView?.Dispose();
+    void OnDestroy()
+    {
+        inventoryView?.Dispose();
+        engineering?.Dispose();
+    }
 }

@@ -1,0 +1,867 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f1c4731ddfd9b0e68c1cd9a57b47b12, type: 3}
+  m_Name: Catalogo
+  m_EditorClassIdentifier: Assembly-CSharp::ShipUpgradeCatalog
+  Definitions:
+  - Id: Propulsion_T1
+    Name: Toberas recuperadas
+    Description: Dos toberas de chatarra con estabilizadores expuestos.
+    Category: 0
+    Tier: 1
+    RequiredTier: 0
+    Unlock: 
+    Stats:
+      MaxSpeed: 18
+      Acceleration: 10
+      RotationSpeed: 270
+      BoostMultiplier: 1.5
+      AutoLevelTime: 1.2
+      AutoDeceleration: 9
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs: []
+    Exterior: {fileID: 5485252761272477521, guid: 8e14a660ed54dd96f9d0843c8da98fb6, type: 3}
+    Interior: {fileID: 0}
+    Socket: Propulsion_Socket
+  - Id: Propulsion_T2
+    Name: Impulso industrial
+    Description: Toberas industriales sobredimensionadas y carcasa de marfil.
+    Category: 0
+    Tier: 2
+    RequiredTier: 1
+    Unlock: 
+    Stats:
+      MaxSpeed: 22
+      Acceleration: 12
+      RotationSpeed: 300
+      BoostMultiplier: 1.6
+      AutoLevelTime: 1.1
+      AutoDeceleration: 11
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 20
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 8
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 5
+    Exterior: {fileID: 6640093793838597223, guid: 1fe6733f45e802615b8bd8506fc5e7da, type: 3}
+    Interior: {fileID: 0}
+    Socket: Propulsion_Socket
+  - Id: Propulsion_T3
+    Name: "Tren de propulsi\xF3n dual"
+    Description: Dos pares de escapes dedicados a vuelo y maniobra.
+    Category: 0
+    Tier: 3
+    RequiredTier: 2
+    Unlock: 
+    Stats:
+      MaxSpeed: 26
+      Acceleration: 15
+      RotationSpeed: 330
+      BoostMultiplier: 1.8
+      AutoLevelTime: 1
+      AutoDeceleration: 14
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 34
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 14
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 10
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 4
+    Exterior: {fileID: 2793278364644665340, guid: 007bc094cdcf5f7929d9e810b3cc3648, type: 3}
+    Interior: {fileID: 0}
+    Socket: Propulsion_Socket
+  - Id: Propulsion_T4
+    Name: Impulsor de plasma
+    Description: "Tres c\xE1maras de plasma con conductos de potencia."
+    Category: 0
+    Tier: 4
+    RequiredTier: 3
+    Unlock: 
+    Stats:
+      MaxSpeed: 30
+      Acceleration: 19
+      RotationSpeed: 380
+      BoostMultiplier: 2
+      AutoLevelTime: 0.9
+      AutoDeceleration: 18
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 55
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 21
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 18
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 8
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 3
+    Exterior: {fileID: 2965695941196351931, guid: 7f821e2dc5b57c2628cf1da5385fefb3, type: 3}
+    Interior: {fileID: 0}
+    Socket: Propulsion_Socket
+  - Id: Propulsion_T5
+    Name: Motores penitentes
+    Description: "Cuatro c\xE1maras h\xEDbridas: escape cian central y violeta exterior."
+    Category: 0
+    Tier: 5
+    RequiredTier: 4
+    Unlock: 
+    Stats:
+      MaxSpeed: 36
+      Acceleration: 24
+      RotationSpeed: 440
+      BoostMultiplier: 2.2
+      AutoLevelTime: 0.7
+      AutoDeceleration: 24
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 82
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 33
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 27
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 12
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 7
+    Exterior: {fileID: 4823804687987284833, guid: 15a1d746062c98c5e9ca3e3049354976, type: 3}
+    Interior: {fileID: 0}
+    Socket: Propulsion_Socket
+  - Id: Reactor_T1
+    Name: "N\xFAcleo reciclado"
+    Description: "N\xFAcleo bajo con testigos \xE1mbar y conductos de bronce."
+    Category: 1
+    Tier: 1
+    RequiredTier: 0
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 100
+      FuelEfficiencyMultiplier: 1
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs: []
+    Exterior: {fileID: 2686034402241227725, guid: 0db1eb91b977028df9361ef186b206af, type: 3}
+    Interior: {fileID: 8041100665951954548, guid: e4fe49d093323f7d1b067f7fdd241ef8, type: 3}
+    Socket: Reactor_Socket
+  - Id: Reactor_T2
+    Name: "C\xE1mara reforzada"
+    Description: Carcasa reforzada y nuevas celdas de reserva.
+    Category: 1
+    Tier: 2
+    RequiredTier: 1
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 130
+      FuelEfficiencyMultiplier: 1.1
+      BoostFuelReduction: 0.05
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 10
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 8
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 20
+    Exterior: {fileID: 5355139282583702131, guid: edd5e24d7589b099a9cc0cd57dadf506, type: 3}
+    Interior: {fileID: 2001952593155270528, guid: 7516fa4d9f280d3f29ff65549330228b, type: 3}
+    Socket: Reactor_Socket
+  - Id: Reactor_T3
+    Name: Reactor industrial
+    Description: "Corona industrial con canalizaci\xF3n cian."
+    Category: 1
+    Tier: 3
+    RequiredTier: 2
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 170
+      FuelEfficiencyMultiplier: 1.25
+      BoostFuelReduction: 0.1
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 18
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 15
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 32
+    Exterior: {fileID: 2634367774537906915, guid: 7b67f7edb673e1207bfaed22ae7a7790, type: 3}
+    Interior: {fileID: 3432845793504035405, guid: 00ecf83c05b3debbca00d6c8c05230fa, type: 3}
+    Socket: Reactor_Socket
+  - Id: Reactor_T4
+    Name: Corona de alta capacidad
+    Description: Corona ampliada y dos bornes exteriores de potencia.
+    Category: 1
+    Tier: 4
+    RequiredTier: 3
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 220
+      FuelEfficiencyMultiplier: 1.45
+      BoostFuelReduction: 0.15
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 26
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 24
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 46
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 6
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 4
+    Exterior: {fileID: 3430971565143692324, guid: 87b002a4edfde32a883f3de4d0d722a1, type: 3}
+    Interior: {fileID: 200515066696571781, guid: d1acd9e496d166344943a047dd28efa3, type: 3}
+    Socket: Reactor_Socket
+  - Id: Reactor_T5
+    Name: Reactor de fase penitente
+    Description: "Canalizaci\xF3n de energ\xEDa magenta y aleaci\xF3n recuperada."
+    Category: 1
+    Tier: 5
+    RequiredTier: 4
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 300
+      FuelEfficiencyMultiplier: 1.7
+      BoostFuelReduction: 0.25
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 40
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 37
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 68
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 10
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 9
+    Exterior: {fileID: 8536569775597808219, guid: 4201735adf5daa90fbfcc8a8bbfad7ed, type: 3}
+    Interior: {fileID: 5425809792245409373, guid: d4c220e55ead50c16a71ad1a0c235f19, type: 3}
+    Socket: Reactor_Socket
+  - Id: Hull_T1
+    Name: Parche de desguace
+    Description: Reparaciones de emergencia con placas de procedencias distintas.
+    Category: 2
+    Tier: 1
+    RequiredTier: 0
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 100
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs: []
+    Exterior: {fileID: 8303869102628635372, guid: 452512d7e86f9c1de86ce672dbe24c22, type: 3}
+    Interior: {fileID: 0}
+    Socket: Hull_Socket
+  - Id: Hull_T2
+    Name: Placas remachadas
+    Description: Blindaje modular de marfil sobre una estructura de acero.
+    Category: 2
+    Tier: 2
+    RequiredTier: 1
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 140
+      DamageReduction: 0.05
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 30
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 15
+    Exterior: {fileID: 3677802178081252689, guid: 71b9ffacab079df3b92f6945d5529197, type: 3}
+    Interior: {fileID: 0}
+    Socket: Hull_Socket
+  - Id: Hull_T3
+    Name: Placas compuestas
+    Description: Refuerzos entre paneles y cubiertas de material compuesto.
+    Category: 2
+    Tier: 3
+    RequiredTier: 2
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 190
+      DamageReduction: 0.1
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 44
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 5
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 24
+    Exterior: {fileID: 4994939091401948228, guid: 1e5afcf1d721fe889b299a617ae65519, type: 3}
+    Interior: {fileID: 0}
+    Socket: Hull_Socket
+  - Id: Hull_T4
+    Name: Escamas de asedio
+    Description: "Paneles m\xE1s gruesos y sensores empotrados de impacto."
+    Category: 2
+    Tier: 4
+    RequiredTier: 3
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 250
+      DamageReduction: 0.15
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 65
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 10
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 5
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 35
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 3
+    Exterior: {fileID: 7328077234572894560, guid: 1c1937fbc678c32ab99e9499cba1d513, type: 3}
+    Interior: {fileID: 0}
+    Socket: Hull_Socket
+  - Id: Hull_T5
+    Name: "Aleaci\xF3n penitente"
+    Description: "Placas violetas de aleaci\xF3n penitente conservan los paneles de marfil."
+    Category: 2
+    Tier: 5
+    RequiredTier: 4
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 330
+      DamageReduction: 0.2
+      CargoCapacity: 0
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 92
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 18
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 9
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 48
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 8
+    Exterior: {fileID: 1471870425709744186, guid: 2a396e52372cbf0d394345cf00d29c6d, type: 3}
+    Interior: {fileID: 0}
+    Socket: Hull_Socket
+  - Id: Cargo_T1
+    Name: Bodega interna
+    Description: "Compuerta baja y bastidor b\xE1sico para carga interna."
+    Category: 3
+    Tier: 1
+    RequiredTier: 0
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 40
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs: []
+    Exterior: {fileID: 8468105639808855474, guid: 6630a4ed710f56ce6aeebed57fab2d21, type: 3}
+    Interior: {fileID: 408971403833446007, guid: 0c8f5cacc41b496eb9a7aa96d8ca3579, type: 3}
+    Socket: Cargo_Socket
+  - Id: Cargo_T2
+    Name: Compartimento lateral
+    Description: Un contenedor naranja refuerza el almacenamiento lateral.
+    Category: 3
+    Tier: 2
+    RequiredTier: 1
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 60
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 25
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 4
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 5
+    Exterior: {fileID: 909770958826378300, guid: 5e1a6e42dc7b2ba6fbf5948c8f361c91, type: 3}
+    Interior: {fileID: 2709210491051765599, guid: 7ed91497bc5779ada93fd64df9c8dbb1, type: 3}
+    Socket: Cargo_Socket
+  - Id: Cargo_T3
+    Name: "Pa\xF1ol industrial"
+    Description: Contenedores industriales externos y bastidor interior ampliado.
+    Category: 3
+    Tier: 3
+    RequiredTier: 2
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 90
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 37
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 9
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 4
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 10
+    Exterior: {fileID: 1264890891081557358, guid: 2d2077e3eee872f728495d7494855caf, type: 3}
+    Interior: {fileID: 24341828965844881, guid: b08e8a77feaca9c7fb82eb7a7dd9c2c8, type: 3}
+    Socket: Cargo_Socket
+  - Id: Cargo_T4
+    Name: Bodega modular
+    Description: "M\xF3dulos apilados con cierres monitorizados."
+    Category: 3
+    Tier: 4
+    RequiredTier: 3
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 120
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 54
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 16
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 8
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 17
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 3
+    Exterior: {fileID: 5003950523027280857, guid: 63820ceaced20f864a6013e841308eb0, type: 3}
+    Interior: {fileID: 2711829094541335957, guid: 1e443f7e9eb69050c96fc3fc73185122, type: 3}
+    Socket: Cargo_Socket
+  - Id: Cargo_T5
+    Name: Celdas penitentes
+    Description: Celdas de alta densidad con cierres de fase magenta.
+    Category: 3
+    Tier: 5
+    RequiredTier: 4
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 160
+      BaseDamage: 0
+      FireRate: 0
+      AttackRangeMultiplier: 0
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 76
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 26
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 14
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 27
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 6
+    Exterior: {fileID: 3693849061090257985, guid: b29fec11fea9a4fe0a0a266f51fcbdbd, type: 3}
+    Interior: {fileID: 995310410469429442, guid: b47fdcfa7fec0c5ef9892da4ed099236, type: 3}
+    Socket: Cargo_Socket
+  - Id: Weaponry_T1
+    Name: Pulso compacto
+    Description: Emisor individual ligero para pruebas de pulso.
+    Category: 4
+    Tier: 1
+    RequiredTier: 0
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 10
+      FireRate: 1
+      AttackRangeMultiplier: 1
+    Costs: []
+    Exterior: {fileID: 3178383817171324157, guid: 555eda9304316733c911cb26af33642c, type: 3}
+    Interior: {fileID: 0}
+    Socket: Weaponry_Socket
+  - Id: Weaponry_T2
+    Name: "Ca\xF1\xF3n reforzado"
+    Description: "Ca\xF1\xF3n largo con forro de bronce."
+    Category: 4
+    Tier: 2
+    RequiredTier: 1
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 15
+      FireRate: 1.2
+      AttackRangeMultiplier: 1.15
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 15
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 12
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 8
+    Exterior: {fileID: 4023498416118824320, guid: 6fdc8ae78e261cd3f9df06df06996527, type: 3}
+    Interior: {fileID: 0}
+    Socket: Weaponry_Socket
+  - Id: Weaponry_T3
+    Name: Torretas gemelas
+    Description: Dos torretas compactas disparan alternadamente.
+    Category: 4
+    Tier: 3
+    RequiredTier: 2
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 22
+      FireRate: 1.4
+      AttackRangeMultiplier: 1.3
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 24
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 19
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 14
+    Exterior: {fileID: 6330471835424054894, guid: e6f9d2a421c5e4640a6893efce35a9f7, type: 3}
+    Interior: {fileID: 0}
+    Socket: Weaponry_Socket
+  - Id: Weaponry_T4
+    Name: Lanzas de plasma
+    Description: "Emisi\xF3n de plasma con riel cian."
+    Category: 4
+    Tier: 4
+    RequiredTier: 3
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 32
+      FireRate: 1.6
+      AttackRangeMultiplier: 1.45
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 34
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 30
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 23
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 5
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 4
+    Exterior: {fileID: 4512848617851928463, guid: 17371687d4f5efd359ad28398d73a944, type: 3}
+    Interior: {fileID: 0}
+    Socket: Weaponry_Socket
+  - Id: Weaponry_T5
+    Name: Emisores penitentes
+    Description: Emisores dobles con conductos de fase penitente.
+    Category: 4
+    Tier: 5
+    RequiredTier: 4
+    Unlock: 
+    Stats:
+      MaxSpeed: 0
+      Acceleration: 0
+      RotationSpeed: 0
+      BoostMultiplier: 0
+      AutoLevelTime: 0
+      AutoDeceleration: 0
+      MaxFuel: 0
+      FuelEfficiencyMultiplier: 0
+      BoostFuelReduction: 0
+      MaxIntegrity: 0
+      DamageReduction: 0
+      CargoCapacity: 0
+      BaseDamage: 45
+      FireRate: 2
+      AttackRangeMultiplier: 1.6
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 51
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 45
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 35
+    - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+      Amount: 8
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 9
+    Exterior: {fileID: 289033236600334385, guid: b89568f299bdb33f087336d451ceeb79, type: 3}
+    Interior: {fileID: 0}
+    Socket: Weaponry_Socket
+  Resources:
+  - {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+  - {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+  - {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+  - {fileID: 11400000, guid: 9be67902c462204248805e58560d95a1, type: 2}
+  - {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+  - {fileID: 11400000, guid: dd04df8e8d9277cb49b380a9b511528b, type: 2}
+  - {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+  Icons:
+  - {fileID: 2800000, guid: 75982970388e99436bb838f62835c717, type: 3}
+  - {fileID: 2800000, guid: 8fce56731e8b7118ca1bb7064f4422f4, type: 3}
+  - {fileID: 2800000, guid: c408f3321c486251592ec164e5555e5e, type: 3}
+  - {fileID: 2800000, guid: 9e2315d61d1d7dc01b0ce95f146392a7, type: 3}
+  - {fileID: 2800000, guid: 7fcfc2252b34760e0a1a3af44df7bf7d, type: 3}
+  PreviewPrefab: {fileID: 5225887640904561225, guid: 219a6674018126749a0c3518041cca6c, type: 3}

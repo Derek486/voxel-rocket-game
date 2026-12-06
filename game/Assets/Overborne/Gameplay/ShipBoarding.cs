@@ -6,10 +6,12 @@ public sealed class ShipBoarding : WorldInteraction
     [SerializeField] ResourceInventory cargo;
     [SerializeField] Transform cabinArrival;
     [SerializeField] Animation hatch;
+    [SerializeField] Transform exitPoint;
 
     public NaveController Ship => ship;
     public ResourceInventory Cargo => cargo;
     public Transform CabinArrival => cabinArrival;
+    public ShipSystems Systems => ship.GetComponent<ShipSystems>();
     public bool Parked => ship.Estado == NaveController.NavigationState.Grounded && ship.EnSuelo &&
                           ship.Body.linearVelocity.sqrMagnitude < .75f && ship.Body.angularVelocity.sqrMagnitude < .5f;
 
@@ -18,11 +20,13 @@ public sealed class ShipBoarding : WorldInteraction
 
     public void AnimateBoarding()
     {
+        Systems?.Visuals.OpenRamp();
         if (hatch != null) hatch.Play("Embarque");
     }
 
     public void AnimateExit()
     {
+        Systems?.Visuals.OpenRamp();
         if (hatch != null) hatch.Play("Abrir");
     }
 
@@ -38,8 +42,8 @@ public sealed class ShipBoarding : WorldInteraction
         position = default;
         if (!Parked) return false;
         var capsule = actor.GetComponent<CharacterController>();
-        Vector3 offset = ship.Body.position + Vector3.back * 2.1f;
-        if (!Physics.Raycast(offset + Vector3.up * .5f, Vector3.down, out var floor, 4f, ~0, QueryTriggerInteraction.Ignore) ||
+        Vector3 offset = exitPoint != null ? exitPoint.position : ship.Body.position + Vector3.back * 2.1f;
+        if (!Physics.Raycast(offset + Vector3.up * .65f, Vector3.down, out var floor, 4f, ~0, QueryTriggerInteraction.Ignore) ||
             floor.normal.y < .65f) return false;
         position = floor.point + Vector3.up * .08f;
         Vector3 center = position + capsule.center;

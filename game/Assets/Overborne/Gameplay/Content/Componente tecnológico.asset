@@ -12,7 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a42c3885c65dfd3849b0e0e19e9f38a6, type: 3}
   m_Name: "Componente tecnol\xF3gico"
   m_EditorClassIdentifier: Assembly-CSharp::ResourceDefinition
+  id: electronics
   nombre: "Componente tecnol\xF3gico"
   descripcion: "N\xFAcleo de circuito de se\xF1al cian."
   color: {r: 0.49, g: 0.95, b: 1, a: 1}
   combustiblePorUnidad: 0
+  integrityPerUnit: 0

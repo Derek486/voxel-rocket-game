@@ -12,7 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a42c3885c65dfd3849b0e0e19e9f38a6, type: 3}
   m_Name: "Fragmento bas\xE1ltico"
   m_EditorClassIdentifier: Assembly-CSharp::ResourceDefinition
+  id: basalt
   nombre: "Fragmento bas\xE1ltico"
   descripcion: Muestra oscura de terreno estratificado.
   color: {r: 0.73, g: 0.73, b: 0.8, a: 1}
   combustiblePorUnidad: 0
+  integrityPerUnit: 0

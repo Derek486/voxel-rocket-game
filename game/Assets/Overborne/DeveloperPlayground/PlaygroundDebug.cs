@@ -15,16 +15,24 @@ public sealed class PlaygroundDebug : MonoBehaviour
     [SerializeField] RocketRoute flightRoute;
     [SerializeField] PlaygroundStation[] stations;
     [SerializeField] ResourceDefinition[] resources;
-    [SerializeField] PlaygroundStation hangar;
+    [SerializeField] PlaygroundStation hangar, cabin, shipStation;
     bool open, showColliders, showHitboxes, showFlightVectors, ai = true;
     int resourceIndex;
     float frameTime;
     VisualElement panel, tools, enemyTools;
     Label title, summary, vectors, navigation, location, resourceLabel;
+    Label shipReadout;
+    PlaygroundShipTarget target;
+    ShipSystems systems;
+    ShipUpgradeCategory shipCategory;
+    Vector3 lastShipVelocity;
+    float measuredAcceleration;
     PlaygroundStation shownStation;
 
     void Start()
     {
+        systems = boarding.Systems;
+        target = hangar.GetComponentInChildren<PlaygroundShipTarget>();
         foreach (var station in stations) station.ResetStation(crew, ai);
         panel = crew.Panels.Panel("Herramientas de desarrollo", 415, true);
         title = Label(panel, heading: true);
@@ -38,6 +46,13 @@ public sealed class PlaygroundDebug : MonoBehaviour
         tools = scroll;
         CreateTools();
         Display(tools, false);
+    }
+
+    void FixedUpdate()
+    {
+        var velocity = boarding.Ship.Body.linearVelocity;
+        measuredAcceleration = (velocity - lastShipVelocity).magnitude / Time.fixedDeltaTime;
+        lastShipVelocity = velocity;
     }
 
     void Update()
@@ -105,6 +120,8 @@ public sealed class PlaygroundDebug : MonoBehaviour
         if (crew.CurrentShip == boarding) Teleport(hangar);
         boarding.Ship.Reiniciar();
         boarding.ResetHatch();
+        systems?.DebugRestore();
+        target?.ResetTarget();
     }
 
     public void ResetAll()
@@ -114,6 +131,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
         crew.Inventory.Clear();
         boarding.Cargo.Clear();
         ResetShip();
+        systems?.DebugConfigure(new ShipUpgradeState(), out _);
         crew.ClearCheckpoint();
         crew.Respawn();
         foreach (var station in stations) station.ResetStation(crew, ai);
@@ -150,6 +168,19 @@ public sealed class PlaygroundDebug : MonoBehaviour
                 "[F2] Vectores: velocidad cian · entrada blanca\nProa verde · objetivo naranja · reposo violeta";
         }
         location.text = $"{station.Title}  |  Balizas {flightRoute.SiguienteIndice}/{flightRoute.TotalPuntos}  ·  Recargas {flightRoute.RecargasRecogidas}";
+        if (open && systems != null && shipReadout != null)
+        {
+            var definitions = ShipUpgradeCatalog.Categories;
+            int tier = systems.Levels.GeneralTier;
+            string text = $"T{tier} {ShipUpgradeCatalog.TierNames[tier - 1]} · {ship.Estado}\n";
+            foreach (var category in definitions) text += $"{ShipUpgradeCatalog.CategoryNames[(int)category]} T{systems.Levels[category]} · {systems.Visuals.ActiveName(category)}\n";
+            text += $"Combustible {ship.CombustibleActual:F1}/{systems.Stats.MaxFuel}  ·  Integridad {systems.Integrity:F1}/{systems.Stats.MaxIntegrity}\n" +
+                $"Bodega {systems.Cargo.UsedSlots}/{systems.Cargo.Capacity}  ·  Acel. medida {measuredAcceleration:F1} m/s²\n" +
+                $"Velocidad {ship.Body.linearVelocity.magnitude:F1} m/s  ·  Proa {ship.AnguloActual:F1}°";
+            foreach (var (name, value, unit) in systems.Stats.Readout(shipCategory)) text += $"\n{name}: {value:0.##} {unit}";
+            if (target != null) text += $"\nBlanco: {target.Integrity:F0}/{PlaygroundShipTarget.MaxIntegrity} · {target.Hits} impactos · último {target.LastDamage:F0}";
+            shipReadout.text = text;
+        }
     }
 
     void CreateTools()
@@ -164,6 +195,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
             var second = stations[i + 1];
             Button(row, second.Title, () => Teleport(second));
         }
+        ShipTools();
         Label(tools, "TRIPULACIÓN Y BODEGA", true);
         var restore = Row(tools);
         Button(restore, "Restaurar vida", crew.Actor.Heal);
@@ -212,6 +244,90 @@ public sealed class PlaygroundDebug : MonoBehaviour
             CreateTools();
             ShowEnemies(NearestStation());
         });
+    }
+
+    void ShipTools()
+    {
+        if (systems == null) return;
+        Label(tools, "NAVE MODULAR · configuración de prueba", true);
+        var go = Row(tools);
+        Button(go, "Galería", () => Teleport(shipStation));
+        Button(go, "Ingeniería", () => { Teleport(cabin); crew.OpenEngineering(boarding); ToggleTools(false); });
+        Button(go, "Pilotar", () =>
+        {
+            if (!boarding.Parked) boarding.Ship.Reiniciar();
+            Teleport(hangar);
+            crew.Board(boarding);
+            ToggleTools(false);
+        });
+        var presets = Row(tools);
+        for (int n = 1; n <= 5; n++)
+        {
+            int tier = n;
+            Button(presets, $"T{tier}", () =>
+            {
+                var state = new ShipUpgradeState();
+                foreach (var category in ShipUpgradeCatalog.Categories) state = state.With(category, tier);
+                Configure(state);
+            });
+        }
+        foreach (var category in ShipUpgradeCatalog.Categories)
+        {
+            var row = Row(tools);
+            Button(row, ShipUpgradeCatalog.CategoryNames[(int)category], () => shipCategory = category);
+            Button(row, "−", () => Step(category, -1), false);
+            Button(row, "+", () => Step(category, 1), false);
+        }
+        shipReadout = Label(tools);
+        var tests = Row(tools);
+        Button(tests, "Impacto 25", () => systems.Damage(25, systems.Flight.Body.position + Vector3.back, Vector3.back));
+        Button(tests, "Restaurar", systems.DebugRestore);
+        Button(tests, "Rearmar blanco", () => target?.ResetTarget());
+        var supplies = Row(tools);
+        Button(supplies, "Materiales siguiente nivel", () =>
+        {
+            var definition = systems.Catalog.Find(shipCategory, systems.Levels[shipCategory] + 1);
+            if (definition == null) { crew.Notify("Nivel máximo"); return; }
+            foreach (var cost in definition.Costs)
+            {
+                int missing = cost.Amount - systems.Cargo.Count(cost.Resource);
+                if (missing > 0 && !systems.Cargo.Add(cost.Resource, missing)) crew.Notify("Bodega llena");
+            }
+        });
+        Button(supplies, "Recuperar T1", () =>
+        {
+            if (!boarding.Parked) ResetShip();
+            Configure(new ShipUpgradeState());
+            systems.DebugRestore();
+        });
+        var save = Row(tools);
+        Button(save, "Guardar nave", () => { systems.Save(out string message); crew.Notify(message); });
+        Button(save, "Cargar nave", () =>
+        {
+            if (!boarding.Parked) { crew.Notify("Aterriza antes de cargar"); return; }
+            systems.Load(out string message);
+            crew.Notify(message);
+        });
+    }
+
+    void Step(ShipUpgradeCategory category, int offset)
+    {
+        shipCategory = category;
+        Configure(systems.Levels.With(category, Mathf.Clamp(systems.Levels[category] + offset, 1, 5)));
+    }
+
+    void Configure(ShipUpgradeState state)
+    {
+        systems.DebugConfigure(state, out string message);
+        crew.Notify(message);
+    }
+
+    void ToggleTools(bool visible)
+    {
+        open = visible;
+        crew.DebugInputBlocked = visible;
+        crew.RefreshPilotInput();
+        Display(tools, visible);
     }
 
     void SelectResource(int offset)

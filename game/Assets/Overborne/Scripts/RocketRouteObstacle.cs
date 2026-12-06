@@ -10,7 +10,7 @@ public class RocketRouteObstacle : MonoBehaviour
     void OnCollisionEnter(Collision collision)
     {
         var ship = RocketRouteTags.FindShip(collision.collider);
-        if (ship != null && ruta != null)
+        if (ship != null && ruta != null && !ship.TryGetComponent<ShipSystems>(out _))
             ruta.Crash(ship, "Impacto con " + (transform.parent != null ? transform.parent.name : name));
     }
 }

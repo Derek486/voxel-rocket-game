@@ -26,7 +26,8 @@ public sealed class PlaygroundBuilder
     ResourceDefinition[] resources;
     ShipBoarding boarding;
     RocketRoute flightRoute;
-    PlaygroundStation hub, hangar;
+    PlaygroundStation hub, hangar, cabin, shipStation;
+    ShipBuilder modular;
 
     [MenuItem("Overborne/Abrir Developer Playground")]
     static void Open()
@@ -44,11 +45,25 @@ public sealed class PlaygroundBuilder
 
     public static void Generate() => new PlaygroundBuilder().Build();
 
+    public static void GenerateShipScenes()
+    {
+        var builder = new PlaygroundBuilder();
+        builder.Build();
+        builder.BuildCampaign();
+    }
+
+    public static void MigrateCampaign()
+    {
+        new PlaygroundBuilder().BuildCampaign();
+    }
+
     void Build()
     {
-        f.Prepare();
-        var shipPrefab = ExtractShip();
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        f.Prepare();
+        BuildResourceDefinitions();
+        modular = new ShipBuilder(f, resources);
+        var shipPrefab = Load<GameObject>("DeveloperPlayground/Assets/CoheteJugador.prefab");
         Lighting();
         var complex = Group(null, "OVERBORNE   /   Campo de validación", Vector3.zero);
         explorer = f.MakePlayer();
@@ -85,32 +100,23 @@ public sealed class PlaygroundBuilder
                 Reach = 2.25f, Cooldown = 2.25f, ContactFrame = 36
             })
         };
-        resources = new[]
-        {
-            Resource("Mineral energético", "Fragmento crudo con vetas cobre; carga de prospección.", new Color(1, .65f, .38f)),
-            Resource("Chatarra", "Aleación recuperada de estructuras orbitales.", new Color(.8f, .85f, .89f)),
-            Resource("Cristal alienígena", "Facetas violetas; almacenable como recurso energético.", new Color(.85f, .66f, 1)),
-            Resource("Combustible refinado", "Cápsula ámbar; aporta 30 unidades al tanque desde la bodega.", new Color(1, .80f, .35f), 30),
-            Resource("Componente tecnológico", "Núcleo de circuito de señal cian.", new Color(.49f, .95f, 1)),
-            Resource("Kit de reparación", "Módulo de mantenimiento identificado en marfil y lima.", new Color(.65f, 1, .61f)),
-            Resource("Fragmento basáltico", "Muestra oscura de terreno estratificado.", new Color(.73f, .73f, .80f))
-        };
-
         hub = Station(complex, "00", "Base", Vector3.zero, new Vector3(0, .09f, .5f));
         var movement = Station(complex, "01", "Movimiento", new Vector3(-17, 0, 0), new Vector3(0, .09f, -5));
-        hangar = Station(complex, "02", "Hangar", new Vector3(0, 0, 17), new Vector3(0, .09f, -8.4f), flight: true);
-        var cabin = Station(complex, "03", "Camarote", new Vector3(59, 0, 4), new Vector3(0, .09f, -3.8f), cabin: true);
+        hangar = Station(complex, "02", "Hangar", new Vector3(0, 0, 17), new Vector3(0, .09f, -8.05f), flight: true);
+        cabin = Station(complex, "03", "Camarote", new Vector3(102, 0, 4), new Vector3(0, .09f, -1.75f), cabin: true);
         var collection = Station(complex, "04", "Recursos", new Vector3(17, 0, 0), new Vector3(0, .09f, -4));
         var enemies = Station(complex, "05", "Enemigos", new Vector3(-17, 0, 17), new Vector3(0, .09f, -6));
         var combat = Station(complex, "06", "Combate", new Vector3(17, 0, 17), new Vector3(0, .09f, -6));
         var animation = Station(complex, "07", "Animaciones", new Vector3(-17, 0, -17), new Vector3(0, .09f, -5));
         var materials = Station(complex, "08", "Materiales", new Vector3(0, 0, -17), new Vector3(0, .09f, -5));
         var systems = Station(complex, "09", "Sistemas", new Vector3(17, 0, -17), new Vector3(0, .09f, -6));
+        shipStation = Station(complex, "10", "Nave modular", new Vector3(0, 0, 37), new Vector3(0, .09f, -6));
         DressPerimeter(complex);
         BuildHub(hub.transform);
         BuildMovement(movement.transform);
-        BuildHangar(shipPrefab, hangar.transform, cabin.Arrival);
-        BuildCabin(cabin.transform);
+        BuildHangar(hangar.transform);
+        modular.BuildCabin(cabin.transform, boarding);
+        BuildShipGallery(shipStation.transform);
         BuildResources(collection.transform);
         BuildArena(enemies, false);
         BuildArena(combat, true);
@@ -134,45 +140,98 @@ public sealed class PlaygroundBuilder
         Set(debug, "stations", stations.ToArray());
         Set(debug, "resources", resources);
         Set(debug, "hangar", hangar);
+        Set(debug, "cabin", cabin);
+        Set(debug, "shipStation", shipStation);
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log($"Developer Playground: {stations.Count} estaciones → {ScenePath}");
     }
 
-    GameObject ExtractShip()
+    void BuildResourceDefinitions()
     {
-        var campaign = EditorSceneManager.OpenScene(Root + "/Escenas/Overborne.unity", OpenSceneMode.Single);
-        var original = campaign.GetRootGameObjects().Select(root => root.GetComponentInChildren<NaveController>())
-            .Single(controller => controller != null);
-        var ship = Object.Instantiate(original.gameObject);
-        ship.name = "Cohete jugador";
-        ship.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-        SetExpeditionVisual(ship.transform);
-        RocketConvexColliders.Ensure(ship.transform, Load<Mesh>("Cohete/Colisiones/RocketUnitHull.asset"));
-        return Prefab(ship.transform, Lab + "/Assets/CoheteJugador.prefab");
+        resources = new[]
+        {
+            Resource("ore", "Mineral energético", "Fragmento crudo con vetas cobre; carga de prospección.", new Color(1, .65f, .38f)),
+            Resource("scrap", "Chatarra", "Aleación recuperada de estructuras orbitales.", new Color(.8f, .85f, .89f)),
+            Resource("crystal", "Cristal alienígena", "Facetas violetas; almacenable como recurso energético.", new Color(.85f, .66f, 1)),
+            Resource("fuel", "Combustible refinado", "Cápsula ámbar; aporta 30 unidades al tanque desde la bodega.", new Color(1, .80f, .35f), fuel: 30),
+            Resource("electronics", "Componente tecnológico", "Núcleo de circuito de señal cian.", new Color(.49f, .95f, 1)),
+            Resource("repair", "Kit de reparación", "Restaura 45 puntos de integridad desde la bodega.", new Color(.65f, 1, .61f), repair: 45),
+            Resource("basalt", "Fragmento basáltico", "Muestra oscura de terreno estratificado.", new Color(.73f, .73f, .80f))
+        };
     }
 
-    void SetExpeditionVisual(Transform ship)
+    void BuildCampaign()
     {
-        var previous = ship.Find("Visual_Cohete_Voxel");
-        Object.DestroyImmediate(previous.gameObject);
-        var visual = f.InstantiateModel("Cohete_Expedicion", ship, "Visual_Cohete_Voxel").transform;
-        var colliders = ship.Find("FlightColliders").GetComponents<BoxCollider>();
-        float bottom = colliders.Min(box => box.center.y - box.size.y * .5f);
-        var bounds = ModelBounds(visual);
-        visual.localPosition = new Vector3(-bounds.center.x, bottom - bounds.min.y, -bounds.center.z);
-        var fit = new[]
+        var scene = EditorSceneManager.OpenScene(Root + "/Escenas/Overborne.unity", OpenSceneMode.Single);
+        var old = Object.FindAnyObjectByType<NaveController>();
+        if (old == null) return;
+        f.Prepare();
+        BuildResourceDefinitions();
+        if (old.TryGetComponent<ShipSystems>(out _))
         {
-            ModelBounds(visual, "01_"), ModelBounds(visual, "02_", "03_"), ModelBounds(visual, "04_"),
-            ModelBounds(visual, "20_Fin_Left", "20_Fin_Right", "21_Hinge_Left", "21_Hinge_Right"),
-            ModelBounds(visual, "20_Fin_Front", "20_Fin_Rear", "21_Hinge_Front", "21_Hinge_Rear"),
-            ModelBounds(visual, "10_", "11_", "12_")
-        };
-        for (int i = 0; i < colliders.Length; i++)
-        {
-            colliders[i].center = ship.InverseTransformPoint(fit[i].center);
-            colliders[i].size = fit[i].size;
+            modular = new ShipBuilder(f, resources);
+            if (BuildFinishDepot(scene)) EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            return;
         }
+        modular = new ShipBuilder(f, resources);
+        var route = Object.FindAnyObjectByType<RocketRoute>();
+        var camera = Object.FindAnyObjectByType<CameraController>();
+        var start = old.transform.position;
+        Physics.SyncTransforms();
+        float floor = Physics.Raycast(start + Vector3.back * 2f, Vector3.down, out var hit, 12f) ? hit.point.y : 0;
+        start.y = floor;
+        boarding = modular.PlaceShip(null, start, true);
+        Set(route, "nave", boarding.Ship);
+        Set(route, "detenerNaveAlCompletar", false);
+        Set(camera, "objetivo", boarding.Ship.transform);
+        Set(camera, "offset", new Vector3(0, 4.6f, -12.6f));
+        Object.DestroyImmediate(old.gameObject);
+
+        var interior = Group(null, "Interior · corte de cubierta", new Vector3(120, 0, 0));
+        modular.BuildCabin(interior, boarding);
+        var landing = Group(null, "Logística de ruta · A", start);
+        var spawn = Group(landing, "Llegada exploradora", new Vector3(0, .09f, -3.7f));
+        Cube(landing, "Extensión de plataforma", new Vector3(0, -.21f, -4.8f), new Vector3(13, .42f, 7),
+            f.Deck, true);
+        AddSupplies(landing, -5.4f, new[] { 45, 70, 12, 7, 32, 5, 35 });
+        BuildFinishDepot(scene);
+
+        var actor = Instance(f.MakePlayer(), null, "Piloto Rebelde", spawn.position);
+        var crew = actor.AddComponent<CrewSession>();
+        Set(crew, "spawn", spawn);
+        Set(crew, "initialShip", boarding);
+        Set(crew, "beginSeated", true);
+        Set(crew, "cameraRig", camera);
+        Set(crew, "weapon", actor.GetComponent<GroundWeapon>());
+        Set(crew, "panels", BuildUI());
+        EditorSceneManager.SaveScene(scene);
+        AssetDatabase.SaveAssets();
+
+    }
+
+    bool BuildFinishDepot(Scene scene)
+    {
+        var roots = scene.GetRootGameObjects();
+        if (roots.Any(root => root.name == "Logística de ruta · B")) return false;
+        var destination = roots.SelectMany(root => root.GetComponentsInChildren<Transform>())
+            .FirstOrDefault(child => child.name == "Plataforma_B");
+        if (destination == null) return false;
+        var platform = destination.Find("Base_Segura");
+        if (platform == null || !platform.TryGetComponent<Collider>(out var deck)) return false;
+        Physics.SyncTransforms();
+        var floor = deck.bounds.max.y;
+        var depot = Group(null, "Logística de ruta · B", new Vector3(destination.position.x, floor, destination.position.z));
+        Cube(depot, "Cubierta de carga orbital", new Vector3(0, -.225f, -4.8f), new Vector3(13, .45f, 7), f.Deck, true);
+        AddSupplies(depot, -5.4f, new[] { 85, 95, 25, 6, 60, 3, 55 });
+        return true;
+    }
+
+    void AddSupplies(Transform parent, float z, int[] quantities)
+    {
+        for (int i = 0; i < resources.Length; i++)
+            Pickup(parent, resources[i], new Vector3((i % 4 - 1.5f) * 2.5f, 0, z - (i / 4) * 1.7f), quantities[i], i);
     }
 
     static Bounds ModelBounds(Transform visual, params string[] parts)
@@ -186,14 +245,16 @@ public sealed class PlaygroundBuilder
         });
     }
 
-    ResourceDefinition Resource(string name, string description, Color color, float fuel = 0)
+    ResourceDefinition Resource(string id, string name, string description, Color color, float fuel = 0, float repair = 0)
     {
         var resource = ScriptableObject.CreateInstance<ResourceDefinition>();
         resource.name = name;
+        resource.id = id;
         resource.nombre = name;
         resource.descripcion = description;
         resource.color = color;
         resource.combustiblePorUnidad = fuel;
+        resource.integrityPerUnit = repair;
         return Save(resource, $"{Content}/{name}.asset");
     }
 
@@ -346,20 +407,11 @@ public sealed class PlaygroundBuilder
         Pickup(t, resources[4], new Vector3(5.93f, 0, 4.4f), 1, 4);
     }
 
-    void BuildHangar(GameObject prefab, Transform t, Transform cabin)
+    void BuildHangar(Transform t)
     {
-        var ship = Instance(prefab, t, "Cohete · vuelo real", new Vector3(0, 0, -6.15f));
-        Physics.SyncTransforms();
-        float hullBottom = ship.GetComponentsInChildren<MeshCollider>().Where(c => c.enabled).Min(c => c.bounds.min.y);
-        ship.transform.position += Up * (.023f - hullBottom);
-        var controller = ship.GetComponent<NaveController>();
-        var board = Group(ship.transform, "Sensor de embarque", new Vector3(0, .85f - ship.transform.position.y, -2.1f));
-        Trigger(board, new Vector3(1.55f, 1.6f, 1.7f));
-        boarding = board.gameObject.AddComponent<ShipBoarding>();
-        Set(boarding, "ship", controller);
-        Set(boarding, "cargo", ship.AddComponent<ResourceInventory>());
-        Set(boarding, "cabinArrival", cabin);
-        Set(boarding, "hatch", Hatch(ship.transform));
+        boarding = modular.PlaceShip(t, new Vector3(0, 0, -3.9f), false);
+        var ship = boarding.Ship.gameObject;
+        var controller = boarding.Ship;
         f.Text(t, "E / EMBARQUE", new Vector3(0, .08f, -8.0f), .35f, warningColor, 78);
         for (int i = -3; i <= 3; i++)
         {
@@ -370,25 +422,27 @@ public sealed class PlaygroundBuilder
             new Vector3(0, .06f, -1.5f), .3f, labelColor, 75);
         foreach (int side in new[] { -1, 1 })
         {
-            Cube(t, "Guía de seguridad", new Vector3(side * 3.0f, .07f, -6.15f), new Vector3(.15f, .14f, 4.3f), f.Cyan);
-            Cube(t, "Pilar de impacto", new Vector3(side * 6.4f, 2.05f, -6.15f), new Vector3(.85f, 4.1f, 1.8f), f.Rust, true);
-            Cube(t, "Remate de pilar", new Vector3(side * 6.4f, 4.14f, -6.15f), new Vector3(.94f, .13f, 1.85f), f.Orange);
+            Cube(t, "Guía de seguridad", new Vector3(side * 3.9f, .07f, -3.9f), new Vector3(.15f, .14f, 4.3f), f.Cyan);
+            Cube(t, "Pilar de impacto", new Vector3(side * 6.4f, 2.05f, -3.9f), new Vector3(.85f, 4.1f, 1.8f), f.Rust, true);
+            Cube(t, "Remate de pilar", new Vector3(side * 6.4f, 4.14f, -3.9f), new Vector3(.94f, .13f, 1.85f), f.Orange);
         }
-        Cube(t, "Barrera de estabilización", new Vector3(7.3f, 9.5f, -6.15f), new Vector3(.5f, 4.5f, 1.8f), f.Cyan, true);
+        Cube(t, "Barrera de estabilización", new Vector3(7.3f, 9.5f, -3.9f), new Vector3(.5f, 4.5f, 1.8f), f.Cyan, true);
+        var target = Cube(t, "Blanco orbital", new Vector3(-9.5f, 6.9f, -3.9f), new Vector3(1.2f, 1.75f, 1.75f), f.Orange, true);
+        target.AddComponent<PlaygroundShipTarget>();
         var routeRoot = Group(t, "Circuito de vuelo y recarga", Vector3.zero);
         flightRoute = routeRoot.gameObject.AddComponent<RocketRoute>();
         var checkpoints = new List<RocketRouteCheckpoint>();
         for (int i = 0; i < 2; i++)
         {
             var checkpoint = Instance(Load<GameObject>("Ruta/Prefabs/Baliza.prefab"), routeRoot, $"Baliza {i + 1}",
-                new Vector3(i * 1.2f, 5.4f + 7.1f * i, -6.15f));
+                new Vector3(i * 1.2f, 5.4f + 7.1f * i, -3.9f));
             checkpoint.transform.localScale = new Vector3(.73f, .65f, 1);
             var component = checkpoint.GetComponent<RocketRouteCheckpoint>();
             component.Configure(flightRoute, checkpoint.GetComponentsInChildren<Renderer>(), f.Cyan, f.Lime);
             checkpoints.Add(component);
         }
         var refill = Instance(Load<GameObject>("Ruta/Prefabs/Recarga.prefab"), routeRoot, "Recarga de vuelo",
-            new Vector3(0, 8.9f, -6.15f));
+            new Vector3(0, 8.9f, -3.9f));
         refill.transform.localScale = Vector3.one * .67f;
         var pickup = refill.GetComponent<RocketFuelPickup>();
         pickup.Configure(flightRoute, refill.transform.Find("Visual"), 35);
@@ -400,6 +454,26 @@ public sealed class PlaygroundBuilder
             if (part.name == "Pilar de impacto") part.gameObject.AddComponent<RocketRouteObstacle>().Configure(flightRoute);
         var station = t.GetComponent<PlaygroundStation>();
         Set(station, "enemies", new[] { Slot(t, penitents[0], new Vector3(5.4f, .09f, -3.15f), false) });
+    }
+
+    void BuildShipGallery(Transform t)
+    {
+        f.Text(t, "CARGUERO MODULAR / T1 → T5\nF1: CONFIGURAR, PROBAR Y GUARDAR", new Vector3(0, .05f, -5.5f),
+            .40f, labelColor, 75);
+        for (int tier = 1; tier <= 5; tier++)
+        {
+            var p = new Vector3((tier - 1) % 3 * 5.45f - 5.45f, .47f, tier <= 3 ? -.6f : 5.02f);
+            var podium = Group(t, ShipUpgradeCatalog.TierNames[tier - 1], p);
+            Cube(podium, "Plinto", -Up * .27f, new Vector3(5.16f, .4f, 3.6f), f.Trim, true);
+            var ship = Instance(modular.Catalog.PreviewPrefab.gameObject, podium, $"T{tier}", Up * .28f);
+            ship.transform.localScale = Vector3.one * .58f;
+            ship.transform.localRotation = Quaternion.Euler(0, -21, 0);
+            var display = ship.AddComponent<PlaygroundShipDisplay>();
+            Set(display, "catalog", modular.Catalog);
+            Set(display, "tier", tier);
+            f.Text(t, $"T{tier} / {ShipUpgradeCatalog.TierNames[tier - 1]}", p + new Vector3(0, -.01f, -1.94f),
+                .31f, labelColor, 70);
+        }
     }
 
     Animation Hatch(Transform parent)
@@ -423,32 +497,6 @@ public sealed class PlaygroundBuilder
         var clip = new AnimationClip { name = name, legacy = true, wrapMode = WrapMode.ClampForever };
         Curve(clip, "Hoja", "m_LocalPosition.y", timeline);
         return Save(clip, $"{Lab}/Assets/Escotilla/{name}.anim");
-    }
-
-    void BuildCabin(Transform t)
-    {
-        foreach (int side in new[] { -1, 1 })
-        {
-            Cube(t, "Mamparo longitudinal", new Vector3(side * 5.2f, 1.5f, 0), new Vector3(.44f, 3, 10.7f), f.Steel, true);
-            Cube(t, "Pasamanos luminoso", new Vector3(side * 4.95f, 1.1f, .2f), new Vector3(.13f, .085f, 9.2f), f.Cyan);
-            for (int i = -1; i <= 1; i++)
-                Cube(t, "Costilla interior", new Vector3(side * 4.97f, 1.4f, i * 3.2f), new Vector3(.26f, 2.8f, .43f), f.Trim);
-        }
-        Cube(t, "Mamparo de proa", new Vector3(0, 1.49f, 5.2f), new Vector3(10.4f, 2.98f, .44f), f.Steel, true);
-        Cube(t, "Umbral de esclusa", new Vector3(0, .26f, -5.25f), new Vector3(10.4f, .52f, .42f), f.Trim, true);
-        for (int i = 0; i < 3; i++) Crate(t, new Vector3(-3.8f, 0, i * 1.15f + .5f), f.Fuel);
-        CabinControl(t, "BODEGA", new Vector3(0, 0, -.9f), CabinTerminal.Function.Cargo, f.Lime);
-        CabinControl(t, "MANDOS", new Vector3(2.7f, 0, 2.9f), CabinTerminal.Function.Cockpit, f.Cyan);
-        CabinControl(t, "ESCLUSA · SALIR", new Vector3(3, 0, -3.2f), CabinTerminal.Function.Exit, f.Orange);
-        f.Text(t, "TRANSFERENCIA / MOCHILA    ⇄    NAVE", new Vector3(0, .07f, 2), .38f, labelColor, 78);
-    }
-
-    void CabinControl(Transform parent, string label, Vector3 position, CabinTerminal.Function type, Material accent)
-    {
-        var panel = Console(parent, label, position, accent);
-        var terminal = panel.gameObject.AddComponent<CabinTerminal>();
-        Set(terminal, "boarding", boarding);
-        Set(terminal, "function", type);
     }
 
     Transform Console(Transform parent, string name, Vector3 position, Material accent)

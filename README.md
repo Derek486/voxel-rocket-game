@@ -4,19 +4,31 @@
 
 Abre `game/` desde Unity Hub con **Unity 6000.6.0f1**. Abre la escena [`Overborne.unity`](game/Assets/Overborne/Escenas/Overborne.unity) y pulsa **Play**.
 
-Pilota el cohete de A a B pasando por las balizas en orden. Las recargas reponen combustible durante el ascenso.
+Empiezas a los mandos de **Outcast**, el carguero modular de Overborne. Pilota de A a B pasando por las balizas en orden. Las recargas reponen combustible durante el ascenso. Hay suministros recogibles en las plataformas A y B.
 
 | Acción | Teclado y ratón | Mando |
 | --- | --- | --- |
 | Vuelo XY | WASD o flechas | Stick izquierdo |
 | Boost (con dirección) | Shift | Gatillo derecho |
 | Freno activo | Espacio | Gatillo izquierdo |
+| Pulso de la nave (sigue la proa) | G o clic izquierdo | — |
+| Entrar al camarote / salir al exterior, en tierra | F / E | — |
 | Reiniciar | R | Start |
 | Zoom / centrar cámara | Rueda / C | Cruceta vertical / pulsar stick derecho |
 
 Suelta la dirección para que la nave desacelere por inercia mientras vuelve a quedar
 horizontal. Para aterrizar, desciende hasta tocar una superficie y suelta el movimiento.
 El perfil compartido de vuelo es `game/Assets/Overborne/Configuracion/NaveArcade.asset`.
+
+## Ingeniería del carguero
+
+1. Aterriza, pulsa **F** y acércate al terminal **Ingeniería**. Ábrelo con **E**.
+2. Elige **Propulsión**, **Reactor**, **Casco**, **Bodega** o **Armamento**. Cada sistema sube de T1 a T5 por separado. El tier mostrado es el promedio entero: Outcast, Nomad, Drifter, Revenant y Overborne.
+3. Gira el modelo 3D con los controles de la vista. Compara la pieza instalada con la siguiente, sus estadísticas y los materiales.
+4. Si faltan materiales, usa **Bodega** para transferirlos desde la mochila. Cada espacio admite 10 unidades del mismo recurso. Desde la bodega también puedes usar cápsulas de combustible y kits de reparación.
+5. Confirma en **Ingeniería**. La compra guarda la configuración junto con la bodega, combustible e integridad. Aumentar los máximos no repone combustible ni repara el casco.
+
+Consulta la [implementación y validación de la nave](models/utilities/implementacion_nave.md) para ajustar costos, sustituir prefabs o ejecutar las pruebas.
 
 ## Developer Playground
 
@@ -33,13 +45,16 @@ La escena queda fuera del perfil de campaña. Para ejecutarla como jugador indep
 | Dentro de la nave | I consulta el manifiesto desde los mandos. F, en tierra y con la nave estable, lleva al camarote |
 | Camarote | E en Bodega abre el inventario de la nave; `⇄` mueve una unidad, **Todo** mueve la pila. Mueve combustible refinado a la bodega y pulsa **Usar** si el tanque admite recarga |
 | Salida | E en la esclusa, o E desde los mandos con la nave aterrizada y la salida libre |
+| Nave modular | **F1 → Nave modular** lleva a la galería T1–T5. En el bloque de herramientas de nave, elige un preset o combina categorías con `−` / `+` |
+| Prueba de mejoras | **Materiales siguiente nivel** abastece la bodega de la categoría elegida; **Ingeniería** abre el flujo real de compra. **Guardar nave / Cargar nave** usa el guardado aislado del Playground |
+| Prueba de vuelo y pulso | **Pilotar**, **F2** para telemetría y **G** para disparar. El blanco está a la izquierda de las balizas, a unos 7 m de altura. **Impacto 25** prueba mitigación |
 
 **Flujo rápido:** recoge el mineral junto a la guía del hangar y comprueba la mochila con **I**.
 Embarca, abre el manifiesto, ciérralo y entra al camarote con **F**. Interactúa con **Bodega**,
 transfiere el mineral y sal por la esclusa. En **Combate**, prueba ambos ataques, el daño recibido
 y **F1 → Estación actual** para repetir. En **Animaciones**, abre el visor con **E**.
 
-El Playground usa al **Piloto Rebelde** a pie y la nave **Expedición** en el Hangar. En
+El Playground usa al **Piloto Rebelde** a pie y el nuevo carguero en el Hangar. En
 **Enemigos** están los seis androides penitenciales; usa **F1** para desactivar la IA o
 desplegar una unidad por separado. **Combate** empieza con Watcher y Sentinel; los otros
 cuatro se pueden activar desde el mismo panel. **Animaciones** permite revisar los clips del
@@ -69,7 +84,8 @@ Abre los `.blend` directamente en Blender 5.3. Los atlas de los cohetes voxel es
 
 | Carpeta | Contenido |
 | --- | --- |
-| [`models/cohete/`](models/cohete/) | Cohete original y cuatro variantes voxel. La campaña usa `02_Actual`; el Hangar del Playground usa `03_Expedicion`. |
+| [`models/cohete/`](models/cohete/) | Cohete original y cuatro variantes voxel. Expedición sigue disponible en el visor histórico de Animaciones. |
+| [`models/utilities/ship/`](models/utilities/ship/) | Cinco GIF de referencia del carguero. Prefab, mallas y módulos en [`Gameplay/Content/Nave/`](game/Assets/Overborne/Gameplay/Content/Nave/). |
 | [`models/ambiente/`](models/ambiente/) | Naturaleza (rocas, asteroide y cristales), estructuras (columna, portal, plataforma y terreno) y chatarra (satélite). |
 | [`models/personajes/`](models/personajes/) | [Piloto Rebelde](models/personajes/piloto_rebelde/) del Playground y `Persona.blend`, prototipo editable. |
 | [`models/enemigos/`](models/enemigos/) | [Androides penitenciales](models/enemigos/androides_penitenciales/): seis enemigos voxel articulados en Blender y GLB. |

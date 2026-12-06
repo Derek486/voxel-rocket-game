@@ -18,7 +18,8 @@ public sealed class GroundInventoryView : System.IDisposable
         UpdateVisibility();
     }
 
-    public void UpdateVisibility() => Display(panel, crew.ScreenMode != CrewSession.InventoryScreen.Closed && !crew.DebugInputBlocked);
+    public void UpdateVisibility() => Display(panel, crew.ScreenMode is not (CrewSession.InventoryScreen.Closed or
+        CrewSession.InventoryScreen.Engineering) && !crew.DebugInputBlocked);
 
     public void Refresh()
     {
@@ -33,7 +34,7 @@ public sealed class GroundInventoryView : System.IDisposable
             observedCargo = cargo;
             if (observedCargo != null) observedCargo.Changed += Refresh;
         }
-        if (crew.ScreenMode == CrewSession.InventoryScreen.Closed) return;
+        if (crew.ScreenMode is CrewSession.InventoryScreen.Closed or CrewSession.InventoryScreen.Engineering) return;
         panel.style.width = manifest || transfer ? 730 : 360;
         panel.Clear();
         var header = Row(panel);
@@ -44,11 +45,12 @@ public sealed class GroundInventoryView : System.IDisposable
         columns.style.alignItems = Align.Stretch;
         DrawInventory(columns, "Mochila", crew.Inventory, transfer ? cargo : null, null);
         if (cargo != null)
-            DrawInventory(columns, "Bodega", cargo, transfer ? crew.Inventory : null, transfer ? ship.Ship : null);
+            DrawInventory(columns, $"Bodega · {cargo.UsedSlots}/{cargo.Capacity} espacios", cargo,
+                transfer ? crew.Inventory : null, transfer ? ship : null);
         Label(panel, transfer ? "⇄ mueve una unidad · Todo mueve la pila · Usar carga el tanque" : "Los recursos se agrupan por tipo.");
     }
 
-    void DrawInventory(VisualElement columns, string title, ResourceInventory source, ResourceInventory target, NaveController ship)
+    void DrawInventory(VisualElement columns, string title, ResourceInventory source, ResourceInventory target, ShipBoarding boarding)
     {
         var column = new VisualElement();
         column.style.flexBasis = 0;
@@ -74,6 +76,7 @@ public sealed class GroundInventoryView : System.IDisposable
                 one.tooltip = "Mover una unidad";
                 Button(row, "Todo", () => Transfer(source, target, resource, stack.Value), false);
             }
+            var ship = boarding != null ? boarding.Ship : null;
             if (ship != null && resource.combustiblePorUnidad > 0 && ship.Fuel01 < 1)
                 Button(row, "Usar", () =>
                 {
@@ -82,6 +85,12 @@ public sealed class GroundInventoryView : System.IDisposable
                     crew.Notify($"+{Mathf.RoundToInt(restored)} combustible");
                     Refresh();
                 }, false);
+            var systems = boarding != null ? boarding.Systems : null;
+            if (systems != null && resource.integrityPerUnit > 0 && systems.Integrity01 < 1)
+                Button(row, "Reparar", () =>
+                {
+                    if (systems.Repair(resource)) crew.Notify($"Integridad: {systems.Integrity:F0}/{systems.Stats.MaxIntegrity}");
+                }, false);
             Label(scroll, resource.descripcion).style.marginBottom = 8;
         }
     }
@@ -89,6 +98,7 @@ public sealed class GroundInventoryView : System.IDisposable
     void Transfer(ResourceInventory source, ResourceInventory target, ResourceDefinition resource, int amount)
     {
         if (source.TransferTo(target, resource, amount)) crew.Notify($"Transferido: {resource.nombre} ×{amount}");
+        else crew.Notify("Transferencia rechazada · comprueba los espacios disponibles");
     }
 
     public void Dispose()
