@@ -16,5 +16,12 @@ MonoBehaviour:
   nombre: "Mineral energ\xE9tico"
   descripcion: "Fragmento crudo con vetas cobre; carga de prospecci\xF3n."
   color: {r: 1, g: 0.65, b: 0.38, a: 1}
+  icon: {fileID: 2800000, guid: 3486e8e930f32d8bbbc885e8da68e005, type: 3}
+  width: 1
+  height: 1
+  stackLimit: 10
+  material: 1
+  action: 0
+  actionPower: 0
   combustiblePorUnidad: 0
   integrityPerUnit: 0

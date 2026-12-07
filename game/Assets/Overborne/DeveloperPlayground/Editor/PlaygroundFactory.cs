@@ -197,8 +197,8 @@ internal sealed class PlaygroundFactory
         Bind(actor, rig, clips, ("Reposo", "Idle"), ("Marcha", "Walk"), ("Carrera", "Run"),
             ("Salto", "Jump"), ("Caida", "Fall"), ("Golpe", "Combat"), ("Disparo", "Combat"),
             ("Impacto", "Hit"), ("Caida final", "Destroy"));
-        AddWeapon(root, 28, 18);
-        root.gameObject.AddComponent<ResourceInventory>();
+        var weapon = AddWeapon(root, 28, 18);
+        Set(weapon, "balance", Load<CombatBalance>(CombatContent.BalancePath));
         return Prefab(root, $"{Content}/Exploradora.prefab");
     }
 
@@ -224,6 +224,7 @@ internal sealed class PlaygroundFactory
         }
         else if (spec.Ranged) Set(brain, "rangedReach", spec.Reach);
         else Set(weapon, "meleeReach", spec.Reach);
+        CombatContent.ConfigureEnemy(root.gameObject, model);
         return Prefab(root, $"{Content}/{model}.prefab");
     }
 

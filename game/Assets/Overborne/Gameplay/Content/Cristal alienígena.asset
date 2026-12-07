@@ -16,5 +16,12 @@ MonoBehaviour:
   nombre: "Cristal alien\xEDgena"
   descripcion: "Facetas violetas; almacenable como recurso energ\xE9tico."
   color: {r: 0.85, g: 0.66, b: 1, a: 1}
+  icon: {fileID: 2800000, guid: 6af4029ff3506d54ea8a1814b071a94d, type: 3}
+  width: 1
+  height: 1
+  stackLimit: 10
+  material: 1
+  action: 0
+  actionPower: 0
   combustiblePorUnidad: 0
   integrityPerUnit: 0

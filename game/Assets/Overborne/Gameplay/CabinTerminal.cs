@@ -8,20 +8,14 @@ public sealed class CabinTerminal : WorldInteraction
 
     public override string Prompt(CrewSession crew)
     {
-        if (!crew.IsInside(boarding)) return null;
-        return function switch
-        {
-            Function.Cargo => "Abrir almacenamiento de la nave",
-            Function.Cockpit => "Volver a los mandos",
-            _ => "Salir a pie"
-        };
+        if (!crew.IsInside(boarding) || function == Function.Cargo) return null;
+        return function == Function.Cockpit ? "Volver a los mandos" : "Salir a pie";
     }
 
     public override void Use(CrewSession crew)
     {
         if (!crew.IsInside(boarding)) return;
-        if (function == Function.Cargo) crew.OpenCargo(boarding);
-        else if (function == Function.Cockpit) crew.TakeControls(boarding);
-        else crew.Disembark();
+        if (function == Function.Cockpit) crew.TakeControls(boarding);
+        else if (function == Function.Exit) crew.Disembark();
     }
 }

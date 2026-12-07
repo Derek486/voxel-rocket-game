@@ -10,6 +10,7 @@ public sealed class ShipUpgradeView : IDisposable
     readonly VisualElement panel;
     ShipSystems ship;
     ShipUpgradeCategory category;
+    bool pistol;
     ShipPreview preview;
     float yaw = 35, pitch = 23;
     string result;
@@ -37,7 +38,7 @@ public sealed class ShipUpgradeView : IDisposable
     {
         bool visible = ship != null && !crew.DebugInputBlocked;
         Display(panel, visible);
-        if (preview != null) preview.Visible = visible;
+        if (preview != null) preview.Visible = visible && !pistol;
     }
 
     void Refresh()
@@ -56,7 +57,7 @@ public sealed class ShipUpgradeView : IDisposable
             int index = (int)option;
             int installed = ship.Levels[option];
             var tab = Button(tabs, "",
-                () => { category = option; result = null; Refresh(); });
+                () => { pistol = false; category = option; result = null; Refresh(); });
             var name = Row(tab);
             name.style.justifyContent = Justify.Center;
             if (ship.Catalog.Icons?.Length > index)
@@ -68,7 +69,14 @@ public sealed class ShipUpgradeView : IDisposable
             Label(name, ShipUpgradeCatalog.CategoryNames[index]).pickingMode = PickingMode.Ignore;
             var steps = Label(tab, $"T{installed} {new string('■', installed)}{new string('□', 5 - installed)}");
             steps.pickingMode = PickingMode.Ignore;
-            if (option == category) steps.style.color = Accent;
+            if (!pistol && option == category) steps.style.color = Accent;
+        }
+        Button(tabs, $"Pistola T{crew.Weapon.Tier}", () => { pistol = true; result = null; Refresh(); });
+        UpdateVisibility();
+        if (pistol)
+        {
+            PistolDetails(scroll);
+            return;
         }
         int tier = ship.Levels[category];
         var current = ship.Catalog.Find(category, tier);
@@ -129,6 +137,31 @@ public sealed class ShipUpgradeView : IDisposable
         }
         else Label(details, "NIVEL MÁXIMO", true);
         if (!string.IsNullOrEmpty(result)) Label(scroll, result, true);
+    }
+
+    void PistolDetails(VisualElement parent)
+    {
+        var weapon = crew.Weapon;
+        var current = weapon.Balance.Weapon(weapon.Tier);
+        var next = weapon.Balance.Weapon(weapon.Tier + 1);
+        Label(parent, $"INSTALADA · T{weapon.Tier} {current.Name}", true);
+        Label(parent, current.Stats.ToString());
+        if (next == null) Label(parent, "NIVEL MÁXIMO", true);
+        else
+        {
+            Label(parent, $"PROPUESTA · T{weapon.Tier + 1} {next.Name}", true);
+            Label(parent, next.Stats.ToString());
+            foreach (var cost in next.Costs)
+            {
+                int available = ship.Cargo.Count(cost.Resource);
+                Label(parent, $"{cost.Resource.nombre}: {available} / {cost.Amount}").style.color =
+                    available >= cost.Amount ? Accent : new Color(1, .58f, .34f);
+            }
+            string reason = ship.ValidateWeaponUpgrade(crew);
+            Button(parent, "Mejorar pistola", () => { ship.TryUpgradeWeapon(crew, out result); Refresh(); }).SetEnabled(reason == null);
+            if (reason != null) Label(parent, reason);
+        }
+        if (!string.IsNullOrEmpty(result)) Label(parent, result, true);
     }
 
     void Angle(VisualElement parent, string name, float value, float min, float max, Action<float> change)

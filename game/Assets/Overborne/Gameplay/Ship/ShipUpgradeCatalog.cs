@@ -81,6 +81,7 @@ public sealed class ShipUpgradeCatalog : ScriptableObject
     public static readonly string[] CategoryNames = { "Propulsión", "Reactor", "Casco", "Bodega", "Armamento" };
     public ShipUpgradeDefinition[] Definitions;
     public ResourceDefinition[] Resources;
+    public BackpackCatalog Backpacks;
     public Texture2D[] Icons;
     public ShipVisualAssembler PreviewPrefab;
 

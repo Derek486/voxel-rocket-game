@@ -13,7 +13,6 @@ GameObject:
   - component: {fileID: 6965643823403594631}
   - component: {fileID: 1244125779323104208}
   - component: {fileID: 5470008468404329481}
-  - component: {fileID: 5495891393559612777}
   m_Layer: 0
   m_Name: Exploradora
   m_TagString: Untagged
@@ -98,6 +97,7 @@ MonoBehaviour:
   runSpeed: 5.6
   jumpHeight: 1.2
   maxHealth: 100
+  damageReduction: 0
   faction: 0
 --- !u!114 &1244125779323104208
 MonoBehaviour:
@@ -111,6 +111,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 024e049c95ee02055850be74cd44ee18, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GroundWeapon
+  balance: {fileID: 11400000, guid: ec4cf0f983ad26b06a6f2c41b95637cf, type: 2}
   projectile: {fileID: 306096102276052135, guid: b13b3f00fb0af8acca2dd4c92b6261ae, type: 3}
   impact: {fileID: 3081935417776272105, guid: c26a9f973805546689c7eec0736388b8, type: 3}
   audioSource: {fileID: 5470008468404329481}
@@ -219,18 +220,6 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!114 &5495891393559612777
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2349776477005492049}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 167f45c22333d5156a0c16f329a385a4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ResourceInventory
 --- !u!1001 &2961670218921648091
 PrefabInstance:
   m_ObjectHideFlags: 0

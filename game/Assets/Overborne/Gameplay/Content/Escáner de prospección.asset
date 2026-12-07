@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a42c3885c65dfd3849b0e0e19e9f38a6, type: 3}
+  m_Name: "Esc\xE1ner de prospecci\xF3n"
+  m_EditorClassIdentifier: Assembly-CSharp::ResourceDefinition
+  id: scanner
+  nombre: "Esc\xE1ner de prospecci\xF3n"
+  descripcion: "Equ\xEDpalo para localizar suministros a 12 m con clic central."
+  color: {r: 1, g: 0.76, b: 0.38, a: 1}
+  icon: {fileID: 2800000, guid: c120e37fb390c88a6af293c01951ba32, type: 3}
+  width: 1
+  height: 2
+  stackLimit: 1
+  material: 0
+  action: 2
+  actionPower: 12
+  combustiblePorUnidad: 0
+  integrityPerUnit: 0

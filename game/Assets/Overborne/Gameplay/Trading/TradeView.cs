@@ -1,0 +1,313 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static GameplayPanels;
+using static GroundInventoryView;
+
+internal sealed class TradeView : IDisposable
+{
+    const int VisibleRows = 6;
+    readonly CrewSession crew;
+    readonly InventoryInput input;
+    readonly VisualElement overlay = new() { name = "Comercio" };
+    readonly VisualElement sheet = new();
+    readonly List<Offer> offers = new();
+    Merchant merchant;
+    bool selling, choosingQuantity;
+    int selected, firstRow, quantity, openedFrame;
+    string notice;
+
+    readonly struct Offer
+    {
+        public readonly TradeKind Kind;
+        public readonly ResourceDefinition Item, IconSource;
+        public readonly string Name, Description;
+        public readonly int Price;
+
+        public Offer(TradeKind kind, ResourceDefinition item, ResourceDefinition icon, string name, string description, int price)
+        {
+            Kind = kind;
+            Item = item;
+            IconSource = icon;
+            Name = name;
+            Description = description;
+            Price = price;
+        }
+    }
+
+    ShipSystems Ship => crew.HomeShip;
+
+    internal TradeView(CrewSession crew)
+    {
+        this.crew = crew;
+        input = new InventoryInput(Navigate, Confirm, Back);
+        var style = overlay.style;
+        style.position = Position.Absolute;
+        style.left = style.right = style.top = style.bottom = 0;
+        style.alignItems = Align.Center;
+        style.justifyContent = Justify.Center;
+        style.overflow = Overflow.Hidden;
+        style.backgroundColor = new Color(.014f, .028f, .05f, .75f);
+        sheet.style.width = 812;
+        sheet.style.height = 470;
+        sheet.style.flexShrink = 0;
+        sheet.style.paddingLeft = sheet.style.paddingRight = 15;
+        sheet.style.paddingTop = sheet.style.paddingBottom = 13;
+        Plate(sheet, Ink, Edge, 14, 2, true);
+        overlay.Add(sheet);
+        overlay.RegisterCallback<GeometryChangedEvent>(_ =>
+        {
+            float scale = Mathf.Min(1, (overlay.layout.width - 16) / 812, (overlay.layout.height - 16) / 470);
+            sheet.style.scale = new Scale(Vector2.one * Mathf.Max(.05f, scale));
+        });
+        Display(overlay, false);
+        crew.Panels.AddOverlay(overlay);
+    }
+
+    internal void Open(Merchant target)
+    {
+        merchant = target;
+        selling = choosingQuantity = false;
+        selected = firstRow = 0;
+        notice = null;
+        openedFrame = Time.frameCount;
+        BuildOffers();
+        Display(overlay, true);
+        input.SetActive(true);
+        Render();
+    }
+
+    internal void Close()
+    {
+        merchant = null;
+        input.SetActive(false);
+        Display(overlay, false);
+    }
+
+    internal void ReadInput()
+    {
+        if (Time.frameCount != openedFrame) input.Read();
+    }
+
+    void BuildOffers()
+    {
+        offers.Clear();
+        TradeKind kind = selling ? TradeKind.Sell : TradeKind.Buy;
+        foreach (var product in merchant.Catalog.Products)
+        {
+            var item = product?.Item;
+            int price = Ship.TradePrice(merchant, kind, item);
+            if (price > 0) offers.Add(new Offer(kind, item, item, item.nombre, item.descripcion, price));
+        }
+        if (selling) return;
+        AddService(TradeKind.Fuel, "Abastecer combustible", "Añade combustible directamente al tanque de la nave.");
+        AddService(TradeKind.Repair, "Reparar integridad", "Restaura directamente la integridad estructural de la nave.");
+    }
+
+    void AddService(TradeKind kind, string title, string description)
+    {
+        var service = merchant.Catalog.GetService(kind);
+        if (service?.Price > 0)
+            offers.Add(new Offer(kind, null, service.IconSource, title, description, service.Price));
+    }
+
+    int Available(Offer offer) => Ship.TradeAvailability(merchant, offer.Kind, offer.Item);
+
+    string Unavailable(Offer offer) => offer.Kind switch
+    {
+        TradeKind.Buy => "Producto agotado.",
+        TradeKind.Sell => "No tienes este objeto en la mochila.",
+        _ when !merchant.CanService(Ship) => "La nave debe estar aterrizada en esta ubicación.",
+        TradeKind.Fuel => "El tanque está lleno.",
+        _ => "La integridad está al máximo."
+    };
+
+    void Navigate(Vector2Int direction)
+    {
+        notice = null;
+        if (choosingQuantity)
+        {
+            int available = Available(offers[selected]);
+            int step = direction.x != 0 ? direction.x : -direction.y;
+            quantity = (int)Math.Clamp((long)quantity + step, 1, Mathf.Max(1, available));
+        }
+        else if (direction.x != 0 && selling != (direction.x > 0))
+        {
+            selling = direction.x > 0;
+            selected = firstRow = 0;
+            BuildOffers();
+        }
+        else if (direction.y != 0 && offers.Count > 0)
+        {
+            selected = Mathf.Clamp(selected + direction.y, 0, offers.Count - 1);
+            firstRow = Mathf.Clamp(firstRow, Mathf.Max(0, selected - VisibleRows + 1), selected);
+        }
+        Render();
+    }
+
+    void Confirm()
+    {
+        if (offers.Count == 0) return;
+        var offer = offers[selected];
+        notice = null;
+        if (choosingQuantity)
+        {
+            if (Ship.TryTrade(crew, merchant, offer.Kind, offer.Item, quantity, out notice)) choosingQuantity = false;
+        }
+        else if (Available(offer) == 0) notice = Unavailable(offer);
+        else
+        {
+            quantity = 1;
+            choosingQuantity = true;
+        }
+        Render();
+    }
+
+    void Back()
+    {
+        if (!choosingQuantity) { crew.CloseTrade(); return; }
+        choosingQuantity = false;
+        notice = null;
+        Render();
+    }
+
+    void Render()
+    {
+        sheet.Clear();
+        var header = Row(sheet);
+        header.style.height = 64;
+        header.style.paddingLeft = header.style.paddingRight = 14;
+        Plate(header, Metal, Edge, 9, trim: true);
+        var title = new VisualElement();
+        title.style.flexGrow = 1;
+        header.Add(title);
+        TextLine(title, "OVERBORNE  /  INTERCAMBIO LOCAL", 11, Cyan, true).style.letterSpacing = 1.4f;
+        TextLine(title, merchant.Catalog.DisplayName, 23, Text, true);
+        TextLine(header, $"{Ship.Credits:N0} CR", 24, Orange, true);
+
+        var tabs = Row(sheet);
+        tabs.style.marginTop = tabs.style.marginBottom = 8;
+        Tab(tabs, "COMPRAR", !selling);
+        Tab(tabs, "VENDER", selling);
+
+        var columns = Row(sheet);
+        columns.style.alignItems = Align.Stretch;
+        columns.style.flexGrow = 1;
+        DrawList(columns);
+        DrawDetails(columns);
+        var hints = TextLine(sheet, "A/D o ←→ · Pestañas     W/S o ↑↓ · Lista     E / Enter · Seleccionar     Esc · Salir", 14, Muted);
+        hints.style.marginTop = 8;
+        hints.style.unityTextAlign = TextAnchor.MiddleCenter;
+        if (choosingQuantity) DrawQuantity(offers[selected]);
+    }
+
+    static void Tab(VisualElement parent, string caption, bool active)
+    {
+        var tab = Row(parent);
+        tab.style.width = 129;
+        tab.style.height = 32;
+        tab.style.marginRight = 5;
+        tab.style.justifyContent = Justify.Center;
+        Plate(tab, active ? SelectedFill : Graphite, active ? Cyan : Metal, 4);
+        TextLine(tab, caption, 14, active ? Cyan : Muted, true);
+    }
+
+    void DrawList(VisualElement parent)
+    {
+        var list = new VisualElement();
+        list.style.width = 466;
+        list.style.paddingLeft = list.style.paddingRight = 8;
+        list.style.paddingTop = 7;
+        Plate(list, Graphite, Edge, 8);
+        parent.Add(list);
+
+        var headings = Row(list);
+        headings.style.paddingLeft = headings.style.paddingRight = 8;
+        headings.style.height = 23;
+        TextLine(headings, selling ? "OBJETOS ACEPTADOS" : "OFERTA", 11, Cyan, true).style.flexGrow = 1;
+        TextLine(headings, "CR / UD.", 11, Muted, true).style.width = 82;
+        TextLine(headings, selling ? "MOCHILA" : "DISPONIBLE", 11, Muted, true).style.width = 84;
+        if (offers.Count == 0) TextLine(list, "No hay ofertas en esta pestaña.", 15, Muted);
+        int end = Mathf.Min(firstRow + VisibleRows, offers.Count);
+        for (int i = firstRow; i < end; i++)
+        {
+            var offer = offers[i];
+            bool active = i == selected;
+            int available = Available(offer);
+            var row = Row(list);
+            row.style.height = 37;
+            row.style.marginBottom = 3;
+            row.style.paddingLeft = row.style.paddingRight = 8;
+            Plate(row, active ? SelectedFill : Ink, active ? Cyan : Metal, 4);
+            var icon = new VisualElement();
+            icon.style.width = icon.style.height = 27;
+            icon.style.flexShrink = 0;
+            icon.style.marginRight = 8;
+            row.Add(icon);
+            if (offer.IconSource != null) Icon(icon, offer.IconSource, size: 27);
+            TextLine(row, offer.Name, 15, active ? Cyan : Text, active).style.flexGrow = 1;
+            TextLine(row, $"{offer.Price:N0}", 14, Text).style.width = 82;
+            TextLine(row, available == 0 && offer.Kind == TradeKind.Buy ? "Agotado" : $"{available:N0}", 14,
+                available > 0 ? Text : Orange).style.width = 84;
+        }
+        if (offers.Count > VisibleRows) TextLine(list, $"{firstRow + 1}–{end} / {offers.Count}", 11, Muted);
+    }
+
+    void DrawDetails(VisualElement parent)
+    {
+        var details = new VisualElement();
+        details.style.flexGrow = 1;
+        details.style.flexBasis = 0;
+        details.style.marginLeft = 8;
+        details.style.paddingLeft = details.style.paddingRight = 13;
+        details.style.paddingTop = 11;
+        Plate(details, Graphite, Cyan, 8);
+        parent.Add(details);
+        if (offers.Count == 0) return;
+        var offer = offers[selected];
+        if (offer.IconSource != null) Icon(details, offer.IconSource, size: 60);
+        TextLine(details, offer.Name, 20, Text, true);
+        Rule(details);
+        TextLine(details, offer.Description, 16, Text);
+        if (offer.Kind == TradeKind.Fuel)
+            TextLine(details, $"Tanque · {Ship.Flight.CombustibleActual:0.##}/{Ship.Stats.MaxFuel:0.##}", 14, Cyan);
+        if (offer.Kind == TradeKind.Repair)
+            TextLine(details, $"Casco · {Ship.Integrity:0.##}/{Ship.Stats.MaxIntegrity:0.##}", 14, Cyan);
+        if (!choosingQuantity && (notice != null || Available(offer) == 0))
+            TextLine(details, notice ?? Unavailable(offer), 15, Orange).style.marginTop = 12;
+    }
+
+    void DrawQuantity(Offer offer)
+    {
+        var shade = new VisualElement();
+        shade.style.position = Position.Absolute;
+        shade.style.left = shade.style.right = shade.style.top = shade.style.bottom = 0;
+        shade.style.backgroundColor = new Color(.014f, .028f, .05f, .72f);
+        shade.style.justifyContent = Justify.Center;
+        shade.style.alignItems = Align.Center;
+        sheet.Add(shade);
+        var popup = new VisualElement { name = "cantidad-comercio" };
+        popup.style.width = 388;
+        popup.style.paddingLeft = popup.style.paddingRight = 15;
+        popup.style.paddingTop = popup.style.paddingBottom = 13;
+        Plate(popup, Ink, Cyan, 10, 2, true);
+        shade.Add(popup);
+        TextLine(popup, $"{(selling ? "VENDER" : "COMPRAR")}  /  {offer.Price:N0} CR POR UNIDAD", 11, Cyan, true);
+        TextLine(popup, offer.Name, 21, Text, true);
+        Rule(popup);
+        var counter = Row(popup);
+        TextLine(counter, $"Cantidad   ‹  {quantity:N0}  ›", 19, Cyan, true).style.flexGrow = 1;
+        TextLine(counter, $"{(long)offer.Price * quantity:N0} CR", 23, Orange, true);
+        if (notice != null) TextLine(popup, notice, 15, Orange).style.marginTop = 8;
+        Rule(popup);
+        TextLine(popup, "WASD / ↑↓←→ · Cantidad", 14, Muted);
+        TextLine(popup, "E / Enter · Confirmar     Esc · Cancelar", 14, Text);
+    }
+
+    public void Dispose()
+    {
+        input.Dispose();
+        overlay.RemoveFromHierarchy();
+    }
+}

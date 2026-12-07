@@ -27,6 +27,14 @@ internal sealed class ShipBuilder
         if (Catalog != null && PrefabAsset != null)
         {
             EnsureIcons(Catalog);
+            var definitions = Catalog.Resources.Concat(resources).Distinct().ToArray();
+            var backpacks = AssetDatabase.LoadAssetAtPath<BackpackCatalog>(PlaygroundBuilder.BackpackPath);
+            if (definitions.Length != Catalog.Resources.Length || Catalog.Backpacks != backpacks)
+            {
+                Catalog.Resources = definitions;
+                Catalog.Backpacks = backpacks;
+                EditorUtility.SetDirty(Catalog);
+            }
             return;
         }
         var art = new ShipArtBuilder(factory);
@@ -112,6 +120,7 @@ internal sealed class ShipBuilder
     {
         var catalog = ScriptableObject.CreateInstance<ShipUpgradeCatalog>();
         catalog.Resources = resources;
+        catalog.Backpacks = AssetDatabase.LoadAssetAtPath<BackpackCatalog>(PlaygroundBuilder.BackpackPath);
         catalog.PreviewPrefab = exterior;
         var definitions = new List<ShipUpgradeDefinition>();
         var materials = new[] { resources[1], resources[4], resources[0], resources[6], resources[2] };

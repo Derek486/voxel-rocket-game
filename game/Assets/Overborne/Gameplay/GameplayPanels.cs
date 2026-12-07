@@ -8,6 +8,12 @@ public sealed class GameplayPanels : MonoBehaviour
     VisualElement Root => GetComponent<UIDocument>().rootVisualElement;
     public static readonly Color Accent = new(.48f, .93f, 1);
 
+    public void AddOverlay(VisualElement overlay)
+    {
+        Root.pickingMode = PickingMode.Ignore;
+        Root.Add(overlay);
+    }
+
     public VisualElement Panel(string title, float width, bool right = false)
     {
         var panel = new VisualElement { name = title };

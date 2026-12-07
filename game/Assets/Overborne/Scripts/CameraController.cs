@@ -14,6 +14,7 @@ public class CameraController : MonoBehaviour
     [SerializeField] private Vector2 limitesDistancia = new Vector2(8, 22);
     [SerializeField] private InputActionAsset acciones;
     public Transform Objetivo => objetivo;
+    public bool BlockManualInput { get; set; }
     private Vector3 velocidadCamara, anticipacionSuave, velocidadAnticipacion;
     private Rigidbody body;
     private NaveController nave;
@@ -51,11 +52,14 @@ public class CameraController : MonoBehaviour
     {
         if (objetivo == null || Time.timeScale <= 0) return;
         float dt = Time.deltaTime;
-        float scroll = zoom.ReadValue<float>();
-        if (zoom.activeControl != null && zoom.activeControl.device is Mouse) distancia -= scroll * .007f;
-        else distancia -= scroll * dt * 5f;
-        distancia = Mathf.Clamp(distancia, limitesDistancia.x, limitesDistancia.y);
-        if (recenter.WasPressedThisFrame()) { distancia = distanciaInicial; Snap(); }
+        if (!BlockManualInput)
+        {
+            float scroll = zoom.ReadValue<float>();
+            if (zoom.activeControl != null && zoom.activeControl.device is Mouse) distancia -= scroll * .007f;
+            else distancia -= scroll * dt * 5f;
+            distancia = Mathf.Clamp(distancia, limitesDistancia.x, limitesDistancia.y);
+            if (recenter.WasPressedThisFrame()) { distancia = distanciaInicial; Snap(); }
+        }
         Vector3 prediccion = body == null ? Vector3.zero : Vector3.ClampMagnitude(body.linearVelocity * anticipacion, anticipacionMaxima);
         prediccion.z = 0;
         anticipacionSuave = Vector3.SmoothDamp(anticipacionSuave, prediccion, ref velocidadAnticipacion, .35f, Mathf.Infinity, dt);
@@ -63,6 +67,9 @@ public class CameraController : MonoBehaviour
         Vector3 direccion = offset.sqrMagnitude > .01f ? offset.normalized : Vector3.back;
         float impulso = nave == null ? 0 : nave.Boost01;
         float distanciaVuelo = Mathf.Min(limitesDistancia.y, distancia + impulso * distanciaBoost);
+        if (camara.orthographic)
+            camara.orthographicSize = Mathf.Lerp(camara.orthographicSize, distanciaVuelo * (nave == null ? .39f : .55f),
+                pendienteSnap ? 1 : 1 - Mathf.Exp(-5 * dt));
         Vector3 deseada = foco + direccion * distanciaVuelo;
         bool salto = (deseada - transform.position).sqrMagnitude > 900;
         if (pendienteSnap || salto) { transform.position = deseada; pendienteSnap = false; }

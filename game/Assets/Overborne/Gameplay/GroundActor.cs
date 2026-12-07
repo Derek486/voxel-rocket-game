@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 
+[DefaultExecutionOrder(-15)]
 [RequireComponent(typeof(CharacterController))]
 public sealed class GroundActor : MonoBehaviour
 {
@@ -15,24 +16,33 @@ public sealed class GroundActor : MonoBehaviour
     [SerializeField] ClipBinding[] clips = Array.Empty<ClipBinding>();
     [SerializeField] float walkSpeed = 3.3f, runSpeed = 5.6f, jumpHeight = 1.2f;
     [SerializeField] int maxHealth = 100;
+    [SerializeField, Range(0, 1)] float damageReduction;
     [SerializeField] int faction;
     CharacterController controller;
+    GroundEnemy enemy;
     bool onFoot = true;
     float verticalSpeed, actionUntil;
     string action;
     public Vector3 Velocity { get; private set; }
     public int Health { get; private set; }
     public int MaxHealth => maxHealth;
+    public float DamageReduction => Mathf.Clamp01(damageReduction);
+    public float MovementSpeed => walkSpeed;
+    public PlayerStats Stats => new(MaxHealth, Health, DamageReduction, MovementSpeed);
     public int Faction => faction;
     public bool Alive => Health > 0;
     public bool Grounded => controller.isGrounded;
+    public Transform VisualRig => rig != null ? rig.transform : transform;
     public string Pose { get; private set; }
     public event Action Died;
+    public event Action HealthChanged;
 
     void Awake()
     {
         controller = GetComponent<CharacterController>();
-        foreach (var binding in clips) rig.AddClip(binding.clip, binding.pose);
+        TryGetComponent(out enemy);
+        if (rig != null)
+            foreach (var binding in clips) rig.AddClip(binding.clip, binding.pose);
         Heal();
     }
 
@@ -65,42 +75,76 @@ public sealed class GroundActor : MonoBehaviour
         else Play("Reposo");
     }
 
-    public void Gesture(string clip, float duration)
+    public void Gesture(string clip, float duration, float speed = 1, float clipTime = 0)
     {
         if (!Alive) return;
         action = clip;
         actionUntil = Time.time + duration;
-        Play(clip, true);
+        SetGestureSpeed(clip, speed);
+        Play(clip, true, clipTime);
     }
 
-    public bool TakeDamage(int damage)
+    internal float GestureTime(string clip) => rig != null ? rig[clip]?.time ?? 0 : 0;
+
+    internal void SetGestureSpeed(string clip, float speed)
     {
-        if (damage <= 0 || !Alive) return false;
-        Health = Mathf.Max(0, Health - damage);
-        if (Alive) Gesture("Impacto", Mathf.Max(.25f, ClipLength("Impacto")));
-        else
+        if (rig != null && rig[clip] != null) rig[clip].speed = speed;
+    }
+
+    public bool TakeDamage(int damage) => DamageSystem.Apply(this, damage);
+
+    internal void ApplyDamage(int amount)
+    {
+        SetHealth(Health - amount);
+        if (!Alive)
         {
+            actionUntil = 0;
             Velocity = Vector3.zero;
             controller.enabled = false;
             Play("Caida final", true);
             Died?.Invoke();
         }
-        return true;
+    }
+
+    internal void ReceiveImpact(float poiseDamage, bool damagedHealth)
+    {
+        if (enemy != null) enemy.ReceiveImpact(poiseDamage);
+        else if (damagedHealth) Gesture("Impacto", Mathf.Max(.25f, ClipLength("Impacto")));
     }
 
     public void RestoreHealth(int amount)
     {
-        if (Alive && amount > 0) Health = Mathf.Min(Health + amount, maxHealth);
+        if (Alive && amount > 0) SetHealth(Health + Mathf.Min(amount, MaxHealth - Health));
     }
 
-    public void Heal()
+    public void Heal() => LoadHealth(MaxHealth);
+
+    internal void ConfigureEnemy(int health, float speed)
     {
-        bool wasDead = !Alive;
-        Health = maxHealth;
-        if (!wasDead) return;
-        controller.enabled = onFoot;
-        actionUntil = 0;
-        Play("Reposo", true);
+        maxHealth = health;
+        walkSpeed = speed;
+        Heal();
+    }
+
+    internal void LoadHealth(int value)
+    {
+        bool wasAlive = Alive;
+        SetHealth(value);
+        controller.enabled = Alive && onFoot;
+        if (wasAlive != Alive)
+        {
+            Velocity = Vector3.zero;
+            actionUntil = 0;
+            Play(Alive ? "Reposo" : "Caida final", true);
+        }
+    }
+
+    void SetHealth(int value)
+    {
+        int next = Mathf.Clamp(value, 0, MaxHealth);
+        if (next == Health) return;
+        Health = next;
+        HealthChanged?.Invoke();
     }
 
     public void Place(Vector3 position, Quaternion rotation)
@@ -121,11 +165,11 @@ public sealed class GroundActor : MonoBehaviour
         if (rig != null) rig.gameObject.SetActive(value);
     }
 
-    void Play(string clip, bool restart = false)
+    void Play(string clip, bool restart = false, float clipTime = 0)
     {
         if (rig == null || rig[clip] == null || (!restart && Pose == clip)) return;
         Pose = clip;
-        if (restart) rig[clip].time = 0;
         rig.CrossFade(clip, .08f);
+        if (restart) rig[clip].time = clipTime;
     }
 }

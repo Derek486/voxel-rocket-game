@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74ea2f39b0654e61b6f107bba911005f, type: 3}
+  m_Name: Kael
+  m_EditorClassIdentifier: Assembly-CSharp::MerchantCatalog
+  id: kael-prospector
+  displayName: Prospector 07
+  products:
+  - Item: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+    Offered: 1
+    Accepted: 1
+    BuyPrice: 8
+    SellPrice: 3
+    InitialStock: 10
+  - Item: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+    Offered: 1
+    Accepted: 1
+    BuyPrice: 6
+    SellPrice: 2
+    InitialStock: 8
+  - Item: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+    Offered: 1
+    Accepted: 1
+    BuyPrice: 17
+    SellPrice: 7
+    InitialStock: 2
+  - Item: {fileID: 11400000, guid: 1946b3895c555af009f8a6f5144c1d82, type: 2}
+    Offered: 1
+    Accepted: 1
+    BuyPrice: 13
+    SellPrice: 5
+    InitialStock: 3
+  fuel:
+    Price: 0
+    IconSource: {fileID: 0}
+  repair:
+    Price: 0
+    IconSource: {fileID: 0}

@@ -6,17 +6,53 @@ using UnityEngine;
 [Serializable]
 public sealed class ShipSaveData
 {
-    public int Version = 1;
+    public int Version = 3;
     public string ShipId;
     public ShipUpgradeState Levels;
     public float Fuel, Integrity;
     public List<Stack> Cargo = new();
+    public BackpackSaveData Backpack;
+    public CrewCombatSaveData CrewCombat;
+    public ChapterProgress Chapter;
+    public TradeSaveData Trade;
 
     [Serializable]
     public struct Stack
     {
         public string Resource;
         public int Amount;
+    }
+}
+
+[Serializable]
+public sealed class CrewCombatSaveData
+{
+    public int WeaponTier, Health;
+}
+
+[Serializable]
+public sealed class BackpackSaveData
+{
+    public int Tier;
+    public string Equipped;
+    public string[] Shortcuts;
+    public Entry[] Stacks;
+    public Pickup[] Pickups;
+
+    [Serializable]
+    public struct Entry
+    {
+        public string Id, Item;
+        public int Amount;
+        public Vector2Int Position;
+        public bool Rotated;
+    }
+
+    [Serializable]
+    public struct Pickup
+    {
+        public string Id;
+        public int Remaining;
     }
 }
 

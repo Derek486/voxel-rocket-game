@@ -15,7 +15,7 @@ public sealed class PlaygroundStation : MonoBehaviour
     public void ResetStation(CrewSession crew, bool ai)
     {
         crew.ClearCheckpointUnder(transform);
-        foreach (var item in GetComponentsInChildren<ResourcePickup>(true)) item.gameObject.SetActive(true);
+        foreach (var item in GetComponentsInChildren<ResourcePickup>(true)) item.ResetPickup();
         foreach (var door in GetComponentsInChildren<SlidingDoor>(true)) door.ResetDoor();
         foreach (var checkpoint in GetComponentsInChildren<GroundCheckpoint>(true)) checkpoint.ResetCheckpoint();
         foreach (var preview in GetComponentsInChildren<AnimationReview>(true)) preview.ResetReview();

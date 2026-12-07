@@ -858,6 +858,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
   - {fileID: 11400000, guid: dd04df8e8d9277cb49b380a9b511528b, type: 2}
   - {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
+  - {fileID: 11400000, guid: a326d748027515720a14d9e60243873d, type: 2}
+  - {fileID: 11400000, guid: 2e8591a115219ed7a8b5afaf3dfb6f99, type: 2}
+  - {fileID: 11400000, guid: 1946b3895c555af009f8a6f5144c1d82, type: 2}
+  Backpacks: {fileID: 11400000, guid: aa347bdcc9bfe061ba15a9a73d693b7a, type: 2}
   Icons:
   - {fileID: 2800000, guid: 75982970388e99436bb838f62835c717, type: 3}
   - {fileID: 2800000, guid: 8fce56731e8b7118ca1bb7064f4422f4, type: 3}

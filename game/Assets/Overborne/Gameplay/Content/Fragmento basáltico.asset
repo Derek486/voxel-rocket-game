@@ -16,5 +16,12 @@ MonoBehaviour:
   nombre: "Fragmento bas\xE1ltico"
   descripcion: Muestra oscura de terreno estratificado.
   color: {r: 0.73, g: 0.73, b: 0.8, a: 1}
+  icon: {fileID: 2800000, guid: 0361145314ea37ea4b526275a329ac51, type: 3}
+  width: 1
+  height: 1
+  stackLimit: 10
+  material: 1
+  action: 0
+  actionPower: 0
   combustiblePorUnidad: 0
   integrityPerUnit: 0

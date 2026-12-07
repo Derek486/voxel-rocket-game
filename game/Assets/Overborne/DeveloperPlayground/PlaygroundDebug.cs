@@ -1,5 +1,8 @@
 using UnityEngine;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 using static GameplayPanels;
@@ -16,12 +19,18 @@ public sealed class PlaygroundDebug : MonoBehaviour
     [SerializeField] PlaygroundStation[] stations;
     [SerializeField] ResourceDefinition[] resources;
     [SerializeField] PlaygroundStation hangar, cabin, shipStation;
+    [SerializeField] Transform inventoryStation;
     bool open, showColliders, showHitboxes, showFlightVectors, ai = true;
+    bool refillEnemyAfterImpact;
+    GroundEnemy impactTestEnemy;
+    float burstUntil, nextTestImpact;
     int resourceIndex;
     float frameTime;
     VisualElement panel, tools, enemyTools;
     Label title, summary, vectors, navigation, location, resourceLabel;
     Label shipReadout;
+    Label combatReadout;
+    readonly Dictionary<PlaygroundEnemySlot, Label> enemyReadouts = new();
     PlaygroundShipTarget target;
     ShipSystems systems;
     ShipUpgradeCategory shipCategory;
@@ -68,6 +77,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
         if (Keyboard.current?.f2Key.wasPressedThisFrame == true)
             showFlightVectors = !showFlightVectors;
 
+        UpdateImpactTest();
         var station = NearestStation();
         UpdateTelemetry(station);
         if (open && station != shownStation) ShowEnemies(station);
@@ -75,6 +85,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
 
     void OnDisable()
     {
+        impactTestEnemy = null;
         if (crew == null) return;
         open = false;
         if (panel != null) Display(tools, false);
@@ -107,6 +118,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
 
     public void ResetStation(PlaygroundStation station)
     {
+        impactTestEnemy = null;
         var weapon = crew.GetComponent<GroundWeapon>();
         if (weapon != null) weapon.ResetWeapon();
         if (station.Flight) ResetShip();
@@ -126,12 +138,15 @@ public sealed class PlaygroundDebug : MonoBehaviour
 
     public void ResetAll()
     {
+        impactTestEnemy = null;
         ai = true;
         showColliders = showHitboxes = showFlightVectors = false;
-        crew.Inventory.Clear();
+        crew.Inventory.Clear(resetTier: true);
         boarding.Cargo.Clear();
         ResetShip();
         systems?.DebugConfigure(new ShipUpgradeState(), out _);
+        systems?.DebugSetCredits(0, resetStock: true);
+        crew.DebugWeaponTier(1);
         crew.ClearCheckpoint();
         crew.Respawn();
         foreach (var station in stations) station.ResetStation(crew, ai);
@@ -168,6 +183,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
                 "[F2] Vectores: velocidad cian · entrada blanca\nProa verde · objetivo naranja · reposo violeta";
         }
         location.text = $"{station.Title}  |  Balizas {flightRoute.SiguienteIndice}/{flightRoute.TotalPuntos}  ·  Recargas {flightRoute.RecargasRecogidas}";
+        if (open) UpdateCombatTelemetry();
         if (open && systems != null && shipReadout != null)
         {
             var definitions = ShipUpgradeCatalog.Categories;
@@ -183,9 +199,98 @@ public sealed class PlaygroundDebug : MonoBehaviour
         }
     }
 
+    void UpdateCombatTelemetry()
+    {
+        var stats = crew.Actor.Stats;
+        var weapon = crew.Weapon;
+        float poiseMultiplier = weapon.Balance.Weapon(weapon.Tier).PoiseDamageMultiplier;
+        combatReadout.text = $"Vida {stats.CurrentHealth}/{stats.MaxHealth} · Reducción {stats.DamageReduction:P0} · Marcha {stats.MovementSpeed:0.##} m/s\n" +
+            $"Pistola T{weapon.Tier} · {weapon.Stats}\n" +
+            $"Daño de poise por pulso: {weapon.Stats.Damage * poiseMultiplier:0.##} (×{poiseMultiplier:0.##})\n" +
+            (weapon.Reloading ? $"Recargando · {weapon.ReloadRemaining:0.00} s" : $"Cargas {weapon.Charges}/{weapon.Stats.MagazineCapacity}");
+        foreach (var (slot, readout) in enemyReadouts)
+        {
+            var enemy = slot.Enemy;
+            if (enemy == null || !enemy.gameObject.activeSelf) { readout.text = "Sin desplegar"; continue; }
+            var effective = enemy.Stats;
+            readout.text = $"R{(int)enemy.Rank} · Vida {enemy.Actor.Health}/{effective.MaxHealth} · Daño {enemy.EffectiveDamage:0.##}" +
+                (enemy.UnderCommand ? " (+15% mando)" : "") +
+                $"\nMarcha {effective.MovementSpeed:0.##} m/s · Detección {effective.DetectionRange:0.##} m · Alcance {effective.AttackRange:0.##} m" +
+                $"\nEspera {effective.AttackCooldown:0.##} s · Preparación {enemy.AttackWindup:0.##} s" +
+                (effective.ProjectileSpeed > 0 ? $" · Pulso {effective.ProjectileSpeed:0.##} m/s" : "") +
+                $"\n{PoiseReadout(enemy)}";
+        }
+    }
+
+    static string PoiseReadout(GroundEnemy enemy)
+    {
+        string state = !enemy.Actor.Alive ? "Derrotado"
+            : enemy.Stunned ? $"Aturdido {enemy.DebugStunRemaining:0.00} s"
+            : enemy.DebugImmunityRemaining > 0 ? $"Inmune {enemy.DebugImmunityRemaining:0.00} s"
+            : enemy.DebugPoise <= 0 ? "Disponible"
+            : enemy.DebugRecoveryDelay > 0 ? $"Recupera en {enemy.DebugRecoveryDelay:0.00} s" : "Recuperando";
+        string attack = enemy.DebugPreparing
+            ? $"{(enemy.Stunned ? "Pausado" : enemy.DebugResumeCue ? "Aviso de reanudación" : "Preparando")} {enemy.DebugWindupProgress:P0}"
+            : $"Recobro {enemy.DebugAttackRecovery:0.00} s";
+        return $"Poise {enemy.DebugPoise:0.0}/{enemy.Poise.PoiseThreshold:0.##} · {state} · {enemy.Poise.PoiseRecoveryRate:0.##}/s\n" +
+            $"{attack} · Cooldown {enemy.DebugCooldown:0.00} s\n" +
+            $"Ataques: {enemy.DebugAttacks} · Aturdimientos: {enemy.DebugStaggers}";
+    }
+
+    void StartImpactTest(GroundEnemy enemy, bool burst)
+    {
+        impactTestEnemy = null;
+        if (enemy == null || !enemy.isActiveAndEnabled || !enemy.Actor.Alive) return;
+        if (refillEnemyAfterImpact) enemy.Actor.RestoreHealth(enemy.Actor.MaxHealth);
+        ApplyTestImpact(enemy);
+        if (!burst || !enemy.Actor.Alive) return;
+        impactTestEnemy = enemy;
+        burstUntil = Time.time + 4;
+        nextTestImpact = Time.time + 1 / Mathf.Max(.01f, crew.Weapon.Stats.FireRate);
+    }
+
+    void UpdateImpactTest()
+    {
+        if (impactTestEnemy == null) return;
+        if (Time.time >= burstUntil || !impactTestEnemy.isActiveAndEnabled || !impactTestEnemy.Actor.Alive)
+        {
+            impactTestEnemy = null;
+            return;
+        }
+        if (Time.timeScale <= 0 || Time.time < nextTestImpact) return;
+        ApplyTestImpact(impactTestEnemy);
+        nextTestImpact = Time.time + 1 / Mathf.Max(.01f, crew.Weapon.Stats.FireRate);
+    }
+
+    void ApplyTestImpact(GroundEnemy enemy)
+    {
+        crew.Weapon.DebugImpact(enemy.Actor);
+        if (refillEnemyAfterImpact) enemy.Actor.RestoreHealth(enemy.Actor.MaxHealth);
+    }
+
+    void StopImpactTest(GroundEnemy enemy)
+    {
+        if (impactTestEnemy == enemy) impactTestEnemy = null;
+    }
+
     void CreateTools()
     {
         Label(tools, "TELETRANSPORTE", true);
+        Button(tools, "Puesto de inventario", () =>
+        {
+            if (!boarding.Parked) ResetShip();
+            crew.Actor.Heal();
+            crew.ReturnToFoot(inventoryStation.position, inventoryStation.rotation);
+            ToggleTools(false);
+            crew.Notify("E recoger o abrir baúl · Tab mochila · 1–4 accesos");
+        }).SetEnabled(inventoryStation != null);
+        var merchant = hangar.GetComponentInChildren<Merchant>();
+        Button(tools, "Puesto comercial", () =>
+        {
+            crew.Actor.Heal();
+            crew.ReturnToFoot(merchant.transform.position + new Vector3(0, -.78f, -1.35f), merchant.transform.rotation);
+            ToggleTools(false);
+        }).SetEnabled(merchant != null);
         for (int i = 0; i < stations.Length; i += 2)
         {
             var row = Row(tools);
@@ -196,9 +301,33 @@ public sealed class PlaygroundDebug : MonoBehaviour
             Button(row, second.Title, () => Teleport(second));
         }
         ShipTools();
-        Label(tools, "TRIPULACIÓN Y BODEGA", true);
+        Label(tools, "COMERCIO", true);
+        var creditTests = Row(tools);
+        Button(creditTests, "0 CR", () => systems.DebugSetCredits(0));
+        Button(creditTests, "250 CR", () => systems.DebugSetCredits(250));
+        Button(creditTests, "Reiniciar stock", () => systems.DebugSetCredits(250, resetStock: true));
+        var tradeTests = Row(tools);
+        Button(tradeTests, "Llenar mochila", () => crew.Inventory.AddUpTo(resources[6], int.MaxValue));
+        Button(tradeTests, "Preparar nave", () =>
+        {
+            ResetShip();
+            boarding.Ship.SetFuel(systems.Stats.MaxFuel * .5f);
+            systems.Damage(25, boarding.Ship.Body.position + Vector3.back, Vector3.back);
+        });
+        Label(tools, "MOCHILA Y BAÚL EXTERIOR", true);
+        Button(tools, "Materiales mochila", () =>
+        {
+            var next = crew.Inventory.Catalog.Get(crew.Inventory.Tier + 1);
+            if (next == null) { crew.Notify("Nivel máximo"); return; }
+            foreach (var cost in next.Costs)
+            {
+                int missing = cost.Amount - systems.Cargo.Count(cost.Resource);
+                if (missing > 0 && !systems.Cargo.Add(cost.Resource, missing)) crew.Notify("Baúl lleno");
+            }
+        });
         var restore = Row(tools);
         Button(restore, "Restaurar vida", crew.Actor.Heal);
+        Button(restore, "Daño 35", () => crew.Actor.TakeDamage(35));
         Button(restore, "Restaurar combustible", () => boarding.Ship.RestaurarCombustible(boarding.Ship.CombustibleMaximo));
         var selection = Row(tools);
         Button(selection, "‹", () => SelectResource(-1), false);
@@ -206,12 +335,20 @@ public sealed class PlaygroundDebug : MonoBehaviour
         resourceLabel.style.flexGrow = 1;
         Button(selection, "›", () => SelectResource(1), false);
         var add = Row(tools);
-        Button(add, "+5 a mochila", () => crew.Inventory.Add(resources[resourceIndex], 5));
+        Button(add, "+5 a mochila", () => crew.Inventory.AddUpTo(resources[resourceIndex], 5));
         Button(add, "+5 a nave", () => boarding.Cargo.Add(resources[resourceIndex], 5));
         var empty = Row(tools);
-        Button(empty, "Vaciar mochila", crew.Inventory.Clear);
+        Button(empty, "Vaciar mochila", () => crew.Inventory.Clear());
         Button(empty, "Vaciar nave", boarding.Cargo.Clear);
+        Button(tools, "Reiniciar inventarios y muestras", () =>
+        {
+            crew.Inventory.Clear(resetTier: true);
+            systems.Cargo.Clear();
+            foreach (var pickup in hangar.GetComponentsInChildren<ResourcePickup>(true)) pickup.ResetPickup();
+        });
+        CombatTools();
         Label(tools, "ENEMIGOS · selección por estación", true);
+        Toggle(tools, "Reponer vida tras impactos de prueba", refillEnemyAfterImpact, value => refillEnemyAfterImpact = value);
         Toggle(tools, "IA global", ai, value =>
         {
             ai = value;
@@ -244,6 +381,50 @@ public sealed class PlaygroundDebug : MonoBehaviour
             CreateTools();
             ShowEnemies(NearestStation());
         });
+    }
+
+    void CombatTools()
+    {
+        Label(tools, "COMBATE · PISTOLA PERMANENTE", true);
+        var tiers = Row(tools);
+        for (int n = 1; n <= CombatBalance.MaxWeaponTier; n++)
+        {
+            int tier = n;
+            Button(tiers, $"T{n}", () => crew.DebugWeaponTier(tier));
+        }
+        combatReadout = Label(tools);
+        Button(tools, "Materiales pistola", () =>
+        {
+            var next = crew.Weapon.Balance.Weapon(crew.Weapon.Tier + 1);
+            if (next == null) { crew.Notify("Nivel máximo"); return; }
+            foreach (var cost in next.Costs)
+            {
+                int missing = cost.Amount - systems.Cargo.Count(cost.Resource);
+                if (missing > 0 && !systems.Cargo.Add(cost.Resource, missing)) crew.Notify("Baúl lleno");
+            }
+        });
+        var tests = Row(tools);
+        Button(tests, "Pulso lento / rápido", () => DeployCombatTest(false));
+        Button(tests, "Escuadra con comandante", () => DeployCombatTest(true));
+    }
+
+    void DeployCombatTest(bool coordination)
+    {
+        var arena = Array.Find(stations, station => station.Title == "Combate");
+        if (arena == null) return;
+        var officer = arena.Enemies.FirstOrDefault(slot => slot.AvailableRanks.Contains(EnemyRank.Commander));
+        if (officer == null) { crew.Notify("La estación no tiene un comandante disponible."); return; }
+        ResetStation(arena);
+        foreach (var slot in arena.Enemies)
+        {
+            bool deploy = slot == officer || slot.SpawnOnStart && (coordination || slot.UsesProjectiles);
+            if (!deploy) { slot.Remove(); continue; }
+            slot.SelectRank(slot == officer && coordination ? EnemyRank.Commander : EnemyRank.Unit);
+            slot.Spawn(crew, true);
+        }
+        crew.ReturnToFoot(arena.Arrival.position + arena.Arrival.forward * 3.5f, arena.Arrival.rotation);
+        ShowEnemies(arena);
+        crew.Notify(coordination ? "Derrota al comandante y compara el daño de los aliados." : "Compara los pulsos del Arconte y el Flotante.");
     }
 
     void ShipTools()
@@ -340,25 +521,44 @@ public sealed class PlaygroundDebug : MonoBehaviour
     {
         shownStation = station;
         enemyTools.Clear();
+        enemyReadouts.Clear();
         if (station.Enemies.Length == 0) Label(enemyTools, "Ve a Enemigos, Combate o Hangar.");
         foreach (var slot in station.Enemies)
         {
+            Label(enemyTools, slot.Variant, true);
             var row = Row(enemyTools);
             var enemy = slot.Enemy;
             bool active = enemy != null && enemy.gameObject.activeSelf;
-            Label(row, slot.Variant).style.width = 91;
             Button(row, active ? "Respawn" : "Generar", () =>
             {
+                StopImpactTest(enemy);
                 slot.Spawn(crew, ai);
                 ShowEnemies(station);
             });
             Button(row, "Eliminar", () =>
             {
+                StopImpactTest(enemy);
                 slot.Remove();
                 ShowEnemies(station);
             }).SetEnabled(active);
+            Button(row, "Derrotar", slot.Defeat).SetEnabled(active && enemy.Actor.Alive);
             Toggle(row, "IA", active && enemy.AIEnabled, value => enemy.SetAI(value)).SetEnabled(active);
+            EnemyRank selected = slot.SelectedRank != 0 ? slot.SelectedRank : slot.AvailableRanks[0];
+            var ranks = new PopupField<EnemyRank>("Rango", slot.AvailableRanks.ToList(), selected, RankLabel, RankLabel);
+            ranks.RegisterValueChangedCallback(evt =>
+            {
+                StopImpactTest(enemy);
+                slot.SelectRank(evt.newValue);
+            });
+            enemyTools.Add(ranks);
+            var hits = Row(enemyTools);
+            Button(hits, "Impacto de prueba", () => StartImpactTest(enemy, false)).SetEnabled(active);
+            Button(hits, "Ráfaga de 4 s", () => StartImpactTest(enemy, true)).SetEnabled(active);
+            enemyReadouts.Add(slot, Label(enemyTools));
         }
+        UpdateCombatTelemetry();
     }
+
+    string RankLabel(EnemyRank rank) => $"R{(int)rank} · {crew.Weapon.Balance.Rank(rank).Name}";
 #endif
 }

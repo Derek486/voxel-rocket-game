@@ -92,6 +92,7 @@ MonoBehaviour:
   runSpeed: 5.6
   jumpHeight: 1.2
   maxHealth: 75
+  damageReduction: 0
   faction: 1
 --- !u!114 &2550625185921501057
 MonoBehaviour:
@@ -105,6 +106,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 024e049c95ee02055850be74cd44ee18, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::GroundWeapon
+  balance: {fileID: 11400000, guid: ec4cf0f983ad26b06a6f2c41b95637cf, type: 2}
   projectile: {fileID: 306096102276052135, guid: b13b3f00fb0af8acca2dd4c92b6261ae, type: 3}
   impact: {fileID: 3081935417776272105, guid: c26a9f973805546689c7eec0736388b8, type: 3}
   audioSource: {fileID: 4358043313411652469}
@@ -225,6 +227,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 634d5e1bedda28cb38c793ac4b6796a2, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::GroundEnemy
+  definition:
+    Name: Flotante
+    Stats:
+      MaxHealth: 75
+      Damage: 12
+      MovementSpeed: 2.65
+      DetectionRange: 8
+      AttackRange: 5.2
+      AttackCooldown: 1.4
+      ProjectileSpeed: 21
+      AttackWindup: 0.875
+    AvailableRanks: 010000000200000003000000i
+    ProjectileLifetime: 1.4
+    NaturalPoiseThreshold: 18
+  initialRank: 1
   ranged: 1
   detection: 8
   leash: 9

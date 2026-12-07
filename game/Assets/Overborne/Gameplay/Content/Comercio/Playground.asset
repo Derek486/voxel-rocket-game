@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74ea2f39b0654e61b6f107bba911005f, type: 3}
+  m_Name: Playground
+  m_EditorClassIdentifier: Assembly-CSharp::MerchantCatalog
+  id: playground-comercio
+  displayName: Terminal de pruebas
+  products:
+  - Item: {fileID: 11400000, guid: a326d748027515720a14d9e60243873d, type: 2}
+    Offered: 1
+    Accepted: 1
+    BuyPrice: 10
+    SellPrice: 4
+    InitialStock: 2
+  - Item: {fileID: 11400000, guid: 9be67902c462204248805e58560d95a1, type: 2}
+    Offered: 1
+    Accepted: 1
+    BuyPrice: 16
+    SellPrice: 6
+    InitialStock: 4
+  - Item: {fileID: 11400000, guid: 2e8591a115219ed7a8b5afaf3dfb6f99, type: 2}
+    Offered: 1
+    Accepted: 1
+    BuyPrice: 25
+    SellPrice: 10
+    InitialStock: 3
+  - Item: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+    Offered: 0
+    Accepted: 1
+    BuyPrice: 5
+    SellPrice: 2
+    InitialStock: 0
+  fuel:
+    Price: 1
+    IconSource: {fileID: 11400000, guid: 9be67902c462204248805e58560d95a1, type: 2}
+  repair:
+    Price: 1
+    IconSource: {fileID: 11400000, guid: dd04df8e8d9277cb49b380a9b511528b, type: 2}
