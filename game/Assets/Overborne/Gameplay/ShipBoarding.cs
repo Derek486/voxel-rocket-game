@@ -4,13 +4,11 @@ public sealed class ShipBoarding : WorldInteraction
 {
     [SerializeField] NaveController ship;
     [SerializeField] ResourceInventory cargo;
-    [SerializeField] Transform cabinArrival;
     [SerializeField] Animation hatch;
     [SerializeField] Transform exitPoint;
 
     public NaveController Ship => ship;
     public ResourceInventory Cargo => cargo;
-    public Transform CabinArrival => cabinArrival;
     public ShipSystems Systems => ship.GetComponent<ShipSystems>();
     public bool Parked => ship.Estado == NaveController.NavigationState.Grounded && ship.EnSuelo &&
                           ship.Body.linearVelocity.sqrMagnitude < .75f && ship.Body.angularVelocity.sqrMagnitude < .5f;

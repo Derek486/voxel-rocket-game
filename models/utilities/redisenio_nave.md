@@ -52,7 +52,7 @@ Debe parecer una máquina industrial habitable, modificada y reparada progresiva
 - Densidad voxel consistente con los personajes y enemigos.
 - Texturas pixeladas de baja resolución.
 - Materiales metálicos con desgaste estilizado.
-- Silueta legible desde la perspectiva lateral 2.5D.
+- Silueta legible desde la vista de vuelo casi lateral y desde la perspectiva 2.5D a pie.
 - Profundidad tridimensional visible sin sacrificar la claridad visual.
 - Evitar superficies excesivamente suaves y detalles realistas.
 
@@ -87,7 +87,6 @@ Implementar un sistema de ensamblaje modular en el que cada categoría de mejora
 - Armor Module: placas de protección.
 - Cargo Module: almacenamiento y ampliaciones.
 - Weaponry Module: armamento.
-- Interior: espacios habitables y estaciones.
 - Landing Gear: tren de aterrizaje.
 - Boarding Ramp: mecanismo de acceso.
 
@@ -97,7 +96,7 @@ Las variantes de un componente deben poder sustituirse sin afectar a los demás 
 
 Todos los modelos deben compartir una escala, orientación, densidad voxel y sistema de coordenadas consistente.
 
-Validar que las combinaciones de componentes no generen intersecciones visuales importantes, bloqueen compuertas, impidan el movimiento interior o produzcan incompatibilidades físicas.
+Validar que las combinaciones no generen intersecciones importantes, bloqueen la compuerta exterior ni produzcan incompatibilidades físicas.
 
 ## 4. Categorías de estadísticas
 
@@ -165,7 +164,7 @@ Evolución visual:
 - T4: núcleo de alta capacidad con iluminación energética.
 - T5: reactor híbrido construido con tecnología penitente.
 
-El reactor debe tener representación exterior e interior cuando corresponda.
+El reactor tiene una representación exterior con indicadores y efectos propios.
 
 Mejorar la capacidad máxima no debe generar combustible gratuitamente.
 
@@ -221,7 +220,7 @@ Evolución visual:
 - T4: ampliación modular de carga.
 - T5: almacenamiento avanzado con tecnología alienígena.
 
-La ampliación deberá reflejarse tanto en el exterior de la nave como en las zonas de almacenamiento interior cuando sea viable.
+La ampliación se refleja en los módulos exteriores y en la capacidad del baúl.
 
 Los recursos almacenados deberán conservarse al instalar una mejora.
 
@@ -334,20 +333,20 @@ Los niveles T4 y T5 podrán requerir cristales alienígenas, componentes especia
 
 No introducir un sistema económico adicional exclusivamente para las mejoras.
 
-Utilizar el inventario de la nave como fuente principal de recursos.
+Usar la mochila de Bel para pagar las mejoras.
 
 Todos los costos deben ser configurables y no estar definidos mediante valores rígidos dentro de la lógica de implementación.
 
 ## 7. Aplicación de mejoras
 
-Las mejoras deben realizarse mediante el terminal de ingeniería ubicado dentro de la nave.
+Las mejoras se instalan desde **Comercio → Ingeniería** en el mercader de la estación. El coste se paga con recursos de la mochila y la compra se aplica directamente al sistema elegido.
 
 La nave deberá estar aterrizada y en una condición válida para aplicar modificaciones estructurales.
 
 Flujo de mejora:
 
-1. La protagonista entra en la nave.
-2. Se dirige al terminal de ingeniería.
+1. La protagonista estaciona el carguero y desembarca.
+2. Lleva los materiales en la mochila y visita al mercader.
 3. Selecciona una categoría.
 4. Consulta el componente instalado.
 5. Visualiza las características de la siguiente mejora.
@@ -434,7 +433,7 @@ Cada componente visual deberá proporcionar los elementos necesarios para sus ef
 
 - Compuertas.
 - Contenedores.
-- Compartimentos interiores.
+- Módulos de carga exteriores.
 
 ### Armamento
 
@@ -447,31 +446,11 @@ Las animaciones, partículas y sonidos deben reaccionar a los estados reales de 
 
 No crear animaciones independientes que entren en conflicto con el controlador físico.
 
-## 10. Interior de la nave
+## 10. Embarque, mantenimiento y atraque
 
-Mantener el interior completamente accesible para la protagonista.
+El embarque lleva directamente a los mandos. En vuelo la cámara se acerca a una vista lateral 2D y el HUD muestra solo escudo, integridad y combustible, con avisos contextuales. **H** usa un botiquín, **F** reposta y **T** repara. El HUD y la cámara 2.5D terrestres vuelven al desembarcar.
 
-Incluir:
-
-- Cabina de pilotaje.
-- Pasillo o área central.
-- Terminal de ingeniería.
-- Terminal de inventario.
-- Compartimentos de carga.
-- Reactor.
-- Taller.
-- Espacio personal.
-- Compuerta de entrada y salida.
-
-Los modelos exteriores e interiores deberán estar separados.
-
-Cuando la protagonista entre en la nave, ocultar las secciones del casco orientadas hacia la cámara para permitir la exploración lateral 2.5D.
-
-El interior debe conservar una distribución base estable, evitando reconstruir toda la escena cada vez que se instala una mejora.
-
-Las ampliaciones y mejoras deberán actualizar únicamente las zonas interiores correspondientes.
-
-No perder objetos, estados de interacción ni recursos almacenados durante las modificaciones visuales.
+Ante una cubierta de atraque despejada, **E** inicia el frenado, nivelado y descenso asistido. Al terminar, **E** permite salir si el punto exterior está despejado. La compuerta lateral da acceso al inventario del barco a pie.
 
 ## 11. Arquitectura técnica
 
@@ -522,7 +501,6 @@ Cada definición deberá contener:
 - Recursos requeridos.
 - Requisitos previos.
 - Prefab visual exterior.
-- Prefab visual interior opcional.
 - Identificador del punto de anclaje.
 - Configuración audiovisual.
 - Condiciones de desbloqueo.
@@ -567,13 +545,6 @@ Ship_Root
   - Reactor_Socket
   - Cargo_Socket
   - Weaponry_Socket
-- Interior
-  - Cockpit
-  - Cargo_Interior_Socket
-  - Reactor_Interior_Socket
-  - Engineering_Terminal
-  - Inventory_Terminal
-  - Living_Area
 - Landing_Gear
 - Boarding_Ramp
 - Interaction_Points
@@ -588,7 +559,7 @@ No destruir ni reconstruir el objeto raíz de la nave al aplicar una mejora.
 
 Sustituir exclusivamente el componente correspondiente y actualizar las referencias necesarias.
 
-## 13. Interfaz del terminal de ingeniería
+## 13. Interfaz de mejoras del mercader
 
 Crear una interfaz coherente con la estética retrofuturista voxel pixel-art de Overborne.
 
@@ -643,8 +614,7 @@ Permitir:
 - Probar resistencia estructural.
 - Comprobar capacidad de almacenamiento.
 - Probar armamento disponible.
-- Acceder al interior de la nave.
-- Visualizar ampliaciones internas.
+- Probar embarque directo, mantenimiento en vuelo y atraque asistido.
 - Restaurar la configuración inicial.
 - Simular operaciones normales de mejora con consumo real de recursos.
 - Validar guardado y carga.
@@ -675,7 +645,6 @@ Preparar los siguientes assets:
 - Cinco variantes de blindaje.
 - Cinco variantes de almacenamiento.
 - Cinco variantes de armamento.
-- Variantes interiores correspondientes cuando sean necesarias.
 - Iconos de cada componente.
 - Materiales voxel reutilizables.
 - Efectos visuales de propulsión.
@@ -724,7 +693,7 @@ El sistema se considerará funcional cuando:
 - Los sistemas jugables reaccionen a las estadísticas actualizadas.
 - El vuelo conserve su comportamiento inercial y autoestabilización.
 - El inventario conserve todos sus recursos al ampliar la capacidad.
-- La protagonista pueda entrar, salir y explorar el interior.
+- La protagonista pueda embarcar, utilizar suministros en vuelo y desembarcar tras estacionar.
 - Los cambios persistan al guardar y cargar.
 - Las mejoras puedan probarse cómodamente desde el Developer Playground.
 - La arquitectura permita sustituir modelos y ajustar estadísticas sin reescribir el sistema.
@@ -735,7 +704,7 @@ El sistema se considerará funcional cuando:
 - Definiciones configurables de los 25 niveles de componentes.
 - Prefab modular de la nave.
 - Variantes visuales voxel.
-- Terminal de ingeniería.
+- Compra de mejoras en los mercaderes.
 - Sistema de previsualización.
 - Integración con navegación, combustible, daño, inventario y combate.
 - Persistencia.

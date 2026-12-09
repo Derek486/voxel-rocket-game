@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MerchantCatalog
   id: vesper-logistica
   displayName: Terminal Vesper · Logística
+  engineering: 1
   products:
   - Item: {fileID: 11400000, guid: a326d748027515720a14d9e60243873d, type: 2}
     Offered: 1

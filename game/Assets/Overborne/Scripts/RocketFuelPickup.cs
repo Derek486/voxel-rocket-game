@@ -9,6 +9,11 @@ public class RocketFuelPickup : MonoBehaviour
     [SerializeField, Min(0)] private float velocidadGiro = 55f;
     public bool Recogido { get; private set; }
 
+    void Awake()
+    {
+        if (visual != null) PickupPresentation.Attach(transform, visual);
+    }
+
     public void Configure(RocketRoute route, Transform model, float amount = 100)
     {
         ruta = route; visual = model; cantidad = amount;

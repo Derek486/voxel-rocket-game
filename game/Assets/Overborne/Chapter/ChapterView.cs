@@ -15,9 +15,6 @@ internal sealed class ChapterView : IDisposable
         "01111 00100 11111 10011 11110 11111 10011 10001 11111"
     };
     readonly VisualElement overlay;
-    VisualElement status, equipment;
-    Label locationLabel, hintLabel, messageLabel, safetyLabel;
-    Label meters, interaction, notice;
     ChapterSession.Screen lastCut;
     int lastCaption = -1;
 
@@ -33,63 +30,7 @@ internal sealed class ChapterView : IDisposable
     {
         overlay.Clear();
         overlay.style.backgroundColor = Color.clear;
-        status = equipment = null;
         lastCaption = -1;
-    }
-
-    internal void Hud(CrewSession crew, ShipSystems ship, bool visible, string location, string text, string message, bool safety)
-    {
-        if (status == null)
-        {
-            status = HudBlock();
-            status.style.top = 20;
-            equipment = HudBlock();
-            equipment.style.bottom = 20;
-            locationLabel = Label(status, "", 14, Cyan, true);
-            hintLabel = Label(status, "", 15, Ink);
-            messageLabel = Label(status, "", 16, Ink);
-            safetyLabel = Label(status, "H · Solicitar remolque de emergencia", 14, new Color(1, .73f, .36f));
-            meters = Label(equipment, "", 14, Ink, true);
-            interaction = Label(equipment, "", 15, Cyan);
-            notice = Label(equipment, "", 14, Ink);
-        }
-        GameplayPanels.Display(status, visible);
-        GameplayPanels.Display(equipment, visible);
-        if (!visible) return;
-        locationLabel.text = location.ToUpperInvariant();
-        hintLabel.text = text;
-        messageLabel.text = message ?? "";
-        GameplayPanels.Display(messageLabel, message != null);
-        GameplayPanels.Display(safetyLabel, safety);
-        var weapon = crew.Weapon;
-        string load = weapon.Reloading ? $"Recarga {weapon.ReloadRemaining:0.0} s" : $"{weapon.Charges}/{weapon.Stats.MagazineCapacity}";
-        var details = crew.Mode switch
-        {
-            CrewSession.TravelMode.Pilot => $"OUTCAST   {ship.Flight.Fuel01:P0} combustible  /  {ship.Integrity01:P0} casco",
-            CrewSession.TravelMode.Cabin => "CAMAROTE",
-            _ => $"PISTOLA T{weapon.Tier}   {load}"
-        };
-        meters.text = $"VIDA  {crew.Actor.Health}/{crew.Actor.MaxHealth}     ·     {details}";
-        string prompt = !crew.Actor.Alive ? "R · Reaparecer" : crew.InteractionPrompt is string action ? $"[E] {action}" : null;
-        interaction.text = prompt ?? "";
-        notice.text = crew.Notice ?? "";
-        GameplayPanels.Display(interaction, prompt != null);
-        GameplayPanels.Display(notice, crew.Notice != null);
-    }
-
-    VisualElement HudBlock()
-    {
-        var panel = Block(overlay);
-        var s = panel.style;
-        s.position = Position.Absolute;
-        s.left = 24;
-        s.maxWidth = Length.Percent(75);
-        s.backgroundColor = new Color(.026f, .06f, .11f, .84f);
-        s.paddingTop = s.paddingBottom = 8;
-        s.paddingLeft = s.paddingRight = 12;
-        s.borderLeftWidth = 2;
-        s.borderLeftColor = Cyan;
-        return panel;
     }
 
     internal void Menu(string title, string subtitle, int choice, string error, bool firstDisabled, params string[] options)
@@ -194,6 +135,15 @@ internal sealed class ChapterView : IDisposable
         heading.style.position = Position.Absolute;
         heading.style.top = 22;
         heading.style.left = 24;
+        if (chapter.Visited(selected))
+        {
+            string objective = chapter.HasSignal(selected) ? "Transmisión registrada." : selected.objective;
+            var briefing = Label(overlay, $"{selected.title} · {objective}", 14, Ink);
+            briefing.style.position = Position.Absolute;
+            briefing.style.left = Length.Percent(6);
+            briefing.style.bottom = 36;
+            briefing.style.maxWidth = Length.Percent(88);
+        }
         Footer("WASD / FLECHAS   SELECCIONAR       E / ENTER   CONFIRMAR       ESC   VOLVER");
     }
 

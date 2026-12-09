@@ -26,7 +26,7 @@ public sealed partial class PlaygroundBuilder
     ResourceDefinition[] resources;
     ShipBoarding boarding;
     RocketRoute flightRoute;
-    PlaygroundStation hub, hangar, cabin, shipStation;
+    PlaygroundStation hub, hangar, shipStation;
     ShipBuilder modular;
 
     [MenuItem("Overborne/Abrir Developer Playground")]
@@ -72,39 +72,32 @@ public sealed partial class PlaygroundBuilder
         {
             f.MakeEnemy("Penitent Watcher", "Penitent_Watcher", new EnemySpec
             {
-                Height = 1.60f, Radius = .39f, Speed = 2.3f, Health = 60, Damage = 14,
-                Reach = 1.45f, Cooldown = .90f, ContactFrame = 13, Patrol = 1.1f
+                Height = 1.60f, Radius = .39f, ContactFrame = 13, Patrol = 1.1f
             }),
             f.MakeEnemy("Penitent Censer", "Penitent_Censer", new EnemySpec
             {
-                Height = 1.85f, Radius = .50f, Speed = 1.65f, Health = 90, Healing = 16,
-                Reach = 3.7f, Cooldown = 2.2f, ContactFrame = 31
+                Height = 1.85f, Radius = .50f, ContactFrame = 31
             }),
             f.MakeEnemy("Penitent Flagellant", "Penitent_Flagellant", new EnemySpec
             {
-                Height = 1.90f, Radius = .37f, Speed = 3.7f, Health = 55, Damage = 22,
-                Reach = 1.9f, Cooldown = .95f, ContactFrame = 12
+                Height = 1.90f, Radius = .37f, ContactFrame = 12
             }),
             f.MakeEnemy("Penitent Archon", "Penitent_Archon", new EnemySpec
             {
-                Height = 2.25f, Radius = .52f, Speed = 1.7f, Health = 150, Damage = 19,
-                Ranged = true, Reach = 5.8f, Origin = 1.15f, Cooldown = 1.85f, ContactFrame = 31
+                Height = 2.25f, Radius = .52f, Origin = 1.15f, ContactFrame = 31
             }),
             f.MakeEnemy("Floating Sentinel", "Floating_Sentinel", new EnemySpec
             {
-                Height = 1.75f, Radius = .38f, Speed = 2.65f, Health = 75, Damage = 12,
-                Ranged = true, Reach = 5.2f, Origin = .65f, Cooldown = 1.4f, ContactFrame = 22
+                Height = 1.45f, Radius = .38f, ColliderLift = .475f, Origin = 1.10f, ContactFrame = 22
             }),
             f.MakeEnemy("Mechanical Martyr", "Mechanical_Martyr", new EnemySpec
             {
-                Height = 2.22f, Radius = .82f, Speed = 1.5f, Health = 210, Damage = 30,
-                Reach = 2.25f, Cooldown = 2.25f, ContactFrame = 36
+                Height = 2.22f, Radius = .82f, ContactFrame = 36
             })
         };
         hub = Station(complex, "00", "Base", Vector3.zero, new Vector3(0, .09f, .5f));
         var movement = Station(complex, "01", "Movimiento", new Vector3(-17, 0, 0), new Vector3(0, .09f, -5));
         hangar = Station(complex, "02", "Hangar", new Vector3(0, 0, 17), new Vector3(0, .09f, -8.05f), flight: true);
-        cabin = Station(complex, "03", "Camarote", new Vector3(102, 0, 4), new Vector3(0, .09f, -1.75f), cabin: true);
         var collection = Station(complex, "04", "Recursos", new Vector3(17, 0, 0), new Vector3(0, .09f, -4));
         var enemies = Station(complex, "05", "Enemigos", new Vector3(-17, 0, 17), new Vector3(0, .09f, -6));
         var combat = Station(complex, "06", "Combate", new Vector3(17, 0, 17), new Vector3(0, .09f, -6));
@@ -116,7 +109,6 @@ public sealed partial class PlaygroundBuilder
         BuildHub(hub.transform);
         BuildMovement(movement.transform);
         BuildHangar(hangar.transform);
-        modular.BuildCabin(cabin.transform, boarding);
         BuildShipGallery(shipStation.transform);
         BuildResources(collection.transform);
         BuildArena(enemies, false);
@@ -132,6 +124,7 @@ public sealed partial class PlaygroundBuilder
         Set(crew, "cameraRig", camera);
         Set(crew, "weapon", crewObject.GetComponent<GroundWeapon>());
         Set(crew, "initialShip", boarding);
+        Set(crew, "landingDeck", hangar.transform.Find("Losa estructural").GetComponent<Collider>());
         Set(crew, "panels", BuildUI());
         Set(crew, "inventoryFeedback", f.Servo);
         var debug = Group(null, "F1 · Herramientas de desarrollo", Vector3.zero).gameObject.AddComponent<PlaygroundDebug>();
@@ -142,7 +135,6 @@ public sealed partial class PlaygroundBuilder
         Set(debug, "stations", stations.ToArray());
         Set(debug, "resources", resources);
         Set(debug, "hangar", hangar);
-        Set(debug, "cabin", cabin);
         Set(debug, "shipStation", shipStation);
         Set(debug, "inventoryStation", hangar.transform.Find("Puesto de inventario"));
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -157,9 +149,9 @@ public sealed partial class PlaygroundBuilder
             Resource("ore", "Mineral energético", "Fragmento crudo con vetas cobre; carga de prospección.", new Color(1, .65f, .38f)),
             Resource("scrap", "Chatarra", "Aleación recuperada de estructuras orbitales.", new Color(.8f, .85f, .89f)),
             Resource("crystal", "Cristal alienígena", "Facetas violetas; almacenable como recurso energético.", new Color(.85f, .66f, 1)),
-            Resource("fuel", "Combustible refinado", "Cápsula ámbar; aporta 30 unidades al tanque desde el baúl.", new Color(1, .80f, .35f), fuel: 30, height: 2, stack: 5),
+            Resource("fuel", "Combustible refinado", "Aporta 30 unidades al tanque. Usa F desde los mandos.", new Color(1, .80f, .35f), fuel: 30, height: 2, stack: 5),
             Resource("electronics", "Componente tecnológico", "Núcleo de circuito de señal cian.", new Color(.49f, .95f, 1)),
-            Resource("repair", "Kit de reparación", "Restaura 45 puntos de integridad desde el baúl.", new Color(.65f, 1, .61f), repair: 45),
+            Resource("repair", "Kit de reparación", "Restaura 45 puntos de integridad. Usa T desde los mandos.", new Color(.65f, 1, .61f), repair: 45),
             Resource("basalt", "Fragmento basáltico", "Muestra oscura de terreno estratificado.", new Color(.73f, .73f, .80f)),
             Resource("medkit", "Botiquín de campo", "Restaura 35 puntos de vida.", new Color(.52f, 1, .70f),
                 stack: 3, action: ResourceDefinition.GroundAction.Heal, power: 35),
@@ -198,13 +190,12 @@ public sealed partial class PlaygroundBuilder
         start.y = floor;
         boarding = modular.PlaceShip(null, start, true);
         Set(route, "nave", boarding.Ship);
+        Set(route, "mostrarAyuda", false);
         Set(route, "detenerNaveAlCompletar", false);
         Set(camera, "objetivo", boarding.Ship.transform);
         Set(camera, "offset", new Vector3(0, 4.6f, -12.6f));
         Object.DestroyImmediate(old.gameObject);
 
-        var interior = Group(null, "Interior · corte de cubierta", new Vector3(120, 0, 0));
-        modular.BuildCabin(interior, boarding);
         var landing = Group(null, "Logística de ruta · A", start);
         var spawn = Group(landing, "Llegada exploradora", new Vector3(0, .09f, -3.7f));
         Cube(landing, "Extensión de plataforma", new Vector3(0, -.21f, -4.8f), new Vector3(13, .42f, 7),
@@ -285,19 +276,17 @@ public sealed partial class PlaygroundBuilder
         return Save(resource, path);
     }
 
-    PlaygroundStation Station(Transform complex, string code, string title, Vector3 center, Vector3 spawn,
-        bool cabin = false, bool flight = false)
+    PlaygroundStation Station(Transform complex, string code, string title, Vector3 center, Vector3 spawn, bool flight = false)
     {
         var t = Group(complex, $"{code}  {title}", center);
         var station = t.gameObject.AddComponent<PlaygroundStation>();
         var arrival = Group(t, "Llegada", spawn);
         Set(station, "title", title);
         Set(station, "arrival", arrival);
-        Set(station, "cabin", cabin);
         Set(station, "flight", flight);
         Set(station, "enemies", Array.Empty<PlaygroundEnemySlot>());
         stations.Add(station);
-        float side = cabin ? 12 : 17;
+        const float side = 17;
         Cube(t, "Losa estructural", new Vector3(0, -.35f, 0), new Vector3(side, .70f, side), f.Deck, true);
         foreach (int sign in new[] { -1, 1 })
         {
@@ -445,7 +434,7 @@ public sealed partial class PlaygroundBuilder
             Cube(t, "Banda de aproximación", new Vector3(i * .69f, .012f, -3.7f), new Vector3(.45f, .022f, .11f), f.Orange);
             Cube(t, "Banda de aproximación", new Vector3(i * .69f, .012f, -8.45f), new Vector3(.45f, .022f, .11f), f.Orange);
         }
-        f.Text(t, "WASD VUELO · SHIFT BOOST · ESPACIO FRENO\nF CAMAROTE · E SALIR EN TIERRA",
+        f.Text(t, "WASD VUELO · ESPACIO FRENO · E ESTACIONAR / DESEMBARCAR\nF REPOSTAR · T REPARAR · H CURAR",
             new Vector3(0, .06f, -1.5f), .3f, labelColor, 75);
         foreach (int side in new[] { -1, 1 })
         {
@@ -671,19 +660,43 @@ public sealed partial class PlaygroundBuilder
         f.Text(t, combat ? CombatContent.CombatSign
             : "ANDROIDES PENITENCIALES\nF1 · DESPLIEGUE Y CONTROL DE IA", new Vector3(0, .055f, -4.5f), .34f, warningColor, 77);
         var slots = new PlaygroundEnemySlot[penitents.Length];
-        var combatPositions = new[]
-        {
-            new Vector3(-2.4f, .09f, .65f), new Vector3(-4.65f, .09f, 3.7f),
-            new Vector3(4.6f, .09f, -.95f), new Vector3(-.6f, .09f, 4.5f),
-            new Vector3(2.9f, .09f, 3.15f), new Vector3(4.9f, .09f, 5.1f)
-        };
         for (int i = 0; i < penitents.Length; i++)
         {
             Vector3 line = new Vector3((i % 3 - 1) * 4.35f, .09f, i < 3 ? .3f : 4.2f);
-            slots[i] = Slot(t, penitents[i], combat ? combatPositions[i] : line, !combat || i is 0 or 4);
+            slots[i] = Slot(t, penitents[i], line);
             if (!combat) f.Text(t, PenitentLabels[i], line + new Vector3(0, 0, -1.35f), .31f, labelColor, 72);
         }
         Set(station, "enemies", slots);
+        if (combat) ConfigureCombatRange(station);
+    }
+
+    internal static void ConfigureCombatRange(PlaygroundStation station)
+    {
+        var positions = new[]
+        {
+            new Vector3(-2.9f, .09f, .95f), new Vector3(-4.65f, .09f, 3.7f),
+            new Vector3(4.6f, .09f, -.95f), new Vector3(-.6f, .09f, 4.5f),
+            new Vector3(2.9f, 1.55f, 3.15f), new Vector3(4.9f, .09f, 5.1f)
+        };
+        for (int i = 0; i < positions.Length; i++)
+        {
+            var slot = station.Enemies[i];
+            slot.transform.localPosition = positions[i];
+            Set(slot, "spawnOnStart", i is 0 or 2 or 4);
+        }
+        foreach (var sign in station.GetComponentsInChildren<TextMesh>())
+            if (sign.text.StartsWith("CLIC IZQ.", StringComparison.Ordinal)) sign.text = CombatContent.CombatSign;
+
+        if (station.transform.Find("Pista 3D") != null) return;
+        var range = Group(station.transform, "Pista 3D", Vector3.zero);
+        var steel = Load<Material>("Ruta/Materiales/Metal_Oscuro.mat");
+        var cyan = Load<Material>("Ruta/Materiales/Baliza_Cian.mat");
+        Cube(range, "Escalón bajo", new Vector3(-2.95f, .23f, -3.2f), new Vector3(1.15f, .46f, 1.65f), steel, true);
+        Cube(range, "Escalón medio", new Vector3(-4.10f, .47f, -3.2f), new Vector3(1.15f, .94f, 1.65f), steel, true);
+        Cube(range, "Plataforma de tiro", new Vector3(-5.52f, .73f, -3.2f), new Vector3(1.69f, 1.46f, 1.65f), steel, true);
+        Cube(range, "Borde de la plataforma", new Vector3(-5.52f, 1.47f, -2.42f), new Vector3(1.69f, .02f, .09f), cyan);
+        Cube(range, "Cobertura de tiro", new Vector3(.85f, .67f, -.1f), new Vector3(1.48f, 1.34f, .42f), steel, true);
+        Cube(range, "Borde de cobertura", new Vector3(.85f, 1.35f, -.1f), new Vector3(1.48f, .02f, .42f), cyan);
     }
 
     void BuildReview(Transform t, GameObject shipPrefab)

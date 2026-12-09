@@ -21,17 +21,26 @@ public sealed class GroundActor : MonoBehaviour
     CharacterController controller;
     GroundEnemy enemy;
     bool onFoot = true;
-    float verticalSpeed, actionUntil;
+    const float HealDuration = .65f;
+    const float Gravity = 23f, TerminalFallSpeed = 24f;
+    float verticalSpeed, actionUntil, healUntil;
+    AnimationClip healClip;
     string action;
+    SurvivalUpgradeDefinition survival;
     public Vector3 Velocity { get; private set; }
     public int Health { get; private set; }
-    public int MaxHealth => maxHealth;
-    public float DamageReduction => Mathf.Clamp01(damageReduction);
+    public int MaxHealth => maxHealth + (survival?.ExtraHealth ?? 0);
+    public float DamageReduction => Mathf.Clamp01(damageReduction + (survival?.ExtraResistance ?? 0));
+    internal float HealingEfficiency => 1 + (survival?.ExtraHealing ?? 0);
+    internal int SurvivalTier { get; private set; } = 1;
     public float MovementSpeed => walkSpeed;
     public PlayerStats Stats => new(MaxHealth, Health, DamageReduction, MovementSpeed);
     public int Faction => faction;
     public bool Alive => Health > 0;
+    public bool Healing => Alive && Time.time < healUntil;
     public bool Grounded => controller.isGrounded;
+    internal bool Gesturing => Time.time < actionUntil;
+    internal Vector3 CombatCenter => transform.TransformPoint(controller.center);
     public Transform VisualRig => rig != null ? rig.transform : transform;
     public string Pose { get; private set; }
     public event Action Died;
@@ -54,34 +63,81 @@ public sealed class GroundActor : MonoBehaviour
 
     public float ClipLength(string pose) => rig != null ? rig[pose]?.length ?? 0 : 0;
 
-    public void Move(Vector3 direction, bool run, bool jump, Vector3 facing, float dt)
+    internal void Face(Vector3 direction, float maxDegrees)
+    {
+        direction.y = 0;
+        if (direction.sqrMagnitude > .001f)
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), maxDegrees);
+    }
+
+    public void Move(Vector3 direction, bool run, bool jump, Vector3 facing, float dt,
+        bool flying = false, float speedMultiplier = 1)
     {
         if (!Alive || !controller.enabled) return;
-        if (facing.sqrMagnitude > .001f)
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(facing), dt * 900);
+        Face(facing, dt * 900);
 
-        bool grounded = controller.isGrounded;
-        if (grounded) verticalSpeed = jump ? Mathf.Sqrt(2 * 23f * jumpHeight) : -2;
-        else verticalSpeed = Mathf.Max(-24, verticalSpeed - 23 * dt);
-        Vector3 motion = Vector3.ClampMagnitude(direction, 1) * (run ? runSpeed : walkSpeed);
-        motion.y = verticalSpeed;
+        Vector3 motion = Vector3.ClampMagnitude(direction, 1) * ((run ? runSpeed : walkSpeed) * speedMultiplier);
+        if (!flying)
+        {
+            if (controller.isGrounded) verticalSpeed = jump ? Mathf.Sqrt(2 * Gravity * jumpHeight) : -2;
+            else verticalSpeed = Mathf.Max(-TerminalFallSpeed, verticalSpeed - Gravity * dt);
+            motion.y = verticalSpeed;
+        }
         var collisions = controller.Move(motion * dt);
         if ((collisions & CollisionFlags.Above) != 0) verticalSpeed = Mathf.Min(0, verticalSpeed);
         Velocity = controller.velocity;
 
-        if (Time.time < actionUntil) Play(action);
-        else if (!controller.isGrounded) Play(verticalSpeed > 0 ? "Salto" : "Caida");
-        else if (direction.sqrMagnitude > .01f) Play(run ? "Carrera" : "Marcha");
+        var locomotion = enemy != null || flying ? direction : Vector3.ProjectOnPlane(Velocity, Vector3.up);
+        if (Gesturing) Play(action);
+        else if (!flying && !controller.isGrounded) Play(verticalSpeed > 0 ? "Salto" : "Caida");
+        else if (locomotion.sqrMagnitude > .01f) Play(run ? "Carrera" : "Marcha");
         else Play("Reposo");
+    }
+
+    internal Vector3 PredictCombatCenter(float time, GroundWeapon observer)
+    {
+        Vector3 center = CombatCenter;
+        Vector3 planar = Vector3.ProjectOnPlane(Velocity, Vector3.up);
+        if (Grounded && planar.sqrMagnitude < .001f) return center;
+
+        Vector3 point = center + planar * time;
+        float halfHeight = controller.bounds.extents.y;
+        float feet = center.y - halfHeight;
+        // On level ground, controller.velocity.y can include the ground adhesion impulse.
+        float rise = Grounded ? 0 : Mathf.Max(0, verticalSpeed);
+        float apexTime = Mathf.Min(time, rise / Gravity);
+        float apex = rise * apexTime - .5f * Gravity * apexTime * apexTime;
+        var probe = new Vector3(point.x, feet + apex + controller.stepOffset, point.z);
+        bool hasFloor = observer.TryFindFloor(probe, out var floor);
+        if (Grounded && hasFloor && Mathf.Abs(floor.y - feet) <= controller.stepOffset)
+        {
+            point.y = floor.y + halfHeight;
+            return point;
+        }
+
+        // With no support at the extrapolated position, a grounded target may walk off a ledge.
+        float fallTime = Grounded ? time * .5f : time;
+        float initialSpeed = Grounded ? 0 : verticalSpeed;
+        float acceleratedTime = Mathf.Clamp((initialSpeed + TerminalFallSpeed) / Gravity, 0, fallTime);
+        point.y += (initialSpeed - .5f * Gravity * acceleratedTime) * acceleratedTime -
+            TerminalFallSpeed * (fallTime - acceleratedTime);
+        if (hasFloor && (Grounded || initialSpeed <= Gravity * time) && floor.y <= feet + apex + .05f)
+            point.y = Mathf.Max(point.y, floor.y + halfHeight);
+        return point;
     }
 
     public void Gesture(string clip, float duration, float speed = 1, float clipTime = 0)
     {
-        if (!Alive) return;
+        if (!Alive || Healing && clip != "Curación") return;
         action = clip;
         actionUntil = Time.time + duration;
         SetGestureSpeed(clip, speed);
         Play(clip, true, clipTime);
+    }
+
+    internal void EndGesture(string clip)
+    {
+        if (action == clip) actionUntil = 0;
     }
 
     internal float GestureTime(string clip) => rig != null ? rig[clip]?.time ?? 0 : 0;
@@ -98,7 +154,7 @@ public sealed class GroundActor : MonoBehaviour
         SetHealth(Health - amount);
         if (!Alive)
         {
-            actionUntil = 0;
+            actionUntil = healUntil = 0;
             Velocity = Vector3.zero;
             controller.enabled = false;
             Play("Caida final", true);
@@ -117,6 +173,57 @@ public sealed class GroundActor : MonoBehaviour
         if (Alive && amount > 0) SetHealth(Health + Mathf.Min(amount, MaxHealth - Health));
     }
 
+    internal void UseMedkit(int amount)
+    {
+        if (onFoot && rig != null)
+        {
+            if (healClip == null) BuildHealClip();
+            Gesture("Curación", HealDuration);
+        }
+        healUntil = Time.time + HealDuration;
+        RestoreHealth(Mathf.RoundToInt(amount * HealingEfficiency));
+    }
+
+    internal void SetSurvivalTier(int tier, SurvivalUpgradeDefinition upgrade)
+    {
+        SurvivalTier = tier;
+        survival = upgrade;
+        SetHealth(Health);
+    }
+
+    internal (int health, float resistance, float healing) SurvivalStats(SurvivalUpgradeDefinition upgrade) =>
+        (maxHealth + upgrade.ExtraHealth, Mathf.Clamp01(damageReduction + upgrade.ExtraResistance), 1 + upgrade.ExtraHealing);
+
+    internal void SampleIdle(GameObject visual) => rig?["Reposo"]?.clip.SampleAnimation(visual, 0);
+
+    void BuildHealClip()
+    {
+        rig["Reposo"]?.clip.SampleAnimation(rig.gameObject, 0);
+        healClip = new AnimationClip { name = "Curación", legacy = true, wrapMode = WrapMode.Once };
+        AnimateBone("spine", 16);
+        AnimateBone("upper_arm.R", -32);
+        AnimateBone("forearm.R", -65);
+        AnimateBone("upper_arm.L", -25);
+        AnimateBone("forearm.L", -48);
+        healClip.EnsureQuaternionContinuity();
+        rig.AddClip(healClip, healClip.name);
+
+        void AnimateBone(string name, float angle)
+        {
+            var bone = CombatVisuals.FindBone(rig.transform, name);
+            if (bone == null) return;
+            string path = bone.name;
+            for (var parent = bone.parent; parent != rig.transform; parent = parent.parent) path = parent.name + "/" + path;
+            Quaternion rest = bone.localRotation;
+            Quaternion raised = rest * Quaternion.AngleAxis(angle, bone.InverseTransformDirection(transform.right));
+            const string channels = "xyzw";
+            for (int i = 0; i < channels.Length; i++)
+                healClip.SetCurve(path, typeof(Transform), $"localRotation.{channels[i]}",
+                    new AnimationCurve(new Keyframe(0, rest[i]), new Keyframe(.21f, raised[i]),
+                        new Keyframe(.40f, raised[i]), new Keyframe(HealDuration, rest[i])));
+        }
+    }
+
     public void Heal() => LoadHealth(MaxHealth);
 
     internal void ConfigureEnemy(int health, float speed)
@@ -130,6 +237,8 @@ public sealed class GroundActor : MonoBehaviour
     {
         bool wasAlive = Alive;
         SetHealth(value);
+        if (Healing) actionUntil = 0;
+        healUntil = 0;
         controller.enabled = Alive && onFoot;
         if (wasAlive != Alive)
         {
@@ -154,7 +263,7 @@ public sealed class GroundActor : MonoBehaviour
         controller.enabled = Alive && onFoot;
         verticalSpeed = 0;
         Velocity = Vector3.zero;
-        actionUntil = 0;
+        actionUntil = healUntil = 0;
         if (Alive) Play("Reposo", true);
     }
 
@@ -171,5 +280,10 @@ public sealed class GroundActor : MonoBehaviour
         Pose = clip;
         rig.CrossFade(clip, .08f);
         if (restart) rig[clip].time = clipTime;
+    }
+
+    void OnDestroy()
+    {
+        if (healClip != null) Destroy(healClip);
     }
 }

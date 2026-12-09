@@ -11,6 +11,7 @@ public sealed class GroundProjectile : MonoBehaviour
     float remaining;
 
     public float BaseSpeed => speed;
+    public float BaseRadius => radius;
     public float Lifetime => life;
     public float Radius => radius * flight.Style.Size;
 
@@ -57,14 +58,16 @@ public sealed class GroundProjectile : MonoBehaviour
         if (source == null || remaining <= 0) { Expire(); return; }
         float step = Mathf.Min(remaining, Time.fixedDeltaTime);
         float distance = flight.Speed * step;
-        if (source.Trace(transform.position, direction, Radius, distance, out var contact, flight.Faction))
+        if (source.ProjectileHits(transform.position, direction, Radius, distance, flight))
         {
-            source.Hit(contact, flight);
             Expire();
             return;
         }
         transform.position += direction * distance;
         remaining -= step;
+        if (remaining > 0) return;
+        source.LandProjectile(transform.position, flight);
+        Expire();
     }
 
     public void Expire()

@@ -244,6 +244,36 @@
       ]
     },
     {
+      "name": "Crew",
+      "id": "94f58fea-3fbd-4372-9055-ac85aa56930a",
+      "actions": [
+        { "name": "PrimaryAttack", "type": "Button", "id": "1ab55ea1-d05c-45b8-b665-ccba025d4ae8", "expectedControlType": "Button" },
+        { "name": "Aim", "type": "Button", "id": "4c97a60c-954b-49a9-9c63-3b4d0e028944", "expectedControlType": "Button" },
+        { "name": "Move", "type": "Value", "id": "49a688cc-fa97-44bd-a031-fa896b6fd6b8", "expectedControlType": "Vector2" },
+        { "name": "Heal", "type": "Button", "id": "9592da45-c714-4603-813c-403117ed7700", "expectedControlType": "Button" },
+        { "name": "Refuel", "type": "Button", "id": "71f41c00-d7b5-4148-ba21-f3e97248738e", "expectedControlType": "Button" },
+        { "name": "Repair", "type": "Button", "id": "26c96125-08ca-47b3-925a-78576b97e6fd", "expectedControlType": "Button" },
+        { "name": "Interact", "type": "Button", "id": "20385f24-de4c-4523-85c1-dd41ea67f532", "expectedControlType": "Button" }
+      ],
+      "bindings": [
+        { "id": "310a9af8-e5de-43af-8788-6c797b49f6d6", "path": "<Mouse>/leftButton", "action": "PrimaryAttack" },
+        { "id": "d1f05172-a50e-467b-bc7c-d987ec4b4e82", "path": "<Mouse>/rightButton", "action": "Aim" },
+        { "id": "bfd26976-834d-4a16-9ef1-c87880cc5f21", "name": "2D Vector", "path": "2DVector", "action": "Move", "isComposite": true },
+        { "id": "ca050f24-41a8-43c8-91db-fde351209f80", "name": "up", "path": "<Keyboard>/w", "action": "Move", "isPartOfComposite": true },
+        { "id": "fd434609-75d6-4e39-972e-952b4d42be83", "name": "up", "path": "<Keyboard>/upArrow", "action": "Move", "isPartOfComposite": true },
+        { "id": "7f97d243-a412-4380-9031-47f85d44a339", "name": "down", "path": "<Keyboard>/s", "action": "Move", "isPartOfComposite": true },
+        { "id": "4c01b193-873d-4896-a3ae-c068dcd82cbd", "name": "down", "path": "<Keyboard>/downArrow", "action": "Move", "isPartOfComposite": true },
+        { "id": "13a2bd4a-8177-4ec3-b90b-7c51084fc2cc", "name": "left", "path": "<Keyboard>/a", "action": "Move", "isPartOfComposite": true },
+        { "id": "a03855eb-cf7b-4089-a741-42645bfbe20b", "name": "left", "path": "<Keyboard>/leftArrow", "action": "Move", "isPartOfComposite": true },
+        { "id": "9c19a333-6d23-45be-9df3-5281a2153c9c", "name": "right", "path": "<Keyboard>/d", "action": "Move", "isPartOfComposite": true },
+        { "id": "d9ec5d2d-2bd9-4c17-b11c-60b79bdd16da", "name": "right", "path": "<Keyboard>/rightArrow", "action": "Move", "isPartOfComposite": true },
+        { "id": "09bf5b56-d27a-4d45-bfe4-1ce88e4fb32a", "path": "<Keyboard>/h", "action": "Heal" },
+        { "id": "942a5d36-3fa5-4ff3-9004-dcb7388cb535", "path": "<Keyboard>/f", "action": "Refuel" },
+        { "id": "fe705a27-95fa-49a8-9d56-81f873aaeae8", "path": "<Keyboard>/t", "action": "Repair" },
+        { "id": "385742a2-c467-4438-b964-f5eed87f84a4", "path": "<Keyboard>/e", "action": "Interact" }
+      ]
+    },
+    {
       "name": "Camera",
       "id": "e50d3372-ae54-48f5-9dba-5bf357ddd303",
       "actions": [

@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MerchantCatalog
   id: kael-prospector
   displayName: Prospector 07
+  engineering: 1
   products:
   - Item: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
     Offered: 1

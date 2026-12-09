@@ -88,10 +88,10 @@ MonoBehaviour:
     clip: {fileID: -1304387373167265313, guid: 947498bae6c7da5948ba6b48ae212b43, type: 3}
   - pose: Caida final
     clip: {fileID: 6418232778778611046, guid: 947498bae6c7da5948ba6b48ae212b43, type: 3}
-  walkSpeed: 1.7
+  walkSpeed: 2
   runSpeed: 5.6
   jumpHeight: 1.2
-  maxHealth: 150
+  maxHealth: 130
   damageReduction: 0
   faction: 1
 --- !u!114 &3754203823356040924
@@ -116,7 +116,7 @@ MonoBehaviour:
   meleeDamage: 19
   rangedDamage: 19
   meleeReach: 1.45
-  cooldown: 1.85
+  cooldown: 2.5
   originHeight: 1.15
 --- !u!82 &7068237582028949590
 AudioSource:
@@ -229,22 +229,36 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GroundEnemy
   definition:
     Name: Arconte
+    Archetype: 4
     Stats:
-      MaxHealth: 150
-      Damage: 19
-      MovementSpeed: 1.7
-      DetectionRange: 8
-      AttackRange: 5.8
-      AttackCooldown: 1.85
+      MaxHealth: 130
+      Damage: 22
+      MovementSpeed: 2
+      DetectionRange: 10
+      AttackRange: 7
+      AttackCooldown: 2.5
       ProjectileSpeed: 11
-      AttackWindup: 1.25
+      AttackWindup: 0.85
     AvailableRanks: 01000000020000000300000004000000i
     ProjectileLifetime: 1.4
-    NaturalPoiseThreshold: 24
+    Aim:
+      Lead: 0.78
+      SpreadDegrees: 2.7
+    NaturalPoiseThreshold: 65
+    PreferredDistance: 3.6
+    AttackRecovery: 0.36
+    FollowUpInterval: 0.26
+    DashDistance: 0
+    AreaRadius: 0
+    HealRadius: 0
+    HealPerTick: 0
+    OverloadHealth: 0
+    OverloadWindup: 0
+    OverloadRadius: 0
   initialRank: 1
   ranged: 1
   detection: 8
-  leash: 9
+  leash: 11
   rangedReach: 5.8
   attackContact: 1.25
   patrolDistance: 0

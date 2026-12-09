@@ -16,11 +16,8 @@ MonoBehaviour:
   - Name: Recuperada
     Stats:
       Damage: 10
-      MagazineCapacity: 8
       FireRate: 2
       ProjectileSpeed: 20
-      ReloadTime: 1.8
-    PoiseDamageMultiplier: 1
     Pulse:
       Color: {r: 0.12, g: 0.92, b: 1, a: 1}
       Size: 0.73
@@ -36,11 +33,8 @@ MonoBehaviour:
   - Name: "Ca\xF1\xF3n reforzado"
     Stats:
       Damage: 13
-      MagazineCapacity: 10
-      FireRate: 2.2
+      FireRate: 1.95
       ProjectileSpeed: 23
-      ReloadTime: 1.7
-    PoiseDamageMultiplier: 1
     Pulse:
       Color: {r: 0.07, g: 0.79, b: 1, a: 1}
       Size: 0.83
@@ -60,11 +54,8 @@ MonoBehaviour:
   - Name: "N\xFAcleo avanzado"
     Stats:
       Damage: 17
-      MagazineCapacity: 12
-      FireRate: 2.5
+      FireRate: 1.9
       ProjectileSpeed: 26
-      ReloadTime: 1.5
-    PoiseDamageMultiplier: 1
     Pulse:
       Color: {r: 0.16, g: 0.38, b: 1, a: 1}
       Size: 0.9
@@ -84,11 +75,8 @@ MonoBehaviour:
   - Name: "Tecnolog\xEDa de precisi\xF3n"
     Stats:
       Damage: 22
-      MagazineCapacity: 14
-      FireRate: 2.8
+      FireRate: 1.85
       ProjectileSpeed: 30
-      ReloadTime: 1.3
-    PoiseDamageMultiplier: 1
     Pulse:
       Color: {r: 0.52, g: 0.22, b: 1, a: 1}
       Size: 1
@@ -110,11 +98,8 @@ MonoBehaviour:
   - Name: "Acoplamiento h\xEDbrido"
     Stats:
       Damage: 28
-      MagazineCapacity: 16
-      FireRate: 3
+      FireRate: 1.8
       ProjectileSpeed: 35
-      ReloadTime: 1.1
-    PoiseDamageMultiplier: 1
     Pulse:
       Color: {r: 1, g: 0.1, b: 0.77, a: 1}
       Size: 1.1
@@ -126,6 +111,47 @@ MonoBehaviour:
       Shot: {fileID: 8300000, guid: 06a24dd07891369b89abe7209e0bc838, type: 3}
       Hit: {fileID: 8300000, guid: 015d1ba514301096eb111ff487ec3841, type: 3}
       Impact: {fileID: 3081935417776272105, guid: c26a9f973805546689c7eec0736388b8, type: 3}
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 20
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 12
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 6
+  SurvivalTiers:
+  - ExtraHealth: 0
+    ExtraResistance: 0
+    ExtraHealing: 0
+    Costs: []
+  - ExtraHealth: 10
+    ExtraResistance: 0.04
+    ExtraHealing: 0.1
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 10
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 4
+  - ExtraHealth: 20
+    ExtraResistance: 0.08
+    ExtraHealing: 0.2
+    Costs:
+    - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
+      Amount: 15
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 5
+  - ExtraHealth: 30
+    ExtraResistance: 0.12
+    ExtraHealing: 0.3
+    Costs:
+    - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
+      Amount: 10
+    - Resource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+      Amount: 8
+    - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
+      Amount: 3
+  - ExtraHealth: 40
+    ExtraResistance: 0.16
+    ExtraHealing: 0.4
     Costs:
     - Resource: {fileID: 11400000, guid: 6e4ccb4140ff797c5aae897771f47faf, type: 2}
       Amount: 20
@@ -146,6 +172,8 @@ MonoBehaviour:
       PoiseRecoveryRate: 4
       StunDuration: 0.6
       StunImmunityDuration: 0.8
+    AimSkill: 0
+    MovementSpeed: 1
   - Rank: 2
     Name: Veterano
     Health: 1.3
@@ -158,6 +186,8 @@ MonoBehaviour:
       PoiseRecoveryRate: 6
       StunDuration: 0.45
       StunImmunityDuration: 1.2
+    AimSkill: 0.28
+    MovementSpeed: 1.03
   - Rank: 3
     Name: "\xC9lite"
     Health: 1.7
@@ -170,6 +200,8 @@ MonoBehaviour:
       PoiseRecoveryRate: 8
       StunDuration: 0.3
       StunImmunityDuration: 1.6
+    AimSkill: 0.56
+    MovementSpeed: 1.06
   - Rank: 4
     Name: Comandante
     Health: 2.2
@@ -182,6 +214,8 @@ MonoBehaviour:
       PoiseRecoveryRate: 12
       StunDuration: 0.2
       StunImmunityDuration: 2
+    AimSkill: 0.83
+    MovementSpeed: 1.08
   EnemyPulses:
   - Color: {r: 1, g: 0.71, b: 0.18, a: 1}
     Size: 0.86

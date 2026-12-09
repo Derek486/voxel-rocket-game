@@ -7,14 +7,18 @@ using static GroundInventoryView;
 
 internal sealed class TradeView : IDisposable
 {
+    const int Width = 1030, Height = 600;
     const int VisibleRows = 6;
+    const int EngineeringTab = 2;
     readonly CrewSession crew;
     readonly InventoryInput input;
-    readonly VisualElement overlay = new() { name = "Comercio" };
+    readonly ShipUpgradeView engineering;
+    readonly VisualElement overlay = new() { name = "Comercio", focusable = true, tabIndex = -1 };
     readonly VisualElement sheet = new();
     readonly List<Offer> offers = new();
     Merchant merchant;
-    bool selling, choosingQuantity;
+    bool choosingQuantity;
+    int tab;
     int selected, firstRow, quantity, openedFrame;
     string notice;
 
@@ -37,11 +41,14 @@ internal sealed class TradeView : IDisposable
     }
 
     ShipSystems Ship => crew.HomeShip;
+    bool selling => tab == 1;
+    bool CanUseEngineering => tab == EngineeringTab && merchant.HasEngineering && merchant.CanService(Ship);
 
     internal TradeView(CrewSession crew)
     {
         this.crew = crew;
-        input = new InventoryInput(Navigate, Confirm, Back);
+        engineering = new ShipUpgradeView(crew);
+        input = new InventoryInput(Navigate, Confirm, Back, rotateItem: engineering.TogglePreview);
         var style = overlay.style;
         style.position = Position.Absolute;
         style.left = style.right = style.top = style.bottom = 0;
@@ -49,16 +56,19 @@ internal sealed class TradeView : IDisposable
         style.justifyContent = Justify.Center;
         style.overflow = Overflow.Hidden;
         style.backgroundColor = new Color(.014f, .028f, .05f, .75f);
-        sheet.style.width = 812;
-        sheet.style.height = 470;
+        sheet.style.width = Width;
+        sheet.style.height = Height;
         sheet.style.flexShrink = 0;
         sheet.style.paddingLeft = sheet.style.paddingRight = 15;
         sheet.style.paddingTop = sheet.style.paddingBottom = 13;
         Plate(sheet, Ink, Edge, 14, 2, true);
         overlay.Add(sheet);
+        overlay.RegisterCallback<NavigationMoveEvent>(evt => evt.StopImmediatePropagation());
+        overlay.RegisterCallback<NavigationSubmitEvent>(evt => evt.StopImmediatePropagation());
+        overlay.RegisterCallback<NavigationCancelEvent>(evt => evt.StopImmediatePropagation());
         overlay.RegisterCallback<GeometryChangedEvent>(_ =>
         {
-            float scale = Mathf.Min(1, (overlay.layout.width - 16) / 812, (overlay.layout.height - 16) / 470);
+            float scale = Mathf.Min(1, (overlay.layout.width - 16) / Width, (overlay.layout.height - 16) / Height);
             sheet.style.scale = new Scale(Vector2.one * Mathf.Max(.05f, scale));
         });
         Display(overlay, false);
@@ -68,7 +78,8 @@ internal sealed class TradeView : IDisposable
     internal void Open(Merchant target)
     {
         merchant = target;
-        selling = choosingQuantity = false;
+        tab = 0;
+        choosingQuantity = false;
         selected = firstRow = 0;
         notice = null;
         openedFrame = Time.frameCount;
@@ -76,10 +87,14 @@ internal sealed class TradeView : IDisposable
         Display(overlay, true);
         input.SetActive(true);
         Render();
+        overlay.Focus();
     }
+
+    internal void OpenEngineering(bool bel) => SelectTab(EngineeringTab, bel);
 
     internal void Close()
     {
+        engineering.Close();
         merchant = null;
         input.SetActive(false);
         Display(overlay, false);
@@ -87,12 +102,36 @@ internal sealed class TradeView : IDisposable
 
     internal void ReadInput()
     {
+        if (CanUseEngineering != engineering.IsOpen)
+        {
+            UpdateEngineering();
+            Render();
+        }
+        engineering.Update();
         if (Time.frameCount != openedFrame) input.Read();
+    }
+
+    void UpdateEngineering(bool bel = false)
+    {
+        if (CanUseEngineering) engineering.Open(Ship, merchant, bel);
+        else engineering.Close();
+    }
+
+    void SelectTab(int next, bool bel = false)
+    {
+        if (next == tab || choosingQuantity || engineering.Confirming) return;
+        tab = next;
+        selected = firstRow = 0;
+        notice = null;
+        UpdateEngineering(bel);
+        BuildOffers();
+        Render();
     }
 
     void BuildOffers()
     {
         offers.Clear();
+        if (tab == EngineeringTab) return;
         TradeKind kind = selling ? TradeKind.Sell : TradeKind.Buy;
         foreach (var product in merchant.Catalog.Products)
         {
@@ -132,11 +171,11 @@ internal sealed class TradeView : IDisposable
             int step = direction.x != 0 ? direction.x : -direction.y;
             quantity = (int)Math.Clamp((long)quantity + step, 1, Mathf.Max(1, available));
         }
-        else if (direction.x != 0 && selling != (direction.x > 0))
+        else if (engineering.Navigate(direction)) return;
+        else if (direction.x != 0)
         {
-            selling = direction.x > 0;
-            selected = firstRow = 0;
-            BuildOffers();
+            SelectTab(Mathf.Clamp(tab + direction.x, 0, merchant.HasEngineering ? EngineeringTab : 1));
+            return;
         }
         else if (direction.y != 0 && offers.Count > 0)
         {
@@ -148,6 +187,11 @@ internal sealed class TradeView : IDisposable
 
     void Confirm()
     {
+        if (tab == EngineeringTab)
+        {
+            engineering.Purchase();
+            return;
+        }
         if (offers.Count == 0) return;
         var offer = offers[selected];
         notice = null;
@@ -166,6 +210,7 @@ internal sealed class TradeView : IDisposable
 
     void Back()
     {
+        if (engineering.Confirming) { engineering.CancelPurchase(); return; }
         if (!choosingQuantity) { crew.CloseTrade(); return; }
         choosingQuantity = false;
         notice = null;
@@ -188,35 +233,43 @@ internal sealed class TradeView : IDisposable
 
         var tabs = Row(sheet);
         tabs.style.marginTop = tabs.style.marginBottom = 8;
-        Tab(tabs, "COMPRAR", !selling);
-        Tab(tabs, "VENDER", selling);
+        Tab(tabs, "COMPRAR", 0);
+        Tab(tabs, "VENDER", 1);
+        if (merchant.HasEngineering) Tab(tabs, "INGENIERÍA", EngineeringTab);
 
-        var columns = Row(sheet);
-        columns.style.alignItems = Align.Stretch;
-        columns.style.flexGrow = 1;
-        DrawList(columns);
-        DrawDetails(columns);
-        var hints = TextLine(sheet, "A/D o ←→ · Pestañas     W/S o ↑↓ · Lista     E / Enter · Seleccionar     Esc · Salir", 14, Muted);
-        hints.style.marginTop = 8;
-        hints.style.unityTextAlign = TextAnchor.MiddleCenter;
+        if (tab == EngineeringTab)
+        {
+            if (engineering.IsOpen) sheet.Add(engineering.Element);
+            else TextLine(sheet, "Aterriza en el atraque de esta instalación.", 19, Orange, true);
+        }
+        else
+        {
+            var columns = Row(sheet);
+            columns.style.alignItems = Align.Stretch;
+            columns.style.flexGrow = 1;
+            DrawList(columns);
+            DrawDetails(columns);
+        }
         if (choosingQuantity) DrawQuantity(offers[selected]);
     }
 
-    static void Tab(VisualElement parent, string caption, bool active)
+    void Tab(VisualElement parent, string caption, int index)
     {
-        var tab = Row(parent);
-        tab.style.width = 129;
-        tab.style.height = 32;
-        tab.style.marginRight = 5;
-        tab.style.justifyContent = Justify.Center;
-        Plate(tab, active ? SelectedFill : Graphite, active ? Cyan : Metal, 4);
-        TextLine(tab, caption, 14, active ? Cyan : Muted, true);
+        bool active = tab == index;
+        var item = Row(parent);
+        item.style.width = 129;
+        item.style.height = 32;
+        item.style.marginRight = 5;
+        item.style.justifyContent = Justify.Center;
+        Plate(item, active ? SelectedFill : Graphite, active ? Cyan : Metal, 4);
+        TextLine(item, caption, 14, active ? Cyan : Muted, true);
+        item.AddManipulator(new Clickable(() => SelectTab(index)));
     }
 
     void DrawList(VisualElement parent)
     {
         var list = new VisualElement();
-        list.style.width = 466;
+        list.style.width = 554;
         list.style.paddingLeft = list.style.paddingRight = 8;
         list.style.paddingTop = 7;
         Plate(list, Graphite, Edge, 8);
@@ -307,6 +360,7 @@ internal sealed class TradeView : IDisposable
 
     public void Dispose()
     {
+        Close();
         input.Dispose();
         overlay.RemoveFromHierarchy();
     }

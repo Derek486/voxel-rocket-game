@@ -107,7 +107,6 @@ internal sealed partial class ChapterBuilder
 
         var shipBuilder = new ShipBuilder(factory, catalog.Resources);
         var boarding = shipBuilder.PlaceShip(null, new Vector3(2290, 0, 0), false);
-        // CrewSession sets the target on the same rig for exterior, cockpit and cabin.
         var camera = Group(null, "Cámara ortográfica · 2.5D", Vector3.zero).gameObject.AddComponent<Camera>();
         camera.tag = "MainCamera";
         camera.clearFlags = CameraClearFlags.SolidColor;
@@ -120,9 +119,6 @@ internal sealed partial class ChapterBuilder
         Set(rig, "objetivo", boarding.Ship.transform);
         Set(rig, "offset", new Vector3(0, 5.2f, -14.6f));
         Set(rig, "acciones", Load<InputActionAsset>("Configuracion/CoheteFlight.inputactions"));
-        var cabin = Group(null, "Camarote · corte de cubierta", new Vector3(2210, 0, 0));
-        shipBuilder.BuildCabin(cabin, boarding);
-        BuildSky(cabin, "camarote", new Color(.21f,.31f,.45f), false);
         var initial = Group(null, "Embarque inicial", new Vector3(2290, 0, -4));
         var player = Instance(Load<GameObject>("Gameplay/Content/Exploradora.prefab"), null, "Piloto Rebelde", initial.position);
         var crew = player.AddComponent<CrewSession>();

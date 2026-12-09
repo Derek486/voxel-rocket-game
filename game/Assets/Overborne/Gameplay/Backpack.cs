@@ -6,8 +6,6 @@ using UnityEngine;
 
 public sealed class Backpack
 {
-    public const int ShortcutCount = 4;
-
     public sealed class Stack
     {
         public string Id { get; }
@@ -28,7 +26,6 @@ public sealed class Backpack
     }
 
     readonly List<Stack> stacks = new();
-    readonly string[] shortcuts = new string[ShortcutCount];
     readonly Dictionary<string, int> pickups = new();
     string equipped;
 
@@ -43,7 +40,6 @@ public sealed class Backpack
     public event Action Restored;
 
     public Stack Find(string id) => string.IsNullOrEmpty(id) ? null : stacks.Find(stack => stack.Id == id);
-    public Stack Shortcut(int slot) => Find(shortcuts[slot]);
     public int Count(ResourceDefinition item) => stacks.Where(stack => stack.Item == item).Sum(stack => stack.Amount);
     public int RemainingPickup(string key, int initial) => pickups.TryGetValue(key, out int amount) ? Mathf.Min(initial, amount) : initial;
     public static Vector2Int Footprint(ResourceDefinition item, bool rotated) =>
@@ -108,23 +104,41 @@ public sealed class Backpack
     // Stage the same stacking and placement rules as loot without changing the live grid.
     internal Backpack StageTrade(ResourceDefinition item, int amount, bool selling)
     {
-        if (item == null || amount <= 0 || (selling && Count(item) < amount)) return null;
+        if (item == null || amount <= 0) return null;
+        var staged = Copy();
+        bool applied = selling ? staged.TryRemoveAmount(item, amount) : staged.AddWithoutNotification(item, amount) == amount;
+        return applied ? staged : null;
+    }
+
+    internal Backpack StagePayment(ShipUpgradeCost[] costs)
+    {
+        var staged = Copy();
+        foreach (var cost in costs)
+            if (!staged.TryRemoveAmount(cost.Resource, cost.Amount)) return null;
+        return staged;
+    }
+
+    Backpack Copy()
+    {
         var staged = new Backpack(Catalog) { Tier = Tier, equipped = equipped };
-        shortcuts.CopyTo(staged.shortcuts, 0);
         foreach (var pickup in pickups) staged.pickups.Add(pickup.Key, pickup.Value);
         foreach (var stack in stacks)
             staged.stacks.Add(new Stack(stack.Item, stack.Amount, stack.Position, stack.Rotated, stack.Id));
-        if (!selling) return staged.AddWithoutNotification(item, amount) == amount ? staged : null;
+        return staged;
+    }
 
-        for (int i = staged.stacks.Count - 1; i >= 0 && amount > 0; i--)
+    bool TryRemoveAmount(ResourceDefinition item, int amount)
+    {
+        if (item == null || amount <= 0 || Count(item) < amount) return false;
+        for (int i = stacks.Count - 1; i >= 0 && amount > 0; i--)
         {
-            var stack = staged.stacks[i];
+            var stack = stacks[i];
             if (stack.Item != item) continue;
             int removed = Mathf.Min(amount, stack.Amount);
-            staged.RemoveWithoutNotification(stack, removed);
+            RemoveWithoutNotification(stack, removed);
             amount -= removed;
         }
-        return staged;
+        return true;
     }
 
     public bool Remove(Stack stack, int amount)
@@ -140,8 +154,6 @@ public sealed class Backpack
         stack.Amount -= amount;
         if (stack.Amount != 0) return;
         stacks.Remove(stack);
-        for (int i = 0; i < shortcuts.Length; i++)
-            if (shortcuts[i] == stack.Id) shortcuts[i] = null;
         if (equipped == stack.Id) equipped = null;
     }
 
@@ -187,28 +199,10 @@ public sealed class Backpack
         return total;
     }
 
-    public bool Assign(int slot, Stack stack)
-    {
-        if (slot < 0 || slot >= shortcuts.Length || !stacks.Contains(stack) || !stack.Item.CanShortcut) return false;
-        for (int i = 0; i < shortcuts.Length; i++)
-            if (shortcuts[i] == stack.Id) shortcuts[i] = null;
-        shortcuts[slot] = stack.Id;
-        NotifyChanged();
-        return true;
-    }
-
     public bool Equip(Stack stack)
     {
         if (!stacks.Contains(stack) || !stack.Item.IsEquipment) return false;
         equipped = equipped == stack.Id ? null : stack.Id;
-        NotifyChanged();
-        return true;
-    }
-
-    public bool ClearShortcut(int slot)
-    {
-        if (slot < 0 || slot >= shortcuts.Length || string.IsNullOrEmpty(shortcuts[slot])) return false;
-        shortcuts[slot] = null;
         NotifyChanged();
         return true;
     }
@@ -219,7 +213,6 @@ public sealed class Backpack
     public void Clear(bool resetTier = false)
     {
         stacks.Clear();
-        Array.Clear(shortcuts, 0, shortcuts.Length);
         equipped = null;
         if (resetTier) Tier = 1;
         NotifyChanged();
@@ -228,7 +221,6 @@ public sealed class Backpack
     internal BackpackSaveData Snapshot(int tier) => new()
     {
         Tier = tier,
-        Shortcuts = (string[])shortcuts.Clone(),
         Equipped = equipped,
         Stacks = stacks.Select(stack => new BackpackSaveData.Entry
         {
@@ -241,7 +233,7 @@ public sealed class Backpack
     {
         var loaded = new Backpack(Catalog);
         if (data == null) return loaded;
-        if (Catalog.Get(data.Tier) == null || data.Stacks == null || data.Shortcuts?.Length != ShortcutCount)
+        if (Catalog.Get(data.Tier) == null || data.Stacks == null)
             throw new InvalidDataException("Mochila guardada inválida.");
         loaded.Tier = data.Tier;
         foreach (var saved in data.Stacks)
@@ -252,11 +244,6 @@ public sealed class Backpack
                 loaded.Find(saved.Id) != null || !loaded.CanPlace(item, saved.Position, saved.Rotated))
                 throw new InvalidDataException($"Objeto de mochila inválido: {saved.Item}");
             loaded.stacks.Add(new Stack(item, saved.Amount, saved.Position, saved.Rotated, saved.Id));
-        }
-        for (int i = 0; i < ShortcutCount; i++)
-        {
-            var stack = loaded.Find(data.Shortcuts[i]);
-            if (stack != null && stack.Item.CanShortcut) loaded.Assign(i, stack);
         }
         if (loaded.Find(data.Equipped)?.Item.IsEquipment == true) loaded.equipped = data.Equipped;
         if (data.Pickups != null)
@@ -271,7 +258,6 @@ public sealed class Backpack
         Tier = loaded.Tier;
         stacks.Clear();
         stacks.AddRange(loaded.stacks);
-        loaded.shortcuts.CopyTo(shortcuts, 0);
         equipped = loaded.equipped;
         pickups.Clear();
         foreach (var pickup in loaded.pickups) pickups.Add(pickup.Key, pickup.Value);

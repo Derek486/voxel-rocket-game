@@ -6,7 +6,7 @@ internal sealed partial class ChapterBuilder
     void Orbit(ChapterLocation zone)
     {
         var t = zone.transform;
-        Dock(t, -4, 0);
+        Dock(zone, -4, 0);
         for (int i = 0; i < 4; i++)
         {
             float x = i * 9 - 9;
@@ -21,7 +21,7 @@ internal sealed partial class ChapterBuilder
     void Vesper(ChapterLocation zone)
     {
         var t = zone.transform;
-        Dock(t, -4, 0);
+        Dock(zone, -4, 0);
         Deck(t, 5, 21, 0);
         Deck(t, 23.2f, 35, .6f);
         Deck(t, 36.9f, 52, 1.35f);
@@ -56,7 +56,7 @@ internal sealed partial class ChapterBuilder
     void Kael(ChapterLocation zone)
     {
         var t = zone.transform;
-        Dock(t, -13, 0);
+        Dock(zone, -13, 0);
         StoneShelf(t, -4, 16, 0, basalt);
         TradingStations.Kael(t);
         StoneShelf(t, 18, 30, .65f, ash);
@@ -104,7 +104,7 @@ internal sealed partial class ChapterBuilder
     void Neral(ChapterLocation zone)
     {
         var t = zone.transform;
-        Dock(t, -4, 0);
+        Dock(zone, -4, 0);
         StoneShelf(t, 4, 18, 0, ash);
         StoneShelf(t, 20, 31, .65f, ash);
         StoneShelf(t, 33, 48, 1.35f, ash);
@@ -134,7 +134,7 @@ internal sealed partial class ChapterBuilder
     void K17(ChapterLocation zone)
     {
         var t = zone.transform;
-        Dock(t, -4, 0);
+        Dock(zone, -4, 0);
         Deck(t, 5, 18, 0);
         Deck(t, 20.2f, 34, .45f);
         Deck(t, 36.4f, 47, .45f);
@@ -167,7 +167,7 @@ internal sealed partial class ChapterBuilder
     void Eryon(ChapterLocation zone)
     {
         var t = zone.transform;
-        Dock(t, -4, 0);
+        Dock(zone, -4, 0);
         StoneShelf(t, 4, 18, 0, basalt);
         StoneShelf(t, 20.1f, 31, .55f, basalt);
         StoneShelf(t, 33.1f, 50, 1.25f, basalt);
@@ -196,7 +196,7 @@ internal sealed partial class ChapterBuilder
     void Nox(ChapterLocation zone)
     {
         var t = zone.transform;
-        Dock(t, -4, 0);
+        Dock(zone, -4, 0);
         Deck(t, 5, 17, 0);
         StoneShelf(t, 19.2f, 29, .6f, basalt);
         StoneShelf(t, 31.3f, 46, 1.25f, basalt);
@@ -284,9 +284,10 @@ internal sealed partial class ChapterBuilder
         }
     }
 
-    void Dock(Transform t, float x, float y)
+    void Dock(ChapterLocation zone, float x, float y)
     {
-        Deck(t, x - 8.5f, x + 9, y);
+        var t = zone.transform;
+        zone.landingDeck = Deck(t, x - 8.5f, x + 9, y);
         for (int i = 0; i < 7; i++)
         {
             Cube(t, "Guía de aproximación", new Vector3(x - 3.8f + i * 1.24f, y + .026f, -2.75f),
@@ -298,14 +299,15 @@ internal sealed partial class ChapterBuilder
         LightAt(t, new Vector3(x + 6, y + 1.3f, -1.1f), Color.cyan, 4, 6);
     }
 
-    void Deck(Transform t, float a, float b, float y)
+    Collider Deck(Transform t, float a, float b, float y)
     {
         float x = (a + b) * .5f, width = b - a;
-        Cube(t, "Chapa de cubierta", new Vector3(x, y - .33f, -2.35f), new Vector3(width,.66f,12.1f), deck, true);
+        var floor = Cube(t, "Chapa de cubierta", new Vector3(x, y - .33f, -2.35f), new Vector3(width,.66f,12.1f), deck, true);
         Cube(t, "Viga frontal", new Vector3(x,y - .46f,-8.44f), new Vector3(width,.36f,.25f), steel);
         Cube(t, "Costura de cubierta", new Vector3(x,y + .018f,-6.36f), new Vector3(width,.033f,.055f), trim);
         for (float rail = a + .65f; rail < b; rail += 2.65f)
             Cube(t, "Grapa amarilla", new Vector3(rail,y - .20f,-8.61f), new Vector3(.65f,.13f,.105f), amber);
+        return floor.GetComponent<Collider>();
     }
 
     void StoneShelf(Transform t, float a, float b, float y, Material surface)

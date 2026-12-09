@@ -8,6 +8,7 @@ public sealed class Merchant : WorldInteraction
     [SerializeField] Bounds serviceArea;
 
     public MerchantCatalog Catalog => catalog;
+    internal bool HasEngineering => catalog != null && catalog.Engineering;
 
     internal bool CanService(ShipSystems ship) => isActiveAndEnabled && ship.Boarding.Parked &&
         ship.gameObject.scene == gameObject.scene &&

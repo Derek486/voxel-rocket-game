@@ -66,7 +66,8 @@ public class NaveController : MonoBehaviour
     private Transform visualPivot;
     private float combustibleActual, motor, boostMezcla, potenciaVisual, correccionVisual, volumenOriginal;
     private float intensidadDireccion, solicitudFreno, alturaAlDespegar, anguloEstacionado;
-    private float alcanceAtraque;
+    private Collider cubiertaAtraque;
+    private float alcanceAtraque = 5;
     private bool atraqueAsistido;
     private float velocidadInicialEstabilizacion, errorInicialEstabilizacion;
     private float giroVisual, velocidadGiroVisual, flotacionVisual;
@@ -85,6 +86,19 @@ public class NaveController : MonoBehaviour
     private InputAction move, boost, brake, reset;
     private Vector3 posicionInicial;
     private Quaternion rotacionInicial;
+    internal bool Docking => atraqueAsistido;
+
+    internal bool CanDock => !Docking && VueloHabilitado && Estado != NavigationState.Grounded &&
+        rb.linearVelocity.sqrMagnitude <= 16 && CubiertaBajoElCasco();
+
+    internal bool TryDock()
+    {
+        if (!CanDock) return false;
+        LimpiarEntrada();
+        atraqueAsistido = true;
+        Estado = NavigationState.Landing;
+        return true;
+    }
 
     void Awake()
     {
@@ -181,7 +195,7 @@ public class NaveController : MonoBehaviour
         else
         {
             if (EntradaPilotoHabilitada && reset.WasPressedThisFrame()) Reiniciar();
-            if (VueloHabilitado && EntradaPilotoHabilitada)
+            if (VueloHabilitado && EntradaPilotoHabilitada && !Docking)
             {
                 LeerDireccion(move.ReadValue<Vector2>());
                 solicitaBoost = boost.IsPressed();
@@ -213,7 +227,7 @@ public class NaveController : MonoBehaviour
         bool frenando = solicitudFreno > .05f;
         bool maniobra = intensidadDireccion > 0 && !frenando;
         bool puedeDespegar = maniobra && direccion.y >= 0 && !combustibleAgotado && Aceleracion > 0;
-        if (alcanceAtraque > 0 && IntentarAtraqueAsistido(direccion, maniobra, dt)) return;
+        if (Docking && SimularAtraque(dt)) return;
         if (Estado == NavigationState.Grounded && !EnSuelo) Estado = NavigationState.AutoStabilizing;
         if (!puedeDespegar && Estado != NavigationState.Grounded && tocoSuelo && rb.linearVelocity.y < .35f)
             Estado = NavigationState.Landing;
@@ -249,20 +263,15 @@ public class NaveController : MonoBehaviour
         ActualizarEmision(dt);
     }
 
-    private bool IntentarAtraqueAsistido(Vector2 direccion, bool maniobra, float dt)
+    private bool SimularAtraque(float dt)
     {
-        if (Estado == NavigationState.Grounded) return false;
-        bool descenso = maniobra && direccion.y < -.8f && !solicitaBoost;
-        if (!atraqueAsistido && (!descenso || rb.linearVelocity.y > .5f)) return false;
-        if ((maniobra && !descenso) || !CubiertaBajoElCasco())
+        if (!CubiertaBajoElCasco())
         {
-            if (atraqueAsistido) Estado = NavigationState.AutoStabilizing;
+            Estado = NavigationState.AutoStabilizing;
             atraqueAsistido = false;
             return false;
         }
 
-        atraqueAsistido = true;
-        Estado = NavigationState.Landing;
         InterrumpirPropulsion(dt);
         AnguloObjetivo = AnguloReposo;
         float descensoAnterior = rb.linearVelocity.y;
@@ -289,22 +298,24 @@ public class NaveController : MonoBehaviour
 
     private bool CubiertaBajoElCasco()
     {
-        // Verifica apoyo en el centro y a ambos lados, para evitar iniciar el atraque sobre el borde de un foso.
-        float altura = 0;
+        if (cubiertaAtraque == null || !cubiertaAtraque.enabled || !cubiertaAtraque.gameObject.activeInHierarchy) return false;
+        // Exige cubierta despejada tanto bajo el centro como en los extremos del casco horizontal.
+        float margen = 0;
+        for (int i = 0; i < numeroFormasSuelo; i++)
+            margen = Mathf.Max(margen, Mathf.Abs(formasSuelo[i].center.y) + formasSuelo[i].extents.y);
         for (int i = -1; i <= 1; i++)
         {
-            Vector3 origen = rb.position + Vector3.right * (i * 1.65f);
+            Vector3 origen = rb.position + Vector3.right * (i * margen);
             int count = Physics.RaycastNonAlloc(origen, Vector3.down, impactosSuelo, alcanceAtraque,
                 capasSuelo, QueryTriggerInteraction.Ignore);
-            float distancia = float.PositiveInfinity;
+            RaycastHit nearest = default;
             for (int j = 0; j < count; j++)
             {
                 var hit = impactosSuelo[j];
-                if (hit.collider.attachedRigidbody != rb && hit.normal.y > .75f)
-                    distancia = Mathf.Min(distancia, hit.distance);
+                if (hit.collider.attachedRigidbody != rb && (nearest.collider == null || hit.distance < nearest.distance))
+                    nearest = hit;
             }
-            if (!float.IsFinite(distancia) || (i > -1 && Mathf.Abs(distancia - altura) > .25f)) return false;
-            altura = distancia;
+            if (nearest.collider != cubiertaAtraque || nearest.normal.y < .95f) return false;
         }
         return true;
     }
@@ -583,7 +594,11 @@ public class NaveController : MonoBehaviour
         Reiniciar();
     }
 
-    internal void HabilitarAtraqueAsistido(float alcance) => alcanceAtraque = Mathf.Max(0, alcance);
+    internal void SetDockingDeck(Collider deck, float range = 5)
+    {
+        cubiertaAtraque = deck;
+        alcanceAtraque = range;
+    }
 
     public void ApplyShipStats(ShipStats effective, float fuel, bool refreshColliders)
     {

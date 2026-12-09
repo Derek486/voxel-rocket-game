@@ -15,7 +15,7 @@ public sealed class ChapterSession : MonoBehaviour
     [SerializeField] ChapterLocation[] locations;
     [SerializeField] ChapterRoute[] routes;
     [SerializeField] ChapterBackdrop backdrop;
-    [SerializeField, Min(1)] float startFuel = 56, reserveFuel = 38, reserveHull = 35;
+    [SerializeField, Min(1)] float startFuel = 90, reserveFuel = 38, reserveHull = 35;
     [SerializeField, Min(1)] float emergencyThreshold = 9, flightRange = 105;
     [SerializeField, Min(1)] float startHull = 74;
     [SerializeField, Min(0)] float landingApproach = 5;
@@ -24,11 +24,10 @@ public sealed class ChapterSession : MonoBehaviour
     InventoryInput menuInput;
     ChapterLocation current, selected;
     Screen screen, parent;
-    float enteredAt, arrivalAt, messageUntil;
+    float enteredAt, messageUntil;
     string message;
-    int unlockFrame, choice;
-    bool quietMotion, introducedInventory;
-    float inventoryHintUntil;
+    int unlockFrame, choice, bindFrame;
+    bool quietMotion, bindingHeal;
     ChapterProgress Progress => ship.Chapter;
     internal IReadOnlyList<ChapterLocation> Locations => locations;
     internal IReadOnlyList<ChapterRoute> Routes => routes;
@@ -49,8 +48,6 @@ public sealed class ChapterSession : MonoBehaviour
         AudioListener.volume = PlayerPrefs.GetFloat("overborne.volume", .8f);
         quietMotion = PlayerPrefs.GetInt("overborne.quietMotion", 0) != 0;
         backdrop.SetReducedMotion(quietMotion);
-        ship.Flight.HabilitarAtraqueAsistido(landingApproach);
-        crew.ChapterHud = true;
         view = new ChapterView(crew.Panels);
         menuInput = new InventoryInput(Navigate, Confirm, Back);
         Show(Screen.Title);
@@ -86,7 +83,23 @@ public sealed class ChapterSession : MonoBehaviour
             }
         }
 
-        menuInput.Read();
+        if (bindingHeal)
+        {
+            if (Time.frameCount == bindFrame || Keyboard.current == null) return;
+            foreach (var key in Keyboard.current.allKeys)
+            {
+                if (!key.wasPressedThisFrame) continue;
+                if (key.keyCode != Key.Escape && !crew.TryBindHeal(key))
+                {
+                    Render("Esa tecla ya tiene otra función. Elige otra.");
+                    return;
+                }
+                bindingHeal = false;
+                Render();
+                return;
+            }
+        }
+        else menuInput.Read();
     }
 
     void UpdateGame()
@@ -97,7 +110,8 @@ public sealed class ChapterSession : MonoBehaviour
         if (exploreInput && keys?.escapeKey.wasPressedThisFrame == true) { Show(Screen.Pause); return; }
         if (exploreInput && keys?.mKey.wasPressedThisFrame == true) { OpenChart(Screen.Game); return; }
 
-        if (crew.Mode == CrewSession.TravelMode.Pilot)
+        bool pilot = crew.Mode == CrewSession.TravelMode.Pilot;
+        if (pilot)
         {
             if (Mathf.Abs(ship.transform.position.x - current.entry.position.x) > flightRange ||
                 ship.transform.position.y < -14 || ship.transform.position.y > 58)
@@ -105,7 +119,7 @@ public sealed class ChapterSession : MonoBehaviour
                 ship.Flight.Reiniciar();
                 Report("La baliza de retorno te ha recuperado.");
             }
-            if (NeedsRecovery && keys?.hKey.wasPressedThisFrame == true)
+            if (!crew.InputBlocked && !ship.Flight.Docking && NeedsRecovery && keys?.jKey.wasPressedThisFrame == true)
             {
                 ship.RecoverForChapter(reserveFuel, reserveHull);
                 ship.Flight.Reiniciar();
@@ -118,46 +132,13 @@ public sealed class ChapterSession : MonoBehaviour
             if (entry.Enemy.isActiveAndEnabled && entry.Enemy.Actor.Alive && entry.Enemy.transform.position.y < -7)
                 entry.Enemy.ResetEnemy();
 
-        if (!introducedInventory && crew.CanExplore)
-        {
-            introducedInventory = true;
-            inventoryHintUntil = Time.unscaledTime + 13;
-        }
-        view.Hud(crew, ship, exploreInput, current.title, HudText(), Time.unscaledTime < messageUntil ? message : null,
-            crew.Mode == CrewSession.TravelMode.Pilot && NeedsRecovery);
+        crew.SetChapterNotice(Time.unscaledTime < messageUntil ? message :
+            pilot && !ship.Flight.Docking && NeedsRecovery ? "[J] Solicitar remolque de emergencia" : null);
     }
 
     bool NeedsRecovery => ship.Flight.CombustibleActual < emergencyThreshold ||
         ship.Integrity <= 0 || !routes.Any(route => (route.From == current || route.To == current) &&
             CanPlot(route.From == current ? route.To : route.From) && ship.Flight.CombustibleActual >= route.Fuel);
-
-    string HudText()
-    {
-        float elapsed = Time.unscaledTime - arrivalAt;
-        if (elapsed < 5) return current.arrival;
-        if (crew.Mode == CrewSession.TravelMode.Cabin) return "E · Usa los terminales. Ingeniería trabaja con materiales del baúl.";
-        if (crew.Mode == CrewSession.TravelMode.Pilot)
-        {
-            if (current == locations[0] && elapsed < 23)
-                return elapsed < 11 ? "WASD / ↑↓←→ · Maniobra en XY. Suelta para estabilizarte."
-                    : "Shift · Impulso   /   Espacio · Freno   /   M · Carta estelar";
-            if (current.id == "kael" && !Cleared("kael-veta"))
-                return "G · Abre la veta brillante con pulsos de proa. Aterriza para recoger el mineral.";
-            if (!ship.Boarding.Parked && current != locations[0])
-                return "Busca las luces de atraque. Mantén S hasta posar la nave y deja que se nivele.  /  M · Carta";
-            return ship.Boarding.Parked
-                ? "E · Salir   /   F · Camarote   /   W · Despegar   /   M · Carta"
-                : "M · Carta estelar   /   Esc · Pausa";
-        }
-        if (Time.unscaledTime < inventoryHintUntil || current.id == "vesper" && !HasSignal(current) &&
-            crew.Actor.transform.position.x < current.safeFoot.position.x + 12)
-            return "Tab · Mochila   /   1–4 · Accesos rápidos   /   E · Baúl, junto a la compuerta exterior";
-        if (current.id == "vesper" && crew.Actor.transform.position.x > current.safeFoot.position.x + 49 && !HasSignal(current))
-            return "Envía materiales al baúl para mejorar en Ingeniería. El transmisor queda al este.";
-        if (current.encounters.Length > 0 && !EncounterComplete(current))
-            return $"{current.objective}\nRatón · Apunta y dispara   /   R · Recarga   /   Shift + Espacio · Salto largo";
-        return HasSignal(current) ? "Transmisión registrada · vuelve a los mandos para continuar." : current.objective;
-    }
 
     void Begin()
     {
@@ -200,13 +181,16 @@ public sealed class ChapterSession : MonoBehaviour
             entry.Enemy.Actor.Died += EncounterChanged;
         }
         Physics.SyncTransforms();
+        ship.Flight.SetDockingDeck(location.landingDeck, landingApproach);
         ship.Flight.ArriveAt(location.entry.position, location.entry.rotation);
         crew.ArriveAt(location.safeFoot, ship.Boarding);
         ship.SetChapterAutosave(true);
-        arrivalAt = Time.unscaledTime;
-        messageUntil = 0;
         backdrop.Follow(current);
         Show(Screen.Game);
+        string hint = current == locations[0] ? "WASD · Maniobrar   /   Espacio · Frenar   /   M · Carta estelar" :
+            current.id == "kael" && !Cleared("kael-veta") ? "G · Fractura la veta y recoge el mineral a pie." :
+            "Reduce la velocidad sobre las luces de atraque y pulsa E.";
+        Report($"{current.arrival}\n{hint}", 8);
     }
 
     void EncounterChanged()
@@ -290,7 +274,8 @@ public sealed class ChapterSession : MonoBehaviour
     void Travel()
     {
         var route = Array.Find(routes, link => link.Connects(current, selected));
-        if (route.From == null || !CanPlot(selected) || crew.Mode != CrewSession.TravelMode.Pilot || !crew.Actor.Alive) return;
+        if (route.From == null || !CanPlot(selected) || crew.Mode != CrewSession.TravelMode.Pilot ||
+            !crew.Actor.Alive || ship.Flight.Docking) return;
         float fuel = ship.Flight.CombustibleActual - route.Fuel;
         if (fuel < 0) return;
         string origin = Progress.Location;
@@ -334,8 +319,10 @@ public sealed class ChapterSession : MonoBehaviour
                 view.Menu("PAUSA", current.title, choice, error, false, "Reanudar", "Mapa", "Configuración", "Volver al menú principal");
                 break;
             case Screen.Settings:
-                view.Menu("CONFIGURACIÓN", "A / D   AJUSTAR VOLUMEN", choice, error, false,
-                    $"Volumen general   {AudioListener.volume:P0}", $"Movimiento ambiental   {(quietMotion ? "Reducido" : "Completo")}", "Volver");
+                view.Menu("CONFIGURACIÓN", bindingHeal ? "PULSA UNA TECLA PARA CURAR · ESC CANCELA" : "A / D   AJUSTAR VOLUMEN",
+                    choice, error, false, $"Volumen general   {AudioListener.volume:P0}",
+                    $"Movimiento ambiental   {(quietMotion ? "Reducido" : "Completo")}",
+                    $"Controles · Curar   [{crew.HealKey}]", "Volver");
                 break;
             case Screen.Credits:
                 view.Menu("CRÉDITOS", "OVERBORNE · Proyecto TIF IDSE / UNSA\nArte voxel, diseño y programación · Equipo Overborne\nAudio de motor · freesound_community", choice, error, false, "Volver");
@@ -346,10 +333,11 @@ public sealed class ChapterSession : MonoBehaviour
             case Screen.Travel:
                 var route = Array.Find(routes, link => link.Connects(current, selected));
                 bool aboard = crew.Mode == CrewSession.TravelMode.Pilot && crew.Actor.Alive;
+                bool docking = ship.Flight.Docking;
                 bool enough = ship.Flight.CombustibleActual >= route.Fuel;
                 view.Popup(selected.title, $"Consumo: {route.Fuel:0.#}   /   Tanque: {ship.Flight.CombustibleActual:0.#}" +
-                    (!aboard ? "\nVuelve a los mandos para trazar el salto." : !enough ? "\nCombustible insuficiente." : ""),
-                    choice, error, !aboard || !enough);
+                    (!aboard ? "\nVuelve a los mandos para trazar el salto." : docking ? "\nEspera a que termine el atraque." :
+                    !enough ? "\nCombustible insuficiente." : ""), choice, error, !aboard || docking || !enough);
                 break;
             case Screen.End: view.Menu("CONTINUARÁ", "OVERBORNE — CHAPTER I", choice, error, false, "Volver al menú principal"); break;
             default: view.Cinematic(screen, 0); break;
@@ -382,7 +370,7 @@ public sealed class ChapterSession : MonoBehaviour
         {
             int count = screen switch
             {
-                Screen.Title => 5, Screen.Pause => 4, Screen.Settings => 3,
+                Screen.Title => 5, Screen.Pause or Screen.Settings => 4,
                 Screen.Replace or Screen.Quit or Screen.Leave or Screen.Travel => 2, _ => 1
             };
             int first = screen == Screen.Title && !ship.HasSave ? 1 : 0;
@@ -420,7 +408,8 @@ public sealed class ChapterSession : MonoBehaviour
                 }
                 break;
             case Screen.Settings:
-                if (choice == 2) Back();
+                if (choice == 3) Back();
+                else if (choice == 2) { bindingHeal = true; bindFrame = Time.frameCount; Render(); }
                 else if (choice == 0) { SetVolume(AudioListener.volume >= .99f ? 0 : AudioListener.volume + .1f); Render(); }
                 else
                 {

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResourceDefinition
   id: fuel
   nombre: Combustible refinado
-  descripcion: "C\xE1psula \xE1mbar; aporta 30 unidades al tanque desde el ba\xFAl."
+  descripcion: Aporta 30 unidades al tanque. Usa F desde los mandos.
   color: {r: 1, g: 0.8, b: 0.35, a: 1}
   icon: {fileID: 2800000, guid: e1b8c6b397c71a33381e83e2e5a34555, type: 3}
   width: 1

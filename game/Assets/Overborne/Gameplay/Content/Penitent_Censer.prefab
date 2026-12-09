@@ -88,10 +88,10 @@ MonoBehaviour:
     clip: {fileID: -1304387373167265313, guid: bbc397e60463202cf9f8b6498d63b0d6, type: 3}
   - pose: Caida final
     clip: {fileID: 6418232778778611046, guid: bbc397e60463202cf9f8b6498d63b0d6, type: 3}
-  walkSpeed: 1.65
+  walkSpeed: 1.8
   runSpeed: 5.6
   jumpHeight: 1.2
-  maxHealth: 90
+  maxHealth: 55
   damageReduction: 0
   faction: 1
 --- !u!114 &8800743072705231874
@@ -116,7 +116,7 @@ MonoBehaviour:
   meleeDamage: 0
   rangedDamage: 0
   meleeReach: 1.45
-  cooldown: 2.2
+  cooldown: 3
   originHeight: 0.8
 --- !u!82 &2811172665874412486
 AudioSource:
@@ -229,22 +229,36 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GroundEnemy
   definition:
     Name: Incensario
+    Archetype: 2
     Stats:
-      MaxHealth: 90
-      Damage: 0
-      MovementSpeed: 1.65
-      DetectionRange: 8
-      AttackRange: 3.7
-      AttackCooldown: 2.2
-      ProjectileSpeed: 0
-      AttackWindup: 1.25
+      MaxHealth: 55
+      Damage: 12
+      MovementSpeed: 1.8
+      DetectionRange: 9
+      AttackRange: 6.2
+      AttackCooldown: 3
+      ProjectileSpeed: 6
+      AttackWindup: 0.85
     AvailableRanks: 010000000200000003000000i
     ProjectileLifetime: 1.4
-    NaturalPoiseThreshold: 21
+    Aim:
+      Lead: 0.54
+      SpreadDegrees: 4.2
+    NaturalPoiseThreshold: 25
+    PreferredDistance: 4.6
+    AttackRecovery: 0.35
+    FollowUpInterval: 0
+    DashDistance: 0
+    AreaRadius: 1.65
+    HealRadius: 4.5
+    HealPerTick: 2
+    OverloadHealth: 0
+    OverloadWindup: 0
+    OverloadRadius: 0
   initialRank: 1
   ranged: 0
   detection: 8
-  leash: 9
+  leash: 10
   rangedReach: 5.4
   attackContact: 1.25
   patrolDistance: 0

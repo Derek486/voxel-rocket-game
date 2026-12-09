@@ -20,25 +20,27 @@ public sealed class GroundWeapon : MonoBehaviour
     [SerializeField] float meleeReach = 1.45f, cooldown = .45f, originHeight = .8f;
     readonly HashSet<GroundProjectile> activeShots = new();
     readonly Stack<GroundProjectile> pool = new();
+    readonly RaycastHit[] traceBuffer = new RaycastHit[16];
+    readonly Collider[] overlapBuffer = new Collider[12];
+    readonly List<GroundAttackArea> areas = new();
     GroundActor actor;
     PistolVisual pistol;
-    float readyAt, meleeReadyAt, reloadAt;
+    float readyAt, meleeReadyAt;
 
     public CombatBalance Balance => balance;
     public int Tier { get; private set; } = 1;
     public WeaponStats Stats => balance.Weapon(Tier).Stats;
-    public int Charges { get; private set; }
-    public bool Reloading => reloadAt > 0;
-    public float ReloadRemaining => Mathf.Max(0, reloadAt - Time.time);
     public Vector3 Origin => transform.position + Vector3.up * originHeight;
     public bool Ready => Time.time >= readyAt;
+    internal float CooldownRemaining => Mathf.Max(0, readyAt - Time.time);
+    internal float HitMarkerUntil { get; private set; }
     internal float BaseCooldown => cooldown;
     internal float BaseMeleeReach => meleeReach;
     internal float BaseDamage(bool ranged) => ranged ? rangedDamage : meleeDamage;
     internal float BaseProjectileSpeed => projectile != null ? projectile.BaseSpeed : 0;
     public event Action TierChanged;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-    public float DebugCooldown => Mathf.Max(0, readyAt - Time.time);
+    public float DebugCooldown => CooldownRemaining;
     public Vector3 LastMeleeOrigin { get; private set; }
     public Vector3 LastMeleeDirection { get; private set; }
     public float LastMeleeUntil { get; private set; }
@@ -48,82 +50,77 @@ public sealed class GroundWeapon : MonoBehaviour
     const float MeleeRadius = .38f;
 #endif
 
-    void Awake()
-    {
-        actor = GetComponent<GroundActor>();
-        if (balance != null && actor.Faction == 0) Refill();
-    }
+    void Awake() => actor = GetComponent<GroundActor>();
 
     void Start()
     {
         if (balance != null && actor.Faction == 0)
         {
-            pistol = new PistolVisual(actor, balance);
+            pistol = new PistolVisual(actor.VisualRig, actor.transform, balance);
             pistol.ApplyTier(Tier, balance.Weapon(Tier).Pulse);
         }
     }
-
-    void Update()
-    {
-        if (Reloading && Time.time >= reloadAt && actor.Alive) Refill();
-    }
-
-    void LateUpdate() => pistol?.Tick();
 
     internal bool SetTier(int tier)
     {
         if (balance == null || balance.Weapon(tier) == null) return false;
         if (Tier == tier) return true;
         Tier = tier;
-        Refill();
         pistol?.ApplyTier(tier, balance.Weapon(tier).Pulse);
         TierChanged?.Invoke();
         return true;
     }
 
-    public void Reload()
-    {
-        if (!actor.Alive || Reloading || Charges >= Stats.MagazineCapacity) return;
-        reloadAt = Time.time + Stats.ReloadTime;
-        Play(balance.ChargeSound, .8f);
-    }
+    internal void RestorePistolPose() => pistol?.Restore();
+    internal void ResetPistolPose() => pistol?.Reset();
+    internal void AimPistol(Vector3? point, float dt) => pistol?.Aim(point, transform, dt);
 
-    public bool FirePistol(Vector3 direction)
+    public bool FirePistol(Vector3 point)
     {
-        if (!actor.Alive || !Ready || Reloading || Charges <= 0 || projectile == null || direction.sqrMagnitude < .01f)
-            return false;
+        if (!actor.Alive || actor.Healing || !Ready || projectile == null || balance == null) return false;
+        pistol?.AlignBarrel(point, transform);
+        Vector3 muzzle = pistol != null ? pistol.Muzzle : Origin;
+        Vector3 direction = point - muzzle;
+        if (direction.sqrMagnitude < .0001f)
+            direction = pistol != null ? pistol.Forward : transform.forward;
         var upgrade = balance.Weapon(Tier);
         var stats = upgrade.Stats;
         readyAt = Time.time + 1 / Mathf.Max(.01f, stats.FireRate);
-        actor.Gesture("Disparo", Mathf.Min(Mathf.Max(.25f, actor.ClipLength("Disparo")), readyAt - Time.time));
-        direction.Normalize();
-        Shoot(direction, new ProjectileDefinition(stats.Damage, stats.ProjectileSpeed,
-            balance.PlayerProjectileLifetime, actor.Faction, upgrade.Pulse, true, upgrade.PoiseDamageMultiplier));
-        pistol?.Flash(direction);
-        if (--Charges == 0) Reload();
+        var flight = new ProjectileDefinition(stats.Damage, stats.ProjectileSpeed,
+            balance.PlayerProjectileLifetime, actor.Faction, upgrade.Pulse, true);
+        ShootFromMuzzle(muzzle, direction.normalized, flight);
+        pistol?.Flash();
         return true;
     }
 
-    internal void EnemyAttack(Vector3 direction, bool ranged, EnemyStats stats, float damage, float lifetime)
+    internal void StartEnemyCooldown(float duration) => readyAt = Time.time + duration;
+
+    internal void EnemyShot(Vector3 muzzle, Vector3 point, float speed, float damage, float lifetime, float zoneRadius = 0,
+        float sizeMultiplier = 1, float lengthMultiplier = 1)
     {
-        if (!actor.Alive || !Ready) return;
-        readyAt = Time.time + stats.AttackCooldown;
+        Vector3 direction = point - muzzle;
+        if (projectile == null || speed <= 0 || direction.sqrMagnitude < .0001f) return;
         var style = EnemyStyle(damage);
-        var attack = new ProjectileDefinition(damage, stats.ProjectileSpeed, lifetime, actor.Faction, style, false);
-        if (ranged && projectile != null) Shoot(direction, attack);
-        else if (!ranged) StrikeMelee(direction, stats.AttackRange, attack);
+        style.Size *= sizeMultiplier;
+        style.Length *= lengthMultiplier;
+        var flight = new ProjectileDefinition(damage, speed, lifetime, actor.Faction, style, false, zoneRadius: zoneRadius);
+        ShootFromMuzzle(muzzle, direction.normalized, flight);
     }
+
+    internal void EnemyMelee(Vector3 direction, float reach, float damage, float sweepAngle = 0) =>
+        StrikeMelee(direction, reach, new ProjectileDefinition(damage, 0, 0, actor.Faction, EnemyStyle(damage), false), sweepAngle);
 
     public void Melee(Vector3 direction)
     {
-        if (!actor.Alive || Time.time < meleeReadyAt || direction.sqrMagnitude < .01f) return;
+        direction.y = 0;
+        if (!actor.Alive || actor.Healing || Time.time < meleeReadyAt || direction.sqrMagnitude < .01f) return;
         meleeReadyAt = Time.time + cooldown;
         actor.Gesture("Golpe", Mathf.Max(.35f, actor.ClipLength("Golpe")));
         StrikeMelee(direction.normalized, meleeReach,
             new ProjectileDefinition(meleeDamage, 0, 0, actor.Faction, PlayerMeleeImpact, false));
     }
 
-    void StrikeMelee(Vector3 direction, float reach, ProjectileDefinition attack)
+    void StrikeMelee(Vector3 direction, float reach, ProjectileDefinition attack, float sweepAngle = 0)
     {
         Play(swing, attack.Style.Pitch);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -132,55 +129,171 @@ public sealed class GroundWeapon : MonoBehaviour
         LastMeleeUntil = Time.time + .35f;
         MeleeReach = reach;
 #endif
-        if (Trace(Origin, direction, MeleeRadius, reach, out var contact, actor.Faction))
-            Hit(contact, attack);
+        if (sweepAngle <= 0) { MeleeArcRay(direction, reach, attack, null); return; }
+        var struck = new HashSet<Collider>();
+        int rays = Mathf.CeilToInt(sweepAngle / 12);
+        for (int i = -rays; i <= rays; i++)
+            MeleeArcRay(Quaternion.AngleAxis(i * sweepAngle / rays, Vector3.up) * direction, reach, attack, struck);
+    }
+
+    void MeleeArcRay(Vector3 direction, float reach, ProjectileDefinition attack, HashSet<Collider> struck)
+    {
+        if (!Trace(Origin, direction, MeleeRadius, reach, out var contact, attack.Faction) ||
+            (Origin - contact.point).sqrMagnitude > reach * reach) return;
+        var victim = contact.collider.GetComponentInParent<GroundActor>();
+        var key = victim != null ? victim.GetComponent<CharacterController>() : contact.collider;
+        if (struck == null || struck.Add(key)) Hit(contact, attack, actor.Faction == 0);
     }
 
     internal ProjectileStyle EnemyStyle(float damage) => balance != null ? balance.EnemyPulse(damage) :
         new ProjectileStyle { Color = Color.yellow, Size = 1, Length = 1, Emission = 1, Pitch = 1, ImpactScale = 1 };
 
-    internal void Support(float radius, int amount, float interval)
+    internal void Support(float radius, int amount)
     {
-        if (!actor.Alive || !Ready) return;
-        readyAt = Time.time + interval;
         Play(shot, 1);
         foreach (var contact in Physics.OverlapSphere(Origin, radius, ~0, QueryTriggerInteraction.Ignore))
             if (contact.TryGetComponent<GroundActor>(out var ally) && ally != actor && ally.Faction == actor.Faction)
                 ally.RestoreHealth(amount);
     }
 
-    void Shoot(Vector3 direction, ProjectileDefinition flight)
+    void ShootFromMuzzle(Vector3 muzzle, Vector3 direction, ProjectileDefinition flight)
     {
+        PlayShot(flight);
+        Vector3 barrel = muzzle - Origin;
+        if (barrel.sqrMagnitude > .0001f && ProjectileHits(Origin, barrel.normalized,
+            projectile.BaseRadius * flight.Style.Size, barrel.magnitude, flight)) return;
+
         var rotation = Quaternion.LookRotation(direction);
         GroundProjectile bolt = pool.Count > 0 ? pool.Pop() : Instantiate(projectile);
         if (bolt.gameObject.scene != gameObject.scene) SceneManager.MoveGameObjectToScene(bolt.gameObject, gameObject.scene);
-        bolt.transform.SetPositionAndRotation(Origin, rotation);
+        bolt.transform.SetPositionAndRotation(muzzle, rotation);
         activeShots.Add(bolt);
         bolt.gameObject.SetActive(true);
         bolt.Launch(this, direction, flight, balance != null ? balance.TrailMaterial : null);
-        Play(flight.Style.Shot != null ? flight.Style.Shot : shot, flight.Style.Pitch);
+    }
+
+    void PlayShot(ProjectileDefinition flight) => Play(flight.Style.Shot != null ? flight.Style.Shot : shot, flight.Style.Pitch);
+
+    internal bool ProjectileHits(Vector3 origin, Vector3 direction, float radius, float distance, ProjectileDefinition flight)
+    {
+        // Sweeps miss colliders that already overlap their origin, e.g. a gun pressed against cover.
+        var colliders = overlapBuffer;
+        int count = Physics.OverlapSphereNonAlloc(origin, radius, colliders, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        if (count == colliders.Length)
+        {
+            colliders = Physics.OverlapSphere(origin, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            count = colliders.Length;
+        }
+        Collider overlap = null;
+        for (int i = 0; i < count; i++)
+        {
+            var candidate = colliders[i];
+            if (candidate.transform.IsChildOf(transform)) continue;
+            var other = candidate.GetComponentInParent<GroundActor>();
+            if (other == null) { overlap = candidate; break; }
+            if (other.Alive && other.Faction != flight.Faction) overlap = candidate;
+        }
+        if (overlap != null)
+        {
+            Hit(overlap, origin, -direction, flight);
+            return true;
+        }
+        if (!Trace(origin, direction, radius, distance, out var contact, flight.Faction)) return false;
+        Hit(contact, flight);
+        return true;
     }
 
     internal bool Trace(Vector3 origin, Vector3 direction, float radius, float distance, out RaycastHit contact,
-        int? ignoreFaction = null)
+        int? ignoreFaction = null, bool ignoreActors = false)
     {
         contact = default;
         float nearest = float.PositiveInfinity;
-        foreach (var candidate in Physics.SphereCastAll(origin, radius, direction, distance, ~0, QueryTriggerInteraction.Ignore))
+        int count = radius > 0
+            ? Physics.SphereCastNonAlloc(origin, radius, direction, traceBuffer, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            : Physics.RaycastNonAlloc(origin, direction, traceBuffer, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        var candidates = traceBuffer;
+        if (count == traceBuffer.Length)
         {
+            candidates = radius > 0
+                ? Physics.SphereCastAll(origin, radius, direction, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                : Physics.RaycastAll(origin, direction, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            count = candidates.Length;
+        }
+        for (int i = 0; i < count; i++)
+        {
+            var candidate = candidates[i];
             if (candidate.collider.transform.IsChildOf(transform) || candidate.distance >= nearest) continue;
-            if (ignoreFaction.HasValue && candidate.collider.GetComponentInParent<GroundActor>() is GroundActor other &&
-                other.Faction == ignoreFaction.Value) continue;
+            if ((ignoreActors || ignoreFaction.HasValue) &&
+                candidate.collider.GetComponentInParent<GroundActor>() is GroundActor other &&
+                (ignoreActors || other.Faction == ignoreFaction.Value)) continue;
             nearest = candidate.distance;
             contact = candidate;
         }
         return contact.collider != null;
     }
 
-    internal void Hit(RaycastHit contact, ProjectileDefinition flight)
+    void Hit(RaycastHit contact, ProjectileDefinition flight, bool meleeMarker = false) =>
+        Hit(contact.collider, contact.point, contact.normal, flight, meleeMarker);
+
+    void Hit(Collider collider, Vector3 point, Vector3 normal, ProjectileDefinition flight, bool meleeMarker = false)
     {
-        DamageSystem.Apply(contact.collider.GetComponentInParent<GroundActor>(), flight.Damage, flight.Faction, flight.PoiseDamageMultiplier);
-        PlayImpact(contact.point, contact.normal, flight.Style);
+        bool damaged = DamageSystem.Apply(collider.GetComponentInParent<GroundActor>(), flight.Damage, flight.Faction, flight.PoiseDamageMultiplier);
+        if (damaged && (flight.PlayerPulse || meleeMarker)) HitMarkerUntil = Time.unscaledTime + .16f;
+        PlayImpact(point, normal, flight.Style);
+        LandProjectile(point + normal * .08f, flight);
+    }
+
+    internal void LandProjectile(Vector3 point, ProjectileDefinition flight)
+    {
+        if (flight.ZoneRadius <= 0 || !actor.Alive || !isActiveAndEnabled) return;
+        if (!TryFindFloor(point + Vector3.up * .12f, out var floor)) return;
+        var previous = areas.FindIndex(area => area.Kind == GroundAttackArea.Mode.Zone);
+        if (previous >= 0)
+        {
+            areas[previous].Dispose();
+            areas.RemoveAt(previous);
+        }
+        areas.Add(new GroundAttackArea(this, GroundAttackArea.Mode.Zone, floor, flight.ZoneRadius, flight.Damage / 3, flight.Style));
+    }
+
+    internal bool TryFindFloor(Vector3 above, out Vector3 floor)
+    {
+        floor = default;
+        if (!Trace(above, Vector3.down, 0, 8, out var hit, ignoreActors: true) || hit.normal.y < .5f) return false;
+        floor = hit.point;
+        return true;
+    }
+
+    internal void GroundBurst(Vector3 center, float radius, float damage, bool explosion)
+    {
+        var style = EnemyStyle(damage);
+        PlayImpact(center, Vector3.up, style);
+        areas.Add(new GroundAttackArea(this, explosion ? GroundAttackArea.Mode.Explosion : GroundAttackArea.Mode.Wave,
+            center, radius, damage, style));
+    }
+
+    internal void HealFeedback(Vector3 point)
+    {
+        var style = EnemyStyle(0);
+        style.Color = new Color(.38f, 1, .6f);
+        style.ImpactScale = .65f;
+        PlayImpact(point, Vector3.up, style, .2f);
+    }
+
+    void Update()
+    {
+        for (int i = areas.Count - 1; i >= 0; i--)
+        {
+            if (areas[i].Tick()) continue;
+            areas[i].Dispose();
+            areas.RemoveAt(i);
+        }
+    }
+
+    void ClearAreas()
+    {
+        foreach (var area in areas) area.Dispose();
+        areas.Clear();
     }
 
     internal void StaggerFeedback()
@@ -198,7 +311,7 @@ public sealed class GroundWeapon : MonoBehaviour
     internal void DebugImpact(GroundActor target)
     {
         var upgrade = balance.Weapon(Tier);
-        DamageSystem.Apply(target, upgrade.Stats.Damage, actor.Faction, upgrade.PoiseDamageMultiplier);
+        DamageSystem.Apply(target, upgrade.Stats.Damage, actor.Faction);
         PlayImpact(target.transform.position + Vector3.up * .85f, -target.transform.forward, upgrade.Pulse);
     }
 #endif
@@ -242,7 +355,9 @@ public sealed class GroundWeapon : MonoBehaviour
     public void ResetWeapon()
     {
         readyAt = meleeReadyAt = 0;
-        if (balance != null && actor != null && actor.Faction == 0) Refill();
+        ResetPistolPose();
+        HitMarkerUntil = 0;
+        ClearAreas();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         LastMeleeUntil = 0;
 #endif
@@ -256,14 +371,9 @@ public sealed class GroundWeapon : MonoBehaviour
         }
     }
 
-    void Refill()
-    {
-        Charges = Stats.MagazineCapacity;
-        reloadAt = 0;
-    }
-
     void OnDestroy()
     {
+        ClearAreas();
         foreach (var bolt in activeShots) if (bolt != null) Destroy(bolt.gameObject);
         foreach (var bolt in pool) if (bolt != null) Destroy(bolt.gameObject);
     }

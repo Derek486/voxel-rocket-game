@@ -8,6 +8,7 @@ public sealed class ResourcePickup : WorldInteraction
     int? remaining;
 
     public ResourceDefinition Item => resource;
+    void Awake() => PickupPresentation.Attach(transform);
     public override string Prompt(CrewSession crew) => crew.CanExplore ? $"Recoger {resource.nombre} ×{remaining ?? amount}" : null;
 
     public override void Use(CrewSession crew)

@@ -25,6 +25,13 @@ public static class PlaygroundGeometryOverlay
                     DrawCollider(camera, c, Hit);
             foreach (var bolt in Object.FindObjectsByType<GroundProjectile>(FindObjectsSortMode.None))
                 Capsule(camera, bolt.transform.position, bolt.Radius, 0, Hit);
+            foreach (var enemy in Object.FindObjectsByType<GroundEnemy>(FindObjectsSortMode.None))
+            {
+                var (origin, observed, predicted, shot, until) = enemy.DebugLastShot;
+                if (Time.time >= until) continue;
+                Line(camera, origin, shot, Hit);
+                Arrow(camera, observed, predicted - observed, Color.green);
+            }
             foreach (var weapon in Object.FindObjectsByType<GroundWeapon>(FindObjectsSortMode.None))
             {
                 if (Time.time >= weapon.LastMeleeUntil) continue;

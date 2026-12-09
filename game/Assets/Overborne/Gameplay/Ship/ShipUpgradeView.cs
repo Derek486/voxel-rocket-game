@@ -1,242 +1,476 @@
-using System;
-using System.Linq;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UIElements;
 using static GameplayPanels;
+using static GroundInventoryView;
 
-public sealed class ShipUpgradeView : IDisposable
+internal sealed class ShipUpgradeView
 {
+    const int Weapon = 0, Survival = 1, Expedition = 2;
+    static readonly string[] BelCategories = { "Armamento", "Supervivencia", "Expedición" };
+    static readonly Color PanelFill = new(.045f, .071f, .095f, .95f);
+    static readonly Color FocusFill = new(.055f, .16f, .185f, .98f);
+    static readonly Color UpgradeFill = new(.20f, .113f, .062f);
+    static readonly Color Increase = new(.42f, .92f, .64f);
+    static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+    static readonly string[][] Glyphs =
+    {
+        new[] { "..........", "........#.", ".########.", ".#.....###", ".#######..", "...##.#...", "..####....", "..##......", ".###......", ".........."},
+        new[] { "..........", ".##....##.", "####..####", "##########", "##########", ".########.", "..######..", "...####...", "....##....", ".........."},
+        new[] { "...####...", "..##..##..", "..######..", ".########.", ".##....##.", "##########", "##.####.##", "##.####.##", ".########.", ".........."},
+        new[] { "....##....", "...####...", "...####...", "..######..", "..######..", ".###..###.", "####..####", "##......##", "....##....", ".........."},
+        new[] { "...####...", "..######..", "..#.##.#..", "..######..", "...####...", "....##....", "..######..", ".##.##.##.", ".#.####.#.", ".........."}
+    };
+
     readonly CrewSession crew;
-    readonly VisualElement panel;
+    readonly int[] selected = new int[2];
     ShipSystems ship;
-    ShipUpgradeCategory category;
-    bool pistol;
-    ShipPreview preview;
-    float yaw = 35, pitch = 23;
+    Merchant merchant;
+    EngineeringPreview preview;
+    int tab, quotedLevel;
+    bool showingNext, invalidated;
     string result;
 
-    public ShipUpgradeView(CrewSession crew)
+    bool Bel => tab == 1;
+    int CategoryIndex => selected[tab];
+    string[] Categories => Bel ? BelCategories : ShipUpgradeCatalog.CategoryNames;
+    ShipUpgradeCategory ShipCategory => ShipUpgradeCatalog.Categories[CategoryIndex];
+    CombatBalance Balance => crew.Weapon.Balance;
+    ShipUpgradeDefinition NextModule => ship.Catalog.Find(ShipCategory, ship.Levels[ShipCategory] + 1);
+    WeaponUpgradeDefinition NextWeapon => Balance.Weapon(crew.Weapon.Tier + 1);
+    SurvivalUpgradeDefinition NextSurvival => Balance.Survival(crew.Actor.SurvivalTier + 1);
+    BackpackCatalog.Upgrade NextBag => crew.Inventory.Catalog.Get(crew.Inventory.Tier + 1);
+    int Level => LevelAt(CategoryIndex);
+    internal VisualElement Element { get; } = new() { name = "ingenieria" };
+    internal bool IsOpen => ship != null;
+    internal bool Confirming => quotedLevel != 0;
+    ShipUpgradeCost[] NextCosts => !Bel ? NextModule?.Costs : CategoryIndex switch
+    {
+        Weapon => NextWeapon?.Costs,
+        Survival => NextSurvival?.Costs,
+        _ => NextBag?.Costs
+    };
+
+    internal ShipUpgradeView(CrewSession crew)
     {
         this.crew = crew;
-        panel = crew.Panels.Panel("Ingeniería", 760);
-        Display(panel, false);
+        Element.style.flexGrow = 1;
+        Element.style.flexBasis = 0;
     }
 
-    public void Open(ShipSystems systems)
+    internal void Open(ShipSystems systems, Merchant station, bool bel)
     {
-        Close();
         ship = systems;
+        merchant = station;
+        tab = bel ? 1 : 0;
+        selected[0] = selected[1] = 0;
+        showingNext = true;
+        ship.Changed += Invalidate;
+        crew.Inventory.Changed += Invalidate;
+        preview = new EngineeringPreview(ship.Catalog);
+        Render();
+        preview.Visible = true;
+    }
+
+    internal void Update()
+    {
+        preview?.Rotate(Time.unscaledDeltaTime);
+        if (invalidated)
+        {
+            if (Confirming && quotedLevel != Level + 1) quotedLevel = 0;
+            Render();
+        }
+    }
+
+    void Invalidate() => invalidated = true;
+
+    int LevelAt(int index) => !Bel ? ship.Levels[ShipUpgradeCatalog.Categories[index]] : index switch
+    {
+        Weapon => crew.Weapon.Tier,
+        Survival => crew.Actor.SurvivalTier,
+        _ => crew.Inventory.Tier
+    };
+
+    int LimitAt(int index)
+    {
+        if (!Bel) return ShipUpgradeCatalog.MaxTier;
+        return index switch
+        {
+            Weapon => CombatBalance.MaxWeaponTier,
+            Survival => Balance.SurvivalTiers?.Length ?? 1,
+            _ => crew.Inventory.Catalog.Tiers.Length
+        };
+    }
+
+    internal bool Navigate(Vector2Int direction)
+    {
+        if (!IsOpen) return false;
+        if (Confirming) return true;
+        if (direction.x != 0)
+        {
+            int next = tab + direction.x;
+            if (next < 0 || next > 1) return false;
+            SelectTab(next);
+        }
+        else SelectCategory(Mathf.Clamp(CategoryIndex + direction.y, 0, Categories.Length - 1));
+        return true;
+    }
+
+    void SelectTab(int index)
+    {
+        if (tab == index || Confirming) return;
+        tab = index;
+        ResetPreview();
+    }
+
+    void SelectCategory(int index)
+    {
+        if (CategoryIndex == index || Confirming) return;
+        selected[tab] = index;
+        ResetPreview();
+    }
+
+    void ResetPreview()
+    {
         result = null;
-        ship.Changed += Refresh;
-        ship.Cargo.Changed += Refresh;
-        preview = new ShipPreview(ship.Catalog);
-        Refresh();
-        UpdateVisibility();
+        showingNext = true;
+        Render();
     }
 
-    public void UpdateVisibility()
+    bool CanPreview => IsOpen && NextCosts != null && (!Bel || CategoryIndex != Survival);
+
+    internal void TogglePreview()
     {
-        bool visible = ship != null && !crew.DebugInputBlocked;
-        Display(panel, visible);
-        if (preview != null) preview.Visible = visible && !pistol;
+        if (Confirming || !CanPreview) return;
+        showingNext = !showingNext;
+        Render();
     }
 
-    void Refresh()
+    string Rejection() => !Bel ? ship.ValidateUpgrade(NextModule, crew, merchant) : CategoryIndex switch
     {
-        panel.Clear();
-        var scroll = new ScrollView();
-        panel.Add(scroll);
-        var header = Row(scroll);
-        int general = ship.Levels.GeneralTier;
-        Label(header, $"INGENIERÍA   /   T{general} {ShipUpgradeCatalog.TierNames[general - 1]}", true).style.flexGrow = 1;
-        Button(header, "Cerrar [Esc]", crew.CloseInventory, false);
-        var tabs = Row(scroll);
-        tabs.style.flexWrap = Wrap.Wrap;
-        foreach (var option in ShipUpgradeCatalog.Categories)
-        {
-            int index = (int)option;
-            int installed = ship.Levels[option];
-            var tab = Button(tabs, "",
-                () => { pistol = false; category = option; result = null; Refresh(); });
-            var name = Row(tab);
-            name.style.justifyContent = Justify.Center;
-            if (ship.Catalog.Icons?.Length > index)
-            {
-                var icon = new Image { image = ship.Catalog.Icons[index], tintColor = Accent, pickingMode = PickingMode.Ignore };
-                icon.style.width = icon.style.height = 16;
-                name.Add(icon);
-            }
-            Label(name, ShipUpgradeCatalog.CategoryNames[index]).pickingMode = PickingMode.Ignore;
-            var steps = Label(tab, $"T{installed} {new string('■', installed)}{new string('□', 5 - installed)}");
-            steps.pickingMode = PickingMode.Ignore;
-            if (!pistol && option == category) steps.style.color = Accent;
-        }
-        Button(tabs, $"Pistola T{crew.Weapon.Tier}", () => { pistol = true; result = null; Refresh(); });
-        UpdateVisibility();
-        if (pistol)
-        {
-            PistolDetails(scroll);
-            return;
-        }
-        int tier = ship.Levels[category];
-        var current = ship.Catalog.Find(category, tier);
-        var next = ship.Catalog.Find(category, tier + 1);
-        var projection = next != null ? ship.Levels.With(category, next.Tier) : ship.Levels;
-        preview.Show(projection);
-        preview.Orbit(yaw, pitch);
-        var columns = Row(scroll);
-        columns.style.alignItems = Align.FlexStart;
-        var model = new VisualElement();
-        model.style.width = Length.Percent(49);
-        model.style.marginRight = 8;
-        columns.Add(model);
-        var image = new Image { name = "vista-modular", image = preview.Texture, scaleMode = ScaleMode.ScaleToFit };
-        image.style.height = 212;
-        image.style.backgroundColor = new Color(.04f, .065f, .095f);
-        model.Add(image);
-        Angle(model, "Giro", yaw, -180, 180, x => yaw = x);
-        Angle(model, "Elevación", pitch, -12, 70, x => pitch = x);
-        Button(model, "Ver pieza instalada", () => preview.Show(ship.Levels));
-        if (next != null) Button(model, "Ver mejora", () => preview.Show(projection));
-        var details = new VisualElement();
-        details.style.width = Length.Percent(49);
-        columns.Add(details);
-        Label(details, $"INSTALADO   T{tier}  {current.Name}", true);
-        Label(details, current.Description);
-        if (next != null)
-        {
-            Label(details, $"PROPUESTA   T{next.Tier}  {next.Name}", true);
-            Label(details, next.Description);
-        }
-        var values = ship.Catalog.Calculate(projection).Readout(category).ToArray();
-        int i = 0;
-        foreach (var (name, value, unit) in ship.Stats.Readout(category))
-        {
-            float future = values[i++].value;
-            Label(details, next == null ? $"{name}: {value:0.##} {unit}"
-                : $"{name}: {value:0.##} → {future:0.##} {unit} ({future - value:+0.##;-0.##;0})");
-        }
-        if (next != null)
-        {
-            Label(details, $"REQUISITOS · módulo T{next.RequiredTier} · nave aterrizada", true);
-            if (!string.IsNullOrEmpty(next.Unlock))
-                Label(details, $"{next.Unlock}: {(ship.IsUnlocked(next) ? "disponible" : "bloqueado")}");
-            foreach (var cost in next.Costs)
-            {
-                int available = ship.Cargo.Count(cost.Resource);
-                Label(details, $"{cost.Resource.nombre}: {available} / {cost.Amount}").style.color =
-                    available >= cost.Amount ? Accent : new Color(1, .58f, .34f);
-            }
-            var reason = ship.ValidateUpgrade(next, crew);
-            Button(details, "Confirmar mejora", () =>
-            {
-                ship.TryUpgrade(next, crew, out result);
-                Refresh();
-            }).SetEnabled(reason == null);
-            if (reason != null) Label(details, reason);
-        }
-        else Label(details, "NIVEL MÁXIMO", true);
-        if (!string.IsNullOrEmpty(result)) Label(scroll, result, true);
-    }
+        Weapon => ship.ValidateWeaponUpgrade(crew, merchant),
+        Survival => ship.ValidateSurvivalUpgrade(crew, merchant),
+        _ => ship.ValidateBackpackUpgrade(crew, merchant)
+    };
 
-    void PistolDetails(VisualElement parent)
+    internal void Purchase()
     {
-        var weapon = crew.Weapon;
-        var current = weapon.Balance.Weapon(weapon.Tier);
-        var next = weapon.Balance.Weapon(weapon.Tier + 1);
-        Label(parent, $"INSTALADA · T{weapon.Tier} {current.Name}", true);
-        Label(parent, current.Stats.ToString());
-        if (next == null) Label(parent, "NIVEL MÁXIMO", true);
+        if (ship == null || NextCosts == null) return;
+        result = Rejection();
+        if (result != null) quotedLevel = 0;
+        else if (!Confirming)
+        {
+            quotedLevel = Level + 1;
+            showingNext = true;
+        }
         else
         {
-            Label(parent, $"PROPUESTA · T{weapon.Tier + 1} {next.Name}", true);
-            Label(parent, next.Stats.ToString());
-            foreach (var cost in next.Costs)
-            {
-                int available = ship.Cargo.Count(cost.Resource);
-                Label(parent, $"{cost.Resource.nombre}: {available} / {cost.Amount}").style.color =
-                    available >= cost.Amount ? Accent : new Color(1, .58f, .34f);
-            }
-            string reason = ship.ValidateWeaponUpgrade(crew);
-            Button(parent, "Mejorar pistola", () => { ship.TryUpgradeWeapon(crew, out result); Refresh(); }).SetEnabled(reason == null);
-            if (reason != null) Label(parent, reason);
+            bool validQuote = quotedLevel == Level + 1;
+            quotedLevel = 0;
+            if (!validQuote) result = "El nivel instalado cambió.";
+            else if (Install()) showingNext = false;
         }
-        if (!string.IsNullOrEmpty(result)) Label(parent, result, true);
+        Render();
     }
 
-    void Angle(VisualElement parent, string name, float value, float min, float max, Action<float> change)
+    bool Install()
     {
-        var slider = new Slider(name, min, max) { value = value };
-        slider.RegisterValueChangedCallback(evt => { change(evt.newValue); preview.Orbit(yaw, pitch); });
-        parent.Add(slider);
+        return !Bel ? ship.TryUpgrade(NextModule, crew, merchant, out result) : CategoryIndex switch
+        {
+            Weapon => ship.TryUpgradeWeapon(crew, merchant, out result),
+            Survival => ship.TryUpgradeSurvival(crew, merchant, out result),
+            _ => ship.TryUpgradeBackpack(crew, merchant, out result)
+        };
     }
 
-    public void Close()
+    internal void CancelPurchase()
+    {
+        quotedLevel = 0;
+        result = null;
+        showingNext = false;
+        Render();
+    }
+
+    void Render()
+    {
+        invalidated = false;
+        Element.Clear();
+        var tabs = Row(Element);
+        tabs.style.marginBottom = 8;
+        DrawTab(tabs, "NAVE", 0);
+        DrawTab(tabs, "BEL", 1);
+        var columns = Row(Element);
+        columns.style.flexGrow = 1;
+        columns.style.flexBasis = 0;
+        columns.style.alignItems = Align.Stretch;
+        DrawCategories(columns);
+        DrawPreview(columns);
+        var costs = NextCosts;
+        string rejection = costs != null ? Rejection() : null;
+        DrawDetails(columns, costs, rejection);
+    }
+
+    void DrawTab(VisualElement parent, string title, int index)
+    {
+        bool active = tab == index;
+        var item = Row(parent);
+        item.style.width = 129;
+        item.style.height = 33;
+        item.style.marginRight = 7;
+        item.style.justifyContent = Justify.Center;
+        Plate(item, active ? FocusFill : PanelFill, active ? Cyan : Edge, 5);
+        DrawGlyph(item, index + 3, 20, active ? Cyan : Muted);
+        TextLine(item, title, 15, active ? Cyan : Text, true).style.marginLeft = 8;
+        item.AddManipulator(new Clickable(() => SelectTab(index)));
+    }
+
+    void DrawCategories(VisualElement parent)
+    {
+        var list = new VisualElement();
+        list.style.width = 207;
+        list.style.flexShrink = 0;
+        parent.Add(list);
+        TextLine(list, Bel ? "MEJORAS DE BEL" : "SISTEMAS DE NAVE", 17, Text, true).style.marginBottom = 8;
+        for (int i = 0; i < Categories.Length; i++)
+        {
+            bool active = i == CategoryIndex;
+            var card = Row(list);
+            card.style.height = 62;
+            card.style.marginBottom = 7;
+            card.style.paddingLeft = 8;
+            Plate(card, active ? FocusFill : PanelFill, active ? Cyan : Edge, 8, active ? 2 : 1);
+            int index = i;
+            card.AddManipulator(new Clickable(() => SelectCategory(index)));
+            var tile = Row(card);
+            tile.style.width = tile.style.height = 36;
+            tile.style.justifyContent = Justify.Center;
+            Plate(tile, Ink, active ? new Color(.25f, .51f, .55f) : Metal, 6);
+            DrawCategoryIcon(tile, i, 25, active ? Cyan : Muted);
+            var caption = new VisualElement();
+            caption.style.marginLeft = 8;
+            card.Add(caption);
+            TextLine(caption, Categories[i].ToUpperInvariant(), 15, active ? Cyan : Text, true);
+            var progress = Row(caption);
+            progress.style.marginTop = 5;
+            int level = LevelAt(i), max = LimitAt(i);
+            TextLine(progress, $"NV. {level}/{max}", 12, Muted).style.marginRight = 9;
+            for (int step = 1; step <= max; step++)
+            {
+                var segment = new VisualElement();
+                segment.style.width = 10;
+                segment.style.height = 8;
+                segment.style.marginRight = 4;
+                Plate(segment, step <= level ? (active ? Cyan : new Color(.30f, .66f, .70f)) : Metal, Metal, 1);
+                progress.Add(segment);
+            }
+        }
+    }
+
+    void DrawPreview(VisualElement parent)
+    {
+        bool projected = showingNext && CanPreview;
+        if (Bel)
+            preview.ShowBel(crew, crew.Weapon.Tier + (projected && CategoryIndex == Weapon ? 1 : 0),
+                crew.Inventory.Tier + (projected && CategoryIndex == Expedition ? 1 : 0), CategoryIndex == Expedition);
+        else preview.ShowShip(projected ? ship.Levels.With(ShipCategory, NextModule.Tier) : ship.Levels);
+        var center = new VisualElement();
+        center.style.flexGrow = 1;
+        center.style.flexBasis = 0;
+        center.style.minWidth = 0;
+        center.style.marginLeft = center.style.marginRight = 10;
+        center.style.justifyContent = Justify.Center;
+        parent.Add(center);
+        var image = new Image { name = "vista-3d", image = preview.Texture, scaleMode = ScaleMode.ScaleToFit };
+        image.style.flexGrow = 1;
+        image.style.flexBasis = 0;
+        center.Add(image);
+        var mark = TextLine(center, projected ? $"VISTA PREVIA   /   NIVEL {Level + 1}" : "CONFIGURACIÓN INSTALADA",
+            13, projected ? Cyan : Muted, true);
+        mark.style.height = 29;
+        mark.style.letterSpacing = 1.5f;
+        mark.style.unityTextAlign = TextAnchor.MiddleCenter;
+    }
+
+    void DrawDetails(VisualElement parent, ShipUpgradeCost[] costs, string rejection)
+    {
+        var details = new VisualElement();
+        details.style.width = 405;
+        details.style.flexShrink = 0;
+        details.style.paddingLeft = details.style.paddingRight = 15;
+        details.style.paddingTop = details.style.paddingBottom = 10;
+        Plate(details, PanelFill, Edge, 10);
+        parent.Add(details);
+        TextLine(details, Categories[CategoryIndex].ToUpperInvariant(), 23, Text, true);
+        TextLine(details, $"NIVEL {Level} / {LimitAt(CategoryIndex)}", 14, Cyan, true);
+        Rule(details);
+        var heading = Row(details);
+        TextLine(heading, "ESTADÍSTICAS", 11, Muted, true).style.flexGrow = 1;
+        Value(heading, "ACTUAL", Muted, 11);
+        if (costs != null) Value(heading, $"NIVEL {Level + 1}", Muted, 11);
+        DrawStats(details);
+        var spacer = new VisualElement();
+        spacer.style.flexGrow = 1;
+        details.Add(spacer);
+        if (costs != null)
+        {
+            DrawCosts(details, costs);
+            var action = Row(details);
+            if (Confirming) action.name = "confirmar-mejora";
+            bool allowed = rejection == null;
+            action.style.height = 32;
+            action.style.marginTop = 6;
+            action.style.justifyContent = Justify.Center;
+            Plate(action, allowed ? UpgradeFill : Ink, allowed ? Orange : Metal, 6, allowed ? 2 : 1);
+            string caption = Confirming ? $"[E] CONFIRMAR NIVEL {quotedLevel}" : $"[E] MEJORAR A NIVEL {Level + 1}";
+            TextLine(action, caption, 16, allowed ? Orange : Muted, true);
+            action.AddManipulator(new Clickable(Purchase));
+            if (Confirming) TextLine(details, "Esc · Cancelar", 13, Muted).style.marginTop = 4;
+        }
+        string notice = rejection ?? result ?? (costs == null ? "NIVEL MÁXIMO" : null);
+        if (notice != null)
+            TextLine(details, notice, 13, rejection != null ? Orange : Cyan).style.marginTop = 6;
+    }
+
+    void DrawStats(VisualElement parent)
+    {
+        if (!Bel)
+        {
+            var next = NextModule;
+            var projection = next != null ? ship.Catalog.Calculate(ship.Levels.With(ShipCategory, next.Tier)) : ship.Stats;
+            using var future = projection.Readout(ShipCategory).GetEnumerator();
+            foreach (var (name, value, unit) in ship.Stats.Readout(ShipCategory))
+            {
+                future.MoveNext();
+                string title = name == "Giro máximo" ? "Maniobrabilidad" : name;
+                bool lowerIsBetter = name == "Tiempo de autoalineación";
+                Stat(parent, title, value, next == null ? null : future.Current.value, unit, lowerIsBetter);
+            }
+        }
+        else if (CategoryIndex == Weapon)
+        {
+            var current = crew.Weapon.Stats;
+            var next = NextWeapon?.Stats;
+            Stat(parent, "Daño", current.Damage, next?.Damage);
+            Stat(parent, "Cadencia", current.FireRate, next?.FireRate, "disp/s");
+            Stat(parent, "Velocidad del proyectil", current.ProjectileSpeed, next?.ProjectileSpeed, "m/s");
+        }
+        else if (CategoryIndex == Survival)
+        {
+            var actor = crew.Actor;
+            var definition = NextSurvival;
+            var next = definition != null ? actor.SurvivalStats(definition) : default;
+            Stat(parent, "Vida máxima", actor.MaxHealth, definition != null ? next.health : null);
+            Stat(parent, "Resistencia", actor.DamageReduction * 100, definition != null ? next.resistance * 100 : null, "%");
+            Stat(parent, "Eficiencia de curación", actor.HealingEfficiency * 100, definition != null ? next.healing * 100 : null, "%");
+        }
+        else
+        {
+            var bag = crew.Inventory.Layout;
+            var next = NextBag;
+            Stat(parent, "Capacidad de mochila", bag.Columns * bag.Rows, next != null ? next.Columns * next.Rows : null, "casillas");
+        }
+    }
+
+    static void Stat(VisualElement parent, string name, float current, float? next, string unit = "", bool lowerIsBetter = false)
+    {
+        var row = Row(parent);
+        row.style.minHeight = 23;
+        row.style.marginTop = 2;
+        row.style.paddingLeft = 8;
+        Plate(row, Ink, Metal, 4);
+        TextLine(row, name, 14, Text).style.flexGrow = 1;
+        string suffix = unit.Length > 0 ? " " + unit : "";
+        Value(row, current.ToString("0.##", Spanish) + suffix, Text);
+        if (next is not float value) return;
+        bool improved = !Mathf.Approximately(value, current) && (lowerIsBetter ? value < current : value > current);
+        Value(row, $"›  {value.ToString("0.##", Spanish)}{suffix}", improved ? Increase : Muted);
+    }
+
+    static void Value(VisualElement parent, string text, Color color, int size = 14)
+    {
+        var value = TextLine(parent, text, size, color, true);
+        value.style.width = 89;
+        value.style.flexShrink = 0;
+        value.style.marginRight = 8;
+        value.style.unityTextAlign = TextAnchor.MiddleRight;
+    }
+
+    void DrawCosts(VisualElement parent, ShipUpgradeCost[] costs)
+    {
+        var header = Row(parent);
+        TextLine(header, "MATERIALES DE LA MOCHILA", 12, Cyan, true).style.flexGrow = 1;
+        TextLine(header, "DISP. / REQ.", 11, Muted, true);
+        foreach (var cost in costs)
+        {
+            if (cost.Resource == null) continue;
+            int available = crew.Inventory.Count(cost.Resource);
+            var row = Row(parent);
+            row.style.height = 21;
+            row.style.borderBottomWidth = 1;
+            row.style.borderBottomColor = Metal;
+            Icon(row, cost.Resource, size: 18);
+            var title = TextLine(row, cost.Resource.nombre, 14, Text);
+            title.style.flexGrow = 1;
+            title.style.marginLeft = 7;
+            TextLine(row, $"{available:N0} / {cost.Amount:N0}", 15, available >= cost.Amount ? Text : Orange, true);
+        }
+    }
+
+    void DrawCategoryIcon(VisualElement parent, int index, int size, Color tint)
+    {
+        if (!Bel && ship.Catalog.Icons?.Length > index && ship.Catalog.Icons[index] != null)
+        {
+            var image = new Image { image = ship.Catalog.Icons[index], tintColor = tint };
+            image.style.width = image.style.height = size;
+            parent.Add(image);
+        }
+        else DrawGlyph(parent, Bel ? index : 3, size, tint);
+    }
+
+    static void DrawGlyph(VisualElement parent, int index, int size, Color tint)
+    {
+        var glyph = new VisualElement { pickingMode = PickingMode.Ignore };
+        glyph.style.width = glyph.style.height = size;
+        glyph.style.flexShrink = 0;
+        glyph.generateVisualContent += context =>
+        {
+            var pixels = Glyphs[index];
+            var painter = context.painter2D;
+            float unit = Mathf.Floor(glyph.layout.width / pixels.Length);
+            float offset = (glyph.layout.width - unit * pixels.Length) * .5f;
+            painter.fillColor = tint;
+            for (int y = 0; y < pixels.Length; y++)
+            for (int x = 0; x < pixels[y].Length; x++)
+            {
+                if (pixels[y][x] != '#') continue;
+                Vector2 point = new(offset + x * unit, offset + y * unit);
+                painter.BeginPath();
+                painter.MoveTo(point);
+                painter.LineTo(point + Vector2.right * unit);
+                painter.LineTo(point + Vector2.one * unit);
+                painter.LineTo(point + Vector2.up * unit);
+                painter.ClosePath();
+                painter.Fill();
+            }
+        };
+        parent.Add(glyph);
+    }
+
+    internal void Close()
     {
         if (ship != null)
         {
-            ship.Changed -= Refresh;
-            ship.Cargo.Changed -= Refresh;
+            ship.Changed -= Invalidate;
+            crew.Inventory.Changed -= Invalidate;
         }
         ship = null;
+        merchant = null;
+        quotedLevel = 0;
+        invalidated = false;
+        result = null;
+        Element.RemoveFromHierarchy();
+        Element.Clear();
         preview?.Dispose();
         preview = null;
-        panel.Clear();
-        Display(panel, false);
-    }
-
-    public void Dispose() { Close(); panel.RemoveFromHierarchy(); }
-}
-
-public sealed class ShipPreview : IDisposable
-{
-    readonly ShipUpgradeCatalog catalog;
-    readonly GameObject stage;
-    readonly ShipVisualAssembler model;
-    readonly Camera camera;
-    public RenderTexture Texture { get; }
-    public bool Visible { set => camera.enabled = value; }
-
-    public ShipPreview(ShipUpgradeCatalog catalog)
-    {
-        this.catalog = catalog;
-        stage = new GameObject("Previsualización · ingeniería", typeof(Camera));
-        stage.transform.position = Vector3.up * 1500;
-        camera = stage.GetComponent<Camera>();
-        camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color(.04f, .065f, .095f);
-        camera.farClipPlane = 35;
-        camera.orthographic = true;
-        camera.orthographicSize = 3.55f;
-        Texture = new RenderTexture(540, 350, 24) { name = "Ingeniería", antiAliasing = 4 };
-        camera.targetTexture = Texture;
-        model = UnityEngine.Object.Instantiate(catalog.PreviewPrefab);
-        model.transform.position = Vector3.up * 1500;
-    }
-
-    public void Show(ShipUpgradeState state) => model.AssembleDisplay(catalog, state, true);
-
-    public void Orbit(float yaw, float pitch)
-    {
-        stage.transform.position = model.transform.position + Quaternion.Euler(pitch, -yaw, 0) * (Vector3.back * 15);
-        stage.transform.LookAt(model.transform.position + Vector3.up * .15f);
-    }
-
-    public void Dispose()
-    {
-        if (camera != null)
-        {
-            camera.enabled = false;
-            camera.targetTexture = null;
-        }
-        if (Texture != null) { Texture.Release(); Release(Texture); }
-        if (stage != null) Release(stage);
-        if (model != null) Release(model.gameObject);
-    }
-
-    static void Release(UnityEngine.Object item)
-    {
-        if (Application.isPlaying) UnityEngine.Object.Destroy(item);
-        else UnityEngine.Object.DestroyImmediate(item);
     }
 }

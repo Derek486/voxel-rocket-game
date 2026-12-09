@@ -18,11 +18,11 @@ public readonly struct PlayerStats
 [Serializable]
 public struct WeaponStats
 {
-    [Min(1)] public int Damage, MagazineCapacity;
-    [Min(.01f)] public float FireRate, ProjectileSpeed, ReloadTime;
+    [Min(1)] public int Damage;
+    [Min(.01f)] public float FireRate, ProjectileSpeed;
 
     public override string ToString() =>
-        $"{Damage} daño · {FireRate:0.##} disp/s · {ProjectileSpeed:0.##} m/s · {MagazineCapacity} cargas · {ReloadTime:0.##} s recarga";
+        $"{Damage} daño · {FireRate:0.##} disp/s · {ProjectileSpeed:0.##} m/s";
 }
 
 [Serializable]
@@ -30,8 +30,16 @@ public sealed class WeaponUpgradeDefinition
 {
     public string Name;
     public WeaponStats Stats;
-    [Min(0)] public float PoiseDamageMultiplier = 1;
     public ProjectileStyle Pulse;
+    public ShipUpgradeCost[] Costs = Array.Empty<ShipUpgradeCost>();
+}
+
+[Serializable]
+public sealed class SurvivalUpgradeDefinition
+{
+    [Min(0)] public int ExtraHealth;
+    [Range(0, 1)] public float ExtraResistance;
+    [Min(0)] public float ExtraHealing;
     public ShipUpgradeCost[] Costs = Array.Empty<ShipUpgradeCost>();
 }
 
@@ -68,9 +76,13 @@ public struct EnemyRankDefinition
     public EnemyRank Rank;
     public string Name;
     [Min(.01f)] public float Health, Damage, AttackSpeed, ProjectileSpeed;
+    [Min(0)] public float MovementSpeed;
     [ColorUsage(false, true)] public Color Insignia;
     public PoiseStats Poise;
+    [Range(0, 1)] public float AimSkill;
 }
+
+public enum EnemyArchetype { Legacy, Watcher, Censer, Flagellant, Archon, Sentinel, Martyr }
 
 [Serializable]
 public struct EnemyStats
@@ -83,10 +95,17 @@ public struct EnemyStats
 public sealed class EnemyDefinition
 {
     public string Name;
+    public EnemyArchetype Archetype;
     public EnemyStats Stats;
-    public EnemyRank[] AvailableRanks = { EnemyRank.Unit };
+    public EnemyRank[] AvailableRanks = { EnemyRank.Unit, EnemyRank.Veteran, EnemyRank.Elite };
     [Min(.1f)] public float ProjectileLifetime = 1.4f;
+    public EnemyAimProfile Aim;
     [Min(.01f)] public float NaturalPoiseThreshold = PoiseStats.UnitThreshold;
+    [Min(0)] public float PreferredDistance, AttackRecovery, FollowUpInterval, DashDistance;
+    [Min(0)] public float AreaRadius, HealRadius;
+    [Min(0)] public int HealPerTick;
+    [Range(0, 1)] public float OverloadHealth;
+    [Min(0)] public float OverloadWindup, OverloadRadius;
 }
 
 public static class EnemyStatsCalculator
@@ -95,6 +114,7 @@ public static class EnemyStatsCalculator
     {
         stats.MaxHealth = Mathf.Max(1, Mathf.RoundToInt(stats.MaxHealth * rank.Health));
         stats.Damage *= rank.Damage;
+        if (rank.MovementSpeed > 0) stats.MovementSpeed *= rank.MovementSpeed;
         stats.ProjectileSpeed *= rank.ProjectileSpeed;
         stats.AttackCooldown /= Mathf.Max(.01f, rank.AttackSpeed);
         return stats;
@@ -116,9 +136,10 @@ public readonly struct ProjectileDefinition
     public readonly int Faction;
     public readonly ProjectileStyle Style;
     public readonly bool PlayerPulse;
+    public readonly float ZoneRadius;
 
     public ProjectileDefinition(float damage, float speed, float lifetime, int faction, ProjectileStyle style, bool playerPulse,
-        float poiseDamageMultiplier = 1)
+        float poiseDamageMultiplier = 1, float zoneRadius = 0)
     {
         Damage = damage;
         Speed = speed;
@@ -127,6 +148,7 @@ public readonly struct ProjectileDefinition
         Style = style;
         PlayerPulse = playerPulse;
         PoiseDamageMultiplier = poiseDamageMultiplier;
+        ZoneRadius = zoneRadius;
     }
 }
 
@@ -136,6 +158,7 @@ public sealed class CombatBalance : ScriptableObject
     public const int MaxWeaponTier = 5;
     public const float DefaultPoiseRecoveryDelay = .75f;
     public WeaponUpgradeDefinition[] WeaponTiers;
+    public SurvivalUpgradeDefinition[] SurvivalTiers;
     public EnemyRankDefinition[] Ranks;
     public ProjectileStyle[] EnemyPulses;
     [Min(0)] public float ModerateDamage = 14, HighDamage = 22, CriticalDamage = 32;
@@ -148,6 +171,9 @@ public sealed class CombatBalance : ScriptableObject
 
     public WeaponUpgradeDefinition Weapon(int tier) =>
         tier >= 1 && tier <= MaxWeaponTier && tier <= WeaponTiers.Length ? WeaponTiers[tier - 1] : null;
+
+    public SurvivalUpgradeDefinition Survival(int tier) =>
+        SurvivalTiers != null && tier >= 1 && tier <= SurvivalTiers.Length ? SurvivalTiers[tier - 1] : null;
 
     public EnemyRankDefinition Rank(EnemyRank rank) => Array.Find(Ranks, item => item.Rank == rank);
 

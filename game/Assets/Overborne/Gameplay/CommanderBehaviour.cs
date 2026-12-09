@@ -10,6 +10,7 @@ internal sealed class CommanderBehaviour
     Vector3 lastSeen;
     CrewSession orderTarget;
     float nextOrder, orderUntil;
+    public bool Active => orderTarget != null && orderTarget.CanExplore && Time.time < orderUntil;
 
     public CommanderBehaviour(GroundEnemy owner, CombatBalance balance)
     {
@@ -33,7 +34,7 @@ internal sealed class CommanderBehaviour
 
     public void Observe(CrewSession target)
     {
-        lastSeen = target.transform.position;
+        lastSeen = target.Actor.CombatCenter;
         if (orderTarget == target) orderUntil = Time.time + balance.CommandInterval;
     }
 
@@ -49,13 +50,13 @@ internal sealed class CommanderBehaviour
     public static bool TryGetOrder(GroundEnemy ally, CrewSession target, out Vector3 position)
     {
         position = default;
-        if (target == null || !target.CanExplore || ally.Rank == EnemyRank.Commander) return false;
+        if (target == null || !target.CanExplore || ally.Behaviour.Archon) return false;
         CommanderBehaviour best = null;
         float closest = float.PositiveInfinity;
         foreach (var commander in Commanders)
         {
             var officer = commander.owner;
-            if (officer.Rank != EnemyRank.Commander || !officer.Actor.Alive || !officer.AIEnabled ||
+            if (!officer.Actor.Alive || !officer.AIEnabled ||
                 officer.Actor.Faction != ally.Actor.Faction || commander.orderTarget != target ||
                 Time.time >= commander.orderUntil) continue;
             float distance = (officer.transform.position - ally.transform.position).sqrMagnitude;

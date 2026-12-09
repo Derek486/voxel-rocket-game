@@ -14,6 +14,7 @@ public class CameraController : MonoBehaviour
     [SerializeField] private Vector2 limitesDistancia = new Vector2(8, 22);
     [SerializeField] private InputActionAsset acciones;
     public Transform Objetivo => objetivo;
+    internal InputActionAsset ActionAsset => acciones;
     public bool BlockManualInput { get; set; }
     private Vector3 velocidadCamara, anticipacionSuave, velocidadAnticipacion;
     private Rigidbody body;
@@ -22,11 +23,13 @@ public class CameraController : MonoBehaviour
     private InputAction zoom, recenter;
     private Camera camara;
     private float distancia, distanciaInicial;
-    private bool pendienteSnap = true;
+    private bool pendienteSnap = true, lateral;
+    private bool perspectivaExterior;
 
     void OnEnable()
     {
         camara = GetComponent<Camera>();
+        perspectivaExterior = camara.orthographic;
         distanciaInicial = Mathf.Clamp(offset.magnitude, limitesDistancia.x, limitesDistancia.y);
         distancia = distanciaInicial;
         entradas = new RocketInputActions(acciones);
@@ -46,7 +49,14 @@ public class CameraController : MonoBehaviour
         nave = objetivo == null ? null : objetivo.GetComponentInParent<NaveController>();
         if (nave != null) nave.Reiniciada += Snap;
     }
-    public void SetTarget(Transform target) { objetivo = target; Vincular(); Snap(); }
+    public void SetTarget(Transform target, bool sideView = false)
+    {
+        objetivo = target;
+        lateral = sideView;
+        camara.orthographic = lateral || perspectivaExterior;
+        Vincular();
+        Snap();
+    }
     public void Snap() { pendienteSnap = true; velocidadCamara = velocidadAnticipacion = anticipacionSuave = Vector3.zero; }
     void LateUpdate()
     {
@@ -64,7 +74,8 @@ public class CameraController : MonoBehaviour
         prediccion.z = 0;
         anticipacionSuave = Vector3.SmoothDamp(anticipacionSuave, prediccion, ref velocidadAnticipacion, .35f, Mathf.Infinity, dt);
         Vector3 foco = (nave == null ? objetivo.TransformPoint(centroVisual) : objetivo.position + centroVisual) + anticipacionSuave;
-        Vector3 direccion = offset.sqrMagnitude > .01f ? offset.normalized : Vector3.back;
+        Vector3 direccion = lateral ? new Vector3(0, .06f, -1).normalized :
+            offset.sqrMagnitude > .01f ? offset.normalized : Vector3.back;
         float impulso = nave == null ? 0 : nave.Boost01;
         float distanciaVuelo = Mathf.Min(limitesDistancia.y, distancia + impulso * distanciaBoost);
         if (camara.orthographic)

@@ -7,7 +7,7 @@ public sealed class PlaygroundEnemySlot : MonoBehaviour
     public bool SpawnOnStart => spawnOnStart;
     public string Variant => prefab.TypeName;
     public EnemyRank[] AvailableRanks => prefab.AvailableRanks;
-    public bool UsesProjectiles => prefab.UsesProjectiles;
+    public EnemyArchetype Archetype => prefab.Archetype;
     public EnemyRank SelectedRank { get; private set; }
     public GroundEnemy Enemy { get; private set; }
 

@@ -20,10 +20,9 @@ public sealed class ResourceDefinition : ScriptableObject
     public bool protectedNarrative;
 
     public int StackLimit => Mathf.Max(1, stackLimit);
-    public bool CanShortcut => action is GroundAction.Tool or GroundAction.Heal or GroundAction.Scan;
     public bool IsEquipment => action == GroundAction.Tool;
     public bool IsRetiredWeapon => action == GroundAction.RetiredWeapon;
     internal static bool IsRetiredWeaponId(string id) => id == "carbine";
     public bool CanSell => !protectedNarrative && !IsRetiredWeapon && !IsRetiredWeaponId(id);
-    public bool QuickDeposit => material && !CanShortcut && combustiblePorUnidad <= 0 && integrityPerUnit <= 0;
+    public bool QuickDeposit => material && action == GroundAction.None && combustiblePorUnidad <= 0 && integrityPerUnit <= 0;
 }

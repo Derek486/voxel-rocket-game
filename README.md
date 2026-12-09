@@ -4,7 +4,7 @@
 
 Abre `game/` desde Unity Hub con **Unity 6000.6.0f1**. En Unity, usa **Overborne → Capítulo I → Abrir** o abre [`Overborne_ChapterI.unity`](game/Assets/Overborne/Escenas/Overborne_ChapterI.unity) y pulsa **Play**. Esta es la escena de entrada del build de campaña.
 
-**Capítulo I — Más allá del horizonte.** Escapa de la Tierra a bordo del **Outcast**, explora una región sin cartografiar y busca señales para continuar. **M** abre la carta estelar; puedes consultarla a pie, pero el salto se confirma desde los mandos. Si el vuelo te deja sin salida, el carguero puede pedir un remolque de emergencia con **H** cuando se ofrezca en pantalla.
+**Capítulo I — Más allá del horizonte.** Escapa de la Tierra a bordo del **Outcast**, explora una región sin cartografiar y busca señales para continuar. **M** abre la carta estelar; puedes consultarla a pie, pero el salto se confirma desde los mandos. Si el vuelo te deja sin salida, pide un remolque de emergencia con **J** cuando aparezca la opción.
 
 Consulta las [decisiones de diseño, guardado y validación del capítulo](game/Assets/Overborne/Chapter/ChapterI.md).
 
@@ -14,28 +14,30 @@ Consulta las [decisiones de diseño, guardado y validación del capítulo](game/
 | Boost (con dirección) | Shift | Gatillo derecho |
 | Freno activo | Espacio | Gatillo izquierdo |
 | Pulso de la nave (sigue la proa) | G o clic izquierdo | — |
-| Combate a pie | Apuntar con el ratón: clic izquierdo para golpear, mantener clic derecho para disparar; R recarga | — |
-| Entrar al camarote / salir al exterior, en tierra | F / E | — |
+| Combate a pie | WASD: movimiento · Espacio: salto · Ratón: apuntado 3D · Clic izq.: golpe · Clic der.: disparo continuo | — |
+| Curación rápida, a pie o a bordo | H · reasignable en Configuración → Controles | — |
+| Repostar / reparar desde los mandos | F / T | — |
+| Estacionar en un atraque cercano / desembarcar | E / E tras posarse | — |
 | Mochila / baúl exterior, a pie | Tab / E junto a la compuerta de carga | — |
 | Comercio, a pie | E junto a un comerciante | — |
-| Accesos rápidos, a pie | 1–4 | — |
-| Retorno de vuelo / recarga o reaparición a pie | R | Start en vuelo |
+| Retorno de vuelo / reaparición a pie | R | Start en vuelo |
 | Mapa, pausa y navegación de menús | M, Esc; WASD/flechas y E/Enter | — |
 | Zoom / centrar cámara | Rueda / C | Cruceta vertical / pulsar stick derecho |
 
-Suelta la dirección para que la nave desacelere por inercia mientras vuelve a quedar
-horizontal. Para aterrizar, desciende hasta tocar una superficie y suelta el movimiento.
+Suelta la dirección para que la nave desacelere mientras vuelve a quedar horizontal.
+Acércate a las luces del atraque y reduce la velocidad hasta que aparezca **[E] Estacionar**.
+La nave frena, se nivela, despliega el tren y desciende. Cuando aparezca **[E] Desembarcar**, vuelve a pulsar E.
 El perfil compartido de vuelo es `game/Assets/Overborne/Configuracion/NaveArcade.asset`.
 
 La [escena A–B histórica](game/Assets/Overborne/Escenas/Overborne.unity) sigue disponible en el editor para revisar la ruta original.
 
-## Ingeniería del carguero
+## Nave y mejoras
 
-1. Aterriza, pulsa **F** y acércate al terminal **Ingeniería**. Ábrelo con **E**.
-2. Elige **Propulsión**, **Reactor**, **Casco**, **Bodega** o **Armamento**. Cada sistema sube de T1 a T5 por separado. El tier mostrado es el promedio entero: Outcast, Nomad, Drifter, Revenant y Overborne.
-3. Gira el modelo 3D con los controles de la vista. Compara la pieza instalada con la siguiente, sus estadísticas y los materiales.
-4. Si faltan materiales, sal por la esclusa y deposítalos en el **baúl exterior**. Cada pila ocupa un espacio; el límite por pila depende del objeto. Desde el baúl también puedes usar cápsulas de combustible y kits de reparación.
-5. Confirma en **Ingeniería**. La compra guarda la configuración junto con la bodega, combustible e integridad. Aumentar los máximos no repone combustible ni repara el casco.
+- Desde los mandos puedes curarte con **H**, repostar con **F** y reparar el casco con **T**, incluso en vuelo. Las cápsulas y los kits se buscan primero en el baúl y luego en la mochila. Se consume una unidad solo si puede recuperar combustible o integridad.
+- La cámara de vuelo es lateral, casi 2D. Al desembarcar recupera la inclinación 2.5D. Las barras segmentadas de vuelo muestran **escudo cian**, **integridad roja** y **combustible ámbar**. El escudo absorbe impactos antes del casco y empieza a regenerarse tras seis segundos sin daño.
+- Aterriza en una estación con servicio de ingeniería, desembarca y abre **Comercio → Ingeniería**. Las mejoras se instalan al confirmar y consumen materiales de la **mochila de Bel**.
+- **A/D** cambia entre **Nave** y **Bel**; **W/S** o **↑/↓** selecciona categoría. **R** alterna entre la configuración instalada y la vista previa del siguiente nivel cuando hay una variante visual. **E / Enter** abre y confirma la compra; **Esc** cancela o vuelve.
+- **Propulsión**, **Reactor**, **Integridad**, **Carga** y **Armamento** tienen cinco niveles independientes. Bel tiene cinco niveles de **Armamento** y **Supervivencia**, y tres de **Expedición** (20, 25 y 30 casillas).
 
 Consulta la [implementación y validación de la nave](models/utilities/implementacion_nave.md) para ajustar costos, sustituir prefabs o ejecutar las pruebas.
 
@@ -43,24 +45,42 @@ Consulta la [implementación y validación de la nave](models/utilities/implemen
 
 - **Tab**, a pie: abre o cierra la mochila. Usa **WASD** o las **flechas** para navegar y **E / Enter** para abrir el menú de un objeto o confirmar. **Esc** vuelve un paso o cierra el panel.
 - **Mover:** desplaza la previsualización con las direcciones y gira con **R**. El contorno cian indica que el objeto cabe; el rojo indica una posición inválida. **E / Enter** coloca el objeto y **Esc** lo deja en su posición original.
-- **Asignar acceso rápido:** elige una de las cuatro posiciones. Si está ocupada, puedes reemplazar o liberar el acceso. Usa **1–4** al volver a explorar. Usa **clic central** con el escáner equipado para buscar suministros.
+- **Acumular y descartar:** los objetos iguales se apilan hasta su límite. El menú de cada objeto permite descartar una unidad o la pila. Equipa el escáner desde su menú y usa **clic central** para buscar suministros.
 - **E** junto a la compuerta lateral de la nave aterrizada abre el baúl. Desde el borde derecho de la mochila, pulsa **D / →** para pasar a la lista y **A / ←** para volver. Abre el menú de un objeto para almacenar o recuperar una unidad o la pila completa.
-- En la lista del baúl, sube hasta **Gestión** y pulsa **E / Enter** para depositar materiales en bloque o comprar la siguiente ampliación de mochila. **Bodega / Cargo** en Ingeniería amplía el baúl. La partida guarda ambos inventarios, la distribución, los accesos y los niveles.
+- En la lista del baúl, sube hasta **Gestión** y pulsa **E / Enter** para depositar materiales en bloque. Las capacidades de mochila siguen siendo 4×5, 5×5 y 5×6. El guardado conserva ambos inventarios, su distribución y sus niveles.
+- Los suministros recogibles flotan dentro de esferas verdes translúcidas. Acércate para que aparezca la interacción.
 
 ## Combate a pie
 
-Usa **clic izquierdo** para golpear cuerpo a cuerpo. La pistola energética está disponible desde el inicio y no ocupa espacio en la mochila. Mantén **clic derecho** para disparar. La recarga se inicia al agotar las cargas; pulsa **R** para recargar antes o reaparecer si caes.
+Mantén **clic derecho** para apuntar en **X, Y y Z** y pulsa **clic izquierdo** para disparar hacia el cursor. Suelta el botón derecho para volver a la locomoción normal; el clic izquierdo vuelve a ejecutar un golpe cuerpo a cuerpo hacia el frente de Bel. Usa **WASD o las flechas** para moverte: sin apuntar, Bel gira hacia el movimiento; al apuntar, puede avanzar, retroceder o desplazarse de lado o en diagonal sin dejar de mirar al objetivo. También puede apuntar y disparar en salto.
 
-Deposita materiales en el baúl exterior y compra **T2–T5** desde **Ingeniería → Pistola** en el camarote. Cada mejora guarda el nivel, los recursos y la salud actual en la misma partida. La recarga y las cargas se reinician al cargar.
+La mira toma el primer impacto sólido visible; si no encuentra ninguno, apunta a la profundidad de Bel. Se ilumina en naranja sobre un enemigo y confirma en blanco el daño aplicado. Las coberturas detienen los pulsos. Los colliders exclusivamente decorativos deben usar la capa `Ignore Raycast`.
 
-El asset [`Balance de combate`](game/Assets/Overborne/Gameplay/Content/Balance%20de%20combate.asset) define costes, estadísticas, pulsos, multiplicadores y umbrales de peligro. Cada prefab Penitente define sus estadísticas y rangos disponibles en **Ground Enemy → Definition**. La salud máxima y el daño aplicado se redondean a puntos enteros; los umbrales de peligro usan el daño efectivo antes de redondear. El Arconte R4 coordina a aliados cercanos: la pulsación marca la orden de ataque y su **+15 % de daño** deja de aplicarse fuera de alcance o al derrotar al comandante.
+La pistola tiene munición infinita, no requiere recarga y no ocupa espacio en la mochila. De T1 a T5, el daño sube de **10 a 28** y la velocidad de **20 a 35 m/s**, mientras que la cadencia baja de **2 a 1,8 disp/s**. Cada mejora también cambia el color y los efectos del pulso.
 
-Los impactos acumulan poise por separado: daño del ataque × multiplicador del nivel de pistola (×1 inicial). El umbral de cada rango en **Balance de combate → Ranks → Poise** se ajusta según el `NaturalPoiseThreshold` de cada prefab: 15 conserva el umbral de referencia. La acumulación empieza a bajar tras 0.75 s sin impactos. Solo al alcanzar el umbral se aturde al enemigo; después, la inmunidad bloquea la acumulación, pero no el daño a la salud.
+Pulsa **H** para consumir un botiquín de la mochila si te falta vida. Durante la breve animación no puedes atacar ni usar otro botiquín. El HUD a pie agrupa vida, botiquines y tecla de curación arriba a la izquierda.
+
+El asset [`Balance de combate`](game/Assets/Overborne/Gameplay/Content/Balance%20de%20combate.asset) define costes, estadísticas, pulsos, multiplicadores y umbrales de peligro. Cada prefab Penitente define sus estadísticas y rangos disponibles en **Ground Enemy → Definition**. La salud máxima y el daño aplicado se redondean a puntos enteros; los umbrales de peligro usan el daño efectivo antes de redondear. El Arconte coordina a aliados cercanos: la pulsación marca la orden de ataque y su **+15 % de daño** deja de aplicarse fuera de alcance o al derrotar al Arconte.
+
+| Penitente | Patrón |
+| --- | --- |
+| Vigía | Patrulla y dispara pulsos individuales cada 1,8 s a distancia de combate. |
+| Incensario | Lanza una esfera cada 3 s que deja una zona temporal de daño. Cura a un aliado herido hasta 6 puntos en tres pulsos; ningún aliado puede recibir otra cura del Incensario durante 7 s. |
+| Flagelante | Embiste con un látigo, encadena el otro y alterna la combinación con un barrido amplio. Queda expuesto brevemente al terminar. |
+| Arconte | Alterna pulsos potentes y ráfagas de tres. Solo él puede ser Comandante; su halo se ilumina al dar órdenes. |
+| Flotante | Cambia de altura y dispara un pulso rápido cada segundo. |
+| Mártir Mecánico | Alterna un golpe pesado y una onda a ras de suelo. Al quedar al 25 % de vida, se sobrecarga y marca la zona antes de explotar si sigue vivo. |
+
+El color de los ataques enemigos indica daño efectivo: **ámbar** bajo, **naranja** moderado, **rojo** alto y **magenta** extremo. Los rangos cambian estadísticas y blindaje sin alterar el patrón de ataque.
+
+Al disparar, los enemigos a distancia anticipan el desplazamiento y la altura de Bel según el tiempo de vuelo del pulso. El rango mejora la predicción y reduce la dispersión. Cada pulso mantiene su trayectoria desde que sale, así que cambiar de rumbo o buscar cobertura permite esquivarlo. Ajusta el adelanto y la dispersión por tipo en **Ground Enemy → Definition → Aim**, y la pericia por rango en **Balance de combate → Ranks → Aim Skill**.
+
+Los impactos acumulan poise según el daño del ataque. El umbral de cada rango en **Balance de combate → Ranks → Poise** se ajusta según el `NaturalPoiseThreshold` de cada prefab: 15 conserva el umbral de referencia. La acumulación empieza a bajar tras 0.75 s sin impactos. Solo al alcanzar el umbral se aturde al enemigo; después, la inmunidad bloquea la acumulación, pero no el daño a la salud.
 
 ## Comercio
 
 - A pie, acércate hasta ver **[E] Comerciar**. El terminal de Vesper queda entre el atraque y la primera galería de carga. Kael tiene un prospector junto al dique, con otro catálogo.
-- Usa **A/D** o **←/→** para alternar **Comprar / Vender**, y **W/S** o **↑/↓** para recorrer la lista. **E / Enter** abre la cantidad y confirma; **Esc** cancela o sale. Las compras y ventas usan la mochila personal. Los productos agotados no se reponen.
+- Cambia de pestaña con clic, **A/D** o **←/→**. En **Ingeniería**, esos mismos controles alternan entre **Nave** y **Bel** dentro del terminal. Usa **W/S** o **↑/↓** para seleccionar y **R** para alternar la vista previa. **E / Enter** abre la cantidad o solicita instalar una mejora; pulsa de nuevo para confirmar. **Esc** cancela o cierra el terminal. Comprar y vender objetos usa la mochila. Los productos agotados no se reponen.
 - Los **Credits (CR)** se guardan con la partida y no ocupan casillas. Puedes obtenerlos vendiendo, explorando la plataforma de órbita o registrando ecos. En Vesper puedes pagar combustible y reparación por unidad, con la nave aterrizada en la estación.
 
 ## Developer Playground
@@ -72,29 +92,31 @@ La escena queda fuera del perfil de campaña. Para ejecutarla como jugador indep
 
 | Prueba | Controles |
 | --- | --- |
-| A pie | WASD, Shift para correr, Espacio para saltar, E para interactuar, Tab para la mochila |
-| Combate | **F1 → Combate → T1–T5** cambia el nivel y muestra estadísticas. Cierra F1 para disparar, probar la cadencia y recargar |
+| A pie | WASD o flechas, Shift para correr, Espacio para saltar, E para interactuar, Tab para la mochila |
+| Combate | **F1 → Combate → T1–T5** cambia el nivel. Cierra F1, mantén clic derecho y pulsa clic izquierdo repetidamente para probar la cadencia. Comprueba que al soltar clic derecho vuelve el golpe |
+| Apuntado 3D | **Pista 3D · blancos quietos** despliega los seis enemigos sin IA. Dispara al Flotante elevado y al Vigía desde la plataforma alta; repite desde el suelo, en salto, retrocediendo y detrás de la cobertura. Apunta a blancos del fondo y del primer plano. |
+| Demo inicial | **Demo · Vigía / Flotante / Flagelante** vuelve a desplegar las tres unidades con IA. Usa **Enemigos** en F1 para aislar una variante, cambiar su rango o desplegar un grupo manualmente. |
 | Poise y aturdimiento | Elige tipo y **Rango**, luego usa **Impacto de prueba** o **Ráfaga de 4 s** a la cadencia del arma. Activa **Reponer vida tras impactos de prueba** para observar varias ventanas de inmunidad en el mismo enemigo |
 | Proyectiles y mando | **Pulso lento / rápido** compara Arconte y Flotante. **Escuadra con comandante** activa el Arconte R4: observa `+15 % mando` y usa **Derrotar** para ver cómo desaparece |
-| Mejora de pistola | **Materiales pistola** llena el baúl con el coste pendiente. **Ingeniería → Pistola** usa el flujo real |
-| Nave | E en el embarque; WASD/flechas para volar, Shift para boost, Espacio para frenar, R para reiniciar |
-| Dentro de la nave | F, en tierra y con la nave estable, lleva al camarote. Comprueba que Tab y 1–4 no abren ni activan el inventario |
-| Inventario | **F1 → Puesto de inventario** lleva a las muestras del Hangar. **Daño 35** permite probar un botiquín; **Materiales mochila** abastece la próxima mejora. Compra en el baúl desde **Gestión → Mejorar mochila** |
-| Baúl | **Bodega −/+** en el panel F1 cambia el nivel de Cargo. **Reiniciar inventarios y muestras** vacía ambos inventarios, vuelve a mochila T1 y repone las muestras del Hangar |
+| Predicción enemiga | Activa **Hitboxes** con un tirador desplegado. Cruza su línea de visión de lado o en salto. El vector verde muestra el adelanto al momento del disparo y la línea naranja el rumbo final; ninguno debe seguirte después. Repite con rangos distintos y cambia de dirección al salir el pulso |
+| Nave | **E** embarca. Usa **WASD**, **Shift** y **Espacio** para volar, y **E** cerca del atraque para aterrizar |
+| Mantenimiento en vuelo | **Preparar mantenimiento en vuelo** prepara daños, combustible bajo y suministros. Despega y prueba **F**, **T** y **H**; vuelve al Hangar con **E** |
+| Inventario | **F1 → Puesto de inventario** lleva a las esferas de suministros. Usa **Daño 35** y prueba **H** |
+| Baúl | **Carga −/+** en el panel F1 cambia el nivel de carga. **Reiniciar inventarios y muestras** vacía ambos inventarios, vuelve a mochila T1 y repone las muestras del Hangar |
 | Comercio | **F1 → Puesto comercial** lleva al terminal del Hangar. En **Comercio**, usa **Reiniciar stock** para empezar con 250 CR. Compra los dos botiquines de una vez, véndelos y vuelve a **Comprar** para comprobar el agotamiento. **0 CR** y **Llenar mochila** preparan rechazos; **Preparar nave** deja combustible e integridad por reponer. **Cargar nave** recupera saldo, mochila, existencias y estadísticas de la última operación confirmada |
-| Salida | E en la esclusa, o E desde los mandos con la nave aterrizada y la salida libre |
+| Salida | **E** desde los mandos con la nave aterrizada y la salida libre; comprueba el cambio de cámara y HUD |
 | Nave modular | **F1 → Nave modular** lleva a la galería T1–T5. En el bloque de herramientas de nave, elige un preset o combina categorías con `−` / `+` |
-| Prueba de mejoras | **Materiales siguiente nivel** abastece la bodega de la categoría elegida; **Ingeniería** abre el flujo real de compra. **Guardar nave / Cargar nave** usa el guardado aislado del Playground |
-| Prueba de vuelo y pulso | **Pilotar**, **F2** para telemetría y **G** para disparar. El blanco está a la izquierda de las balizas, a unos 7 m de altura. **Impacto 25** prueba mitigación |
+| Ingeniería | **F1 → Abrir Nave / Abrir Bel** lleva al terminal del Hangar. Usa **Materiales siguiente nivel** para la categoría de nave seleccionada en F1, o **Arma / Supervivencia / Mochila** para Bel. Alterna con **R**, cancela con **Esc** y confirma con **E / Enter**. **Guardar nave / Cargar nave** usa el guardado aislado del Playground |
+| Prueba de vuelo y pulso | **Pilotar**, **F2** para telemetría y **G** para disparar. El blanco está a la izquierda de las balizas, a unos 7 m de altura. **Impacto 25** prueba el escudo |
 
-**Flujo rápido:** en el puesto de inventario, recoge mineral, escáner y botiquín. Abre la mochila con **Tab**, mueve y rota el escáner, y asígnalo a un acceso rápido. Guarda el mineral con **Almacenar**, pasa a la lista del baúl y usa **Recuperar**.
-Embarca y entra al camarote con **F** para comprobar que se ocultan los accesos; sal por la esclusa. En **Combate**, prueba los disparos, la recarga, el daño recibido
-y **F1 → Estación actual** para repetir. En **Animaciones**, abre el visor con **E**.
+**Flujo rápido:** recoge mineral, escáner y botiquín. Abre la mochila con **Tab**, mueve y rota el escáner, y equípalo desde su menú. Guarda el mineral con **Almacenar**, pasa al baúl y usa **Recuperar**.
+En **Combate**, prueba disparar al moverte y saltar, y luego usa un botiquín; usa **F1 → Estación actual** para repetir.
+En **Animaciones**, abre el visor con **E**.
 
 El Playground usa al **Piloto Rebelde** a pie y el nuevo carguero en el Hangar. En
 **Enemigos** están los seis androides penitenciales; usa **F1** para desactivar la IA,
-desplegar una unidad y elegir su rango. **Combate** empieza con Vigía y Flotante; los otros
-cuatro se pueden activar desde el mismo panel. **Animaciones** permite revisar los clips del
+desplegar una unidad y elegir su rango. **Combate** empieza con Vigía, Flotante y Flagelante.
+**Animaciones** permite revisar los clips del
 piloto y de cada androide, además de la escotilla de la nave y la compuerta.
 
 **Validación de poise:** aplica un impacto T1 al Vigía y espera: la acumulación empieza a bajar después de 0.75 s. Desde su alcance y con IA activa, aplica dos impactos seguidos durante la preparación: el porcentaje queda fijo durante el aturdimiento y el aviso de reanudación; después avanza sin volver a cero. Si el aturdimiento llega tras el ataque, el cooldown sigue corriendo y el contador de ataques no vuelve a subir hasta la siguiente ejecución. Repite con un rango alto y una ráfaga: los impactos durante la inmunidad quitan vida sin acumular poise, y el enemigo puede seguir atacando.

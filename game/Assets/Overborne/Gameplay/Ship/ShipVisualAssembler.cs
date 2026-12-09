@@ -21,14 +21,13 @@ public sealed class ShipVisualAssembler : MonoBehaviour
     {
         internal ShipUpgradeDefinition Definition;
         internal ShipModuleVisual Exterior;
-        internal GameObject Interior, Collision;
+        internal GameObject Collision;
         internal Vector3[] RestRecoil;
-        internal Renderer[] InteriorLights;
     }
 
     public string ActiveName(ShipUpgradeCategory category) => installed[(int)category]?.Exterior.name ?? "—";
 
-    internal Installed Stage(ShipUpgradeDefinition definition, Transform interiorSocket, bool physical)
+    internal Installed Stage(ShipUpgradeDefinition definition, bool physical)
     {
         int index = (int)definition.Category;
         var socket = sockets[index];
@@ -40,12 +39,6 @@ public sealed class ShipVisualAssembler : MonoBehaviour
             part.Exterior.name = definition.Id;
             part.Exterior.gameObject.SetActive(false);
             part.RestRecoil = Array.ConvertAll(part.Exterior.Recoil, t => t.localPosition);
-            if (definition.Interior != null && interiorSocket != null)
-            {
-                part.Interior = Instantiate(definition.Interior, interiorSocket, false);
-                part.Interior.SetActive(false);
-                part.InteriorLights = part.Interior.GetComponentsInChildren<Renderer>(true);
-            }
             if (physical && part.Exterior.Collision.Length > 0)
             {
                 part.Collision = new GameObject(definition.Id);
@@ -81,7 +74,6 @@ public sealed class ShipVisualAssembler : MonoBehaviour
         if (part == null) return;
         SetActive(part, false);
         DestroyPart(part.Exterior != null ? part.Exterior.gameObject : null);
-        DestroyPart(part.Interior);
         DestroyPart(part.Collision);
     }
 
@@ -95,7 +87,6 @@ public sealed class ShipVisualAssembler : MonoBehaviour
     static void SetActive(Installed part, bool active)
     {
         if (part.Exterior != null) part.Exterior.gameObject.SetActive(active);
-        if (part.Interior != null) part.Interior.SetActive(active);
         if (part.Collision != null) part.Collision.SetActive(active);
     }
 
@@ -104,7 +95,7 @@ public sealed class ShipVisualAssembler : MonoBehaviour
         foreach (var category in ShipUpgradeCatalog.Categories)
         {
             var definition = catalog.Find(category, state[category]);
-            if (installed[(int)category]?.Definition != definition) Install(Stage(definition, null, false));
+            if (installed[(int)category]?.Definition != definition) Install(Stage(definition, false));
         }
         Animate(0, !running, false, 1, 1, running ? .2f : 0, 0, 0);
     }
@@ -128,8 +119,6 @@ public sealed class ShipVisualAssembler : MonoBehaviour
             float pulse = .65f + .22f * Mathf.Sin(Time.time * (fuel < .15f ? 14 : 3)) + thrust;
             Color glow = (fuel < .15f ? new Color(1, .17f, .04f) : reactor.Exterior.Signal) * pulse;
             foreach (var lamp in reactor.Exterior.Energy) Paint(lamp, Emission, glow);
-            if (reactor.InteriorLights != null)
-                foreach (var lamp in reactor.InteriorLights) Paint(lamp, Emission, glow);
         }
         var cargo = installed[(int)ShipUpgradeCategory.Cargo]?.Exterior;
         if (cargo != null && cargo.CargoDoor != null)

@@ -55,13 +55,13 @@ CharacterController:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Height: 1.75
+  m_Height: 1.45
   m_Radius: 0.38
   m_SlopeLimit: 45
   m_StepOffset: 0.34
   m_SkinWidth: 0.035
   m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 0.875, z: 0}
+  m_Center: {x: 0, y: 1.2, z: 0}
 --- !u!114 &4753530657047618301
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -88,10 +88,10 @@ MonoBehaviour:
     clip: {fileID: -1304387373167265313, guid: 0ffbdbf32642937f09f4473b5a539197, type: 3}
   - pose: Caida final
     clip: {fileID: 6418232778778611046, guid: 0ffbdbf32642937f09f4473b5a539197, type: 3}
-  walkSpeed: 2.65
+  walkSpeed: 4.5
   runSpeed: 5.6
   jumpHeight: 1.2
-  maxHealth: 75
+  maxHealth: 35
   damageReduction: 0
   faction: 1
 --- !u!114 &2550625185921501057
@@ -116,8 +116,8 @@ MonoBehaviour:
   meleeDamage: 12
   rangedDamage: 12
   meleeReach: 1.45
-  cooldown: 1.4
-  originHeight: 0.65
+  cooldown: 1
+  originHeight: 1.1
 --- !u!82 &4358043313411652469
 AudioSource:
   m_ObjectHideFlags: 0
@@ -229,22 +229,36 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GroundEnemy
   definition:
     Name: Flotante
+    Archetype: 5
     Stats:
-      MaxHealth: 75
-      Damage: 12
-      MovementSpeed: 2.65
-      DetectionRange: 8
-      AttackRange: 5.2
-      AttackCooldown: 1.4
-      ProjectileSpeed: 21
-      AttackWindup: 0.875
+      MaxHealth: 35
+      Damage: 7
+      MovementSpeed: 4.5
+      DetectionRange: 11
+      AttackRange: 7
+      AttackCooldown: 1
+      ProjectileSpeed: 25
+      AttackWindup: 0.28
     AvailableRanks: 010000000200000003000000i
     ProjectileLifetime: 1.4
-    NaturalPoiseThreshold: 18
+    Aim:
+      Lead: 0.62
+      SpreadDegrees: 3.6
+    NaturalPoiseThreshold: 12
+    PreferredDistance: 4.8
+    AttackRecovery: 0.16
+    FollowUpInterval: 0
+    DashDistance: 0
+    AreaRadius: 0
+    HealRadius: 0
+    HealPerTick: 0
+    OverloadHealth: 0
+    OverloadWindup: 0
+    OverloadRadius: 0
   initialRank: 1
   ranged: 1
   detection: 8
-  leash: 9
+  leash: 12
   rangedReach: 5.2
   attackContact: 0.875
   patrolDistance: 0

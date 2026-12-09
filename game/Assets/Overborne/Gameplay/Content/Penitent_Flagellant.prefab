@@ -88,10 +88,10 @@ MonoBehaviour:
     clip: {fileID: -1304387373167265313, guid: 623403ac61cd3591499ba81db08e305e, type: 3}
   - pose: Caida final
     clip: {fileID: 6418232778778611046, guid: 623403ac61cd3591499ba81db08e305e, type: 3}
-  walkSpeed: 3.7
+  walkSpeed: 5.5
   runSpeed: 5.6
   jumpHeight: 1.2
-  maxHealth: 55
+  maxHealth: 50
   damageReduction: 0
   faction: 1
 --- !u!114 &282589022993900192
@@ -116,7 +116,7 @@ MonoBehaviour:
   meleeDamage: 22
   rangedDamage: 22
   meleeReach: 1.9
-  cooldown: 0.95
+  cooldown: 1.65
   originHeight: 0.8
 --- !u!82 &7372516598754460916
 AudioSource:
@@ -229,22 +229,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GroundEnemy
   definition:
     Name: Flagelante
+    Archetype: 3
     Stats:
-      MaxHealth: 55
-      Damage: 22
-      MovementSpeed: 3.7
-      DetectionRange: 8
-      AttackRange: 1.9
-      AttackCooldown: 0.95
+      MaxHealth: 50
+      Damage: 14
+      MovementSpeed: 5.5
+      DetectionRange: 10
+      AttackRange: 2.15
+      AttackCooldown: 1.65
       ProjectileSpeed: 0
-      AttackWindup: 0.45833334
+      AttackWindup: 0.45
     AvailableRanks: 010000000200000003000000i
     ProjectileLifetime: 1.4
-    NaturalPoiseThreshold: 12
+    NaturalPoiseThreshold: 20
+    PreferredDistance: 0
+    AttackRecovery: 0.48
+    FollowUpInterval: 0.32
+    DashDistance: 1.45
+    AreaRadius: 0
+    HealRadius: 0
+    HealPerTick: 0
+    OverloadHealth: 0
+    OverloadWindup: 0
+    OverloadRadius: 0
   initialRank: 1
   ranged: 0
   detection: 8
-  leash: 9
+  leash: 11
   rangedReach: 5.4
   attackContact: 0.45833334
   patrolDistance: 0

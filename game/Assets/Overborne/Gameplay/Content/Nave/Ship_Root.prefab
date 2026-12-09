@@ -298,7 +298,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ShipBoarding
   ship: {fileID: 3576048612099504651}
   cargo: {fileID: 1478300366807867768}
-  cabinArrival: {fileID: 0}
   hatch: {fileID: 0}
   exitPoint: {fileID: 6605868551549237937}
 --- !u!1 &8062497882266452254
@@ -555,7 +554,7 @@ MonoBehaviour:
   velocidadAscensoMaxima: 16
   velocidadCaidaMaxima: 20
   combustibleMaximo: 100
-  consumoPorSegundo: 6
+  consumoPorSegundo: 1.5
   regeneracionPorSegundo: 0
   inicioBucle: 2
   finBucle: 5.8
@@ -588,7 +587,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ShipSystems
   catalog: {fileID: 11400000, guid: db46a17ad0e17a5e2b730fac44006060, type: 2}
   visuals: {fileID: 1014703557854131102}
-  cabin: {fileID: 0}
   impactSound: {fileID: 8300000, guid: 015d1ba514301096eb111ff487ec3841, type: 3}
   shipId: overborne
   autoSave: 1

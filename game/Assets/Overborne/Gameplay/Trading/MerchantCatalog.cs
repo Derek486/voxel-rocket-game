@@ -26,11 +26,13 @@ public sealed class MerchantCatalog : ScriptableObject
     }
 
     [SerializeField] string id, displayName;
+    [SerializeField] bool engineering;
     [SerializeField] Product[] products = Array.Empty<Product>();
     [SerializeField] Service fuel = new(), repair = new();
 
     public string Id => id;
     public string DisplayName => displayName;
+    internal bool Engineering => engineering;
     public IReadOnlyList<Product> Products => products;
     internal bool IsConfigured => !string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(displayName);
 

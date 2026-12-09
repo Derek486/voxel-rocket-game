@@ -87,8 +87,6 @@ MonoBehaviour:
     clip: {fileID: 5917537482288442099, guid: 32d948cefb3da657fbcd60a5592f5d04, type: 3}
   - pose: Golpe
     clip: {fileID: -4459372486522119607, guid: 32d948cefb3da657fbcd60a5592f5d04, type: 3}
-  - pose: Disparo
-    clip: {fileID: -4459372486522119607, guid: 32d948cefb3da657fbcd60a5592f5d04, type: 3}
   - pose: Impacto
     clip: {fileID: -1304387373167265313, guid: 32d948cefb3da657fbcd60a5592f5d04, type: 3}
   - pose: Caida final

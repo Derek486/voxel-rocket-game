@@ -38,7 +38,6 @@ MonoBehaviour:
       AttackRangeMultiplier: 0
     Costs: []
     Exterior: {fileID: 5485252761272477521, guid: 8e14a660ed54dd96f9d0843c8da98fb6, type: 3}
-    Interior: {fileID: 0}
     Socket: Propulsion_Socket
   - Id: Propulsion_T2
     Name: Impulso industrial
@@ -71,7 +70,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
       Amount: 5
     Exterior: {fileID: 6640093793838597223, guid: 1fe6733f45e802615b8bd8506fc5e7da, type: 3}
-    Interior: {fileID: 0}
     Socket: Propulsion_Socket
   - Id: Propulsion_T3
     Name: "Tren de propulsi\xF3n dual"
@@ -106,7 +104,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
       Amount: 4
     Exterior: {fileID: 2793278364644665340, guid: 007bc094cdcf5f7929d9e810b3cc3648, type: 3}
-    Interior: {fileID: 0}
     Socket: Propulsion_Socket
   - Id: Propulsion_T4
     Name: Impulsor de plasma
@@ -143,7 +140,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
       Amount: 3
     Exterior: {fileID: 2965695941196351931, guid: 7f821e2dc5b57c2628cf1da5385fefb3, type: 3}
-    Interior: {fileID: 0}
     Socket: Propulsion_Socket
   - Id: Propulsion_T5
     Name: Motores penitentes
@@ -180,7 +176,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
       Amount: 7
     Exterior: {fileID: 4823804687987284833, guid: 15a1d746062c98c5e9ca3e3049354976, type: 3}
-    Interior: {fileID: 0}
     Socket: Propulsion_Socket
   - Id: Reactor_T1
     Name: "N\xFAcleo reciclado"
@@ -207,7 +202,6 @@ MonoBehaviour:
       AttackRangeMultiplier: 0
     Costs: []
     Exterior: {fileID: 2686034402241227725, guid: 0db1eb91b977028df9361ef186b206af, type: 3}
-    Interior: {fileID: 8041100665951954548, guid: e4fe49d093323f7d1b067f7fdd241ef8, type: 3}
     Socket: Reactor_Socket
   - Id: Reactor_T2
     Name: "C\xE1mara reforzada"
@@ -240,7 +234,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
       Amount: 20
     Exterior: {fileID: 5355139282583702131, guid: edd5e24d7589b099a9cc0cd57dadf506, type: 3}
-    Interior: {fileID: 2001952593155270528, guid: 7516fa4d9f280d3f29ff65549330228b, type: 3}
     Socket: Reactor_Socket
   - Id: Reactor_T3
     Name: Reactor industrial
@@ -273,7 +266,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
       Amount: 32
     Exterior: {fileID: 2634367774537906915, guid: 7b67f7edb673e1207bfaed22ae7a7790, type: 3}
-    Interior: {fileID: 3432845793504035405, guid: 00ecf83c05b3debbca00d6c8c05230fa, type: 3}
     Socket: Reactor_Socket
   - Id: Reactor_T4
     Name: Corona de alta capacidad
@@ -310,7 +302,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
       Amount: 4
     Exterior: {fileID: 3430971565143692324, guid: 87b002a4edfde32a883f3de4d0d722a1, type: 3}
-    Interior: {fileID: 200515066696571781, guid: d1acd9e496d166344943a047dd28efa3, type: 3}
     Socket: Reactor_Socket
   - Id: Reactor_T5
     Name: Reactor de fase penitente
@@ -347,7 +338,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
       Amount: 9
     Exterior: {fileID: 8536569775597808219, guid: 4201735adf5daa90fbfcc8a8bbfad7ed, type: 3}
-    Interior: {fileID: 5425809792245409373, guid: d4c220e55ead50c16a71ad1a0c235f19, type: 3}
     Socket: Reactor_Socket
   - Id: Hull_T1
     Name: Parche de desguace
@@ -374,7 +364,6 @@ MonoBehaviour:
       AttackRangeMultiplier: 0
     Costs: []
     Exterior: {fileID: 8303869102628635372, guid: 452512d7e86f9c1de86ce672dbe24c22, type: 3}
-    Interior: {fileID: 0}
     Socket: Hull_Socket
   - Id: Hull_T2
     Name: Placas remachadas
@@ -405,7 +394,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
       Amount: 15
     Exterior: {fileID: 3677802178081252689, guid: 71b9ffacab079df3b92f6945d5529197, type: 3}
-    Interior: {fileID: 0}
     Socket: Hull_Socket
   - Id: Hull_T3
     Name: Placas compuestas
@@ -438,7 +426,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
       Amount: 24
     Exterior: {fileID: 4994939091401948228, guid: 1e5afcf1d721fe889b299a617ae65519, type: 3}
-    Interior: {fileID: 0}
     Socket: Hull_Socket
   - Id: Hull_T4
     Name: Escamas de asedio
@@ -475,7 +462,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
       Amount: 3
     Exterior: {fileID: 7328077234572894560, guid: 1c1937fbc678c32ab99e9499cba1d513, type: 3}
-    Interior: {fileID: 0}
     Socket: Hull_Socket
   - Id: Hull_T5
     Name: "Aleaci\xF3n penitente"
@@ -512,7 +498,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
       Amount: 8
     Exterior: {fileID: 1471870425709744186, guid: 2a396e52372cbf0d394345cf00d29c6d, type: 3}
-    Interior: {fileID: 0}
     Socket: Hull_Socket
   - Id: Cargo_T1
     Name: Bodega interna
@@ -539,7 +524,6 @@ MonoBehaviour:
       AttackRangeMultiplier: 0
     Costs: []
     Exterior: {fileID: 8468105639808855474, guid: 6630a4ed710f56ce6aeebed57fab2d21, type: 3}
-    Interior: {fileID: 408971403833446007, guid: 0c8f5cacc41b496eb9a7aa96d8ca3579, type: 3}
     Socket: Cargo_Socket
   - Id: Cargo_T2
     Name: Compartimento lateral
@@ -572,7 +556,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
       Amount: 5
     Exterior: {fileID: 909770958826378300, guid: 5e1a6e42dc7b2ba6fbf5948c8f361c91, type: 3}
-    Interior: {fileID: 2709210491051765599, guid: 7ed91497bc5779ada93fd64df9c8dbb1, type: 3}
     Socket: Cargo_Socket
   - Id: Cargo_T3
     Name: "Pa\xF1ol industrial"
@@ -607,7 +590,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: 9d7a5a1eb298cdba887bdf3ee87e38a2, type: 2}
       Amount: 10
     Exterior: {fileID: 1264890891081557358, guid: 2d2077e3eee872f728495d7494855caf, type: 3}
-    Interior: {fileID: 24341828965844881, guid: b08e8a77feaca9c7fb82eb7a7dd9c2c8, type: 3}
     Socket: Cargo_Socket
   - Id: Cargo_T4
     Name: Bodega modular
@@ -644,7 +626,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
       Amount: 3
     Exterior: {fileID: 5003950523027280857, guid: 63820ceaced20f864a6013e841308eb0, type: 3}
-    Interior: {fileID: 2711829094541335957, guid: 1e443f7e9eb69050c96fc3fc73185122, type: 3}
     Socket: Cargo_Socket
   - Id: Cargo_T5
     Name: Celdas penitentes
@@ -681,7 +662,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
       Amount: 6
     Exterior: {fileID: 3693849061090257985, guid: b29fec11fea9a4fe0a0a266f51fcbdbd, type: 3}
-    Interior: {fileID: 995310410469429442, guid: b47fdcfa7fec0c5ef9892da4ed099236, type: 3}
     Socket: Cargo_Socket
   - Id: Weaponry_T1
     Name: Pulso compacto
@@ -708,7 +688,6 @@ MonoBehaviour:
       AttackRangeMultiplier: 1
     Costs: []
     Exterior: {fileID: 3178383817171324157, guid: 555eda9304316733c911cb26af33642c, type: 3}
-    Interior: {fileID: 0}
     Socket: Weaponry_Socket
   - Id: Weaponry_T2
     Name: "Ca\xF1\xF3n reforzado"
@@ -741,7 +720,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
       Amount: 8
     Exterior: {fileID: 4023498416118824320, guid: 6fdc8ae78e261cd3f9df06df06996527, type: 3}
-    Interior: {fileID: 0}
     Socket: Weaponry_Socket
   - Id: Weaponry_T3
     Name: Torretas gemelas
@@ -774,7 +752,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}
       Amount: 14
     Exterior: {fileID: 6330471835424054894, guid: e6f9d2a421c5e4640a6893efce35a9f7, type: 3}
-    Interior: {fileID: 0}
     Socket: Weaponry_Socket
   - Id: Weaponry_T4
     Name: Lanzas de plasma
@@ -811,7 +788,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
       Amount: 4
     Exterior: {fileID: 4512848617851928463, guid: 17371687d4f5efd359ad28398d73a944, type: 3}
-    Interior: {fileID: 0}
     Socket: Weaponry_Socket
   - Id: Weaponry_T5
     Name: Emisores penitentes
@@ -848,7 +824,6 @@ MonoBehaviour:
     - Resource: {fileID: 11400000, guid: d02503af46dd12610b8993fca50b6d6a, type: 2}
       Amount: 9
     Exterior: {fileID: 289033236600334385, guid: b89568f299bdb33f087336d451ceeb79, type: 3}
-    Interior: {fileID: 0}
     Socket: Weaponry_Socket
   Resources:
   - {fileID: 11400000, guid: e69d22ac24aafea8886c745432976dab, type: 2}

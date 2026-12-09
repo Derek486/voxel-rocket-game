@@ -41,9 +41,6 @@ internal sealed class ShipBuilder
         var exterior = art.Exterior();
         Catalog = BuildCatalog(art, exterior);
         PrefabAsset = BuildPrefab(exterior, art.Pulse);
-        var furniture = Group(null, "Interior de referencia", Vector3.zero);
-        art.BuildCabinFurniture(furniture);
-        UnityEngine.Object.DestroyImmediate(furniture.gameObject);
     }
 
     internal static void EnsureIcons(ShipUpgradeCatalog catalog)
@@ -140,7 +137,7 @@ internal sealed class ShipBuilder
                 {
                     Id = $"{category}_T{tier}", Name = PartNames[index, tier - 1], Category = category, Tier = tier,
                     RequiredTier = tier - 1, Description = PartDescriptions[index, tier - 1], Stats = TierStats[index][tier - 1],
-                    Costs = costs.ToArray(), Exterior = art.Module(category, tier), Interior = art.Interior(category, tier),
+                    Costs = costs.ToArray(), Exterior = art.Module(category, tier),
                     Socket = SocketNames[index], Unlock = ""
                 });
             }
@@ -162,7 +159,7 @@ internal sealed class ShipBuilder
         var flight = root.gameObject.AddComponent<NaveController>();
         Set(flight, "acciones", Load<InputActionAsset>("Configuracion/CoheteFlight.inputactions"));
         Set(flight, "perfil", Load<RocketNavigationSettings>("Configuracion/NaveArcade.asset"));
-        Set(flight, "consumoPorSegundo", 6f);
+        Set(flight, "consumoPorSegundo", 1.5f);
         Set(flight, "regeneracionPorSegundo", 0f);
         var presentation = Instance(exterior.gameObject, root, "Exterior", Vector3.zero).GetComponent<ShipVisualAssembler>();
         var authoringRotation = Quaternion.Euler(0, 0, 90);
@@ -207,45 +204,4 @@ internal sealed class ShipBuilder
         return go.GetComponentInChildren<ShipBoarding>();
     }
 
-    internal void BuildCabin(Transform parent, ShipBoarding boarding)
-    {
-        var cabin = parent.gameObject.AddComponent<ShipCabin>();
-        var arrival = Group(parent, "Llegada", new Vector3(0, .08f, -1.75f));
-        Set(cabin, "arrival", arrival);
-        Set(cabin, "reactorSocket", Group(parent, "Reactor_Interior_Socket", new Vector3(-2.37f, 0, 1.63f)));
-        Set(cabin, "cargoSocket", Group(parent, "Cargo_Interior_Socket", new Vector3(.15f, 0, 1.93f)));
-        Set(boarding, "cabinArrival", arrival);
-        Set(boarding.Systems, "cabin", cabin);
-        Instance(Load<GameObject>("Gameplay/Content/Nave/Camarote.prefab"), parent, "Core_Interior", Vector3.zero);
-        Cube(parent, "Cubierta antideslizante", new Vector3(0, -.24f, 0), new Vector3(11.1f, .48f, 5.6f), factory.Deck, true);
-        Cube(parent, "Muro posterior", new Vector3(0, 1.38f, 2.72f), new Vector3(11, 2.76f, .25f), factory.Deck, true);
-        Cube(parent, "Remate de corte", new Vector3(0, -.10f, -2.81f), new Vector3(11, .29f, .12f), factory.Orange);
-        foreach (int side in new[] { -1, 1 })
-            Cube(parent, "Mamparo lateral", new Vector3(side * 5.44f, .41f, .28f), new Vector3(.18f, .82f, 4.9f), factory.Steel, true);
-        var engineering = Console(parent, "INGENIERÍA", new Vector3(-2.45f, 0, -.42f), factory.Cyan);
-        Set(engineering.gameObject.AddComponent<ShipUpgradeTerminal>(), "boarding", boarding);
-        Terminal("BODEGA", new Vector3(.10f, 0, .14f), CabinTerminal.Function.Cargo, factory.Lime);
-        Terminal("MANDOS", new Vector3(2.58f, 0, -.22f), CabinTerminal.Function.Cockpit, factory.Cyan);
-        Terminal("ESCLUSA", new Vector3(4.35f, 0, -1.84f), CabinTerminal.Function.Exit, factory.Orange);
-        var chair = Group(parent, "Asiento de piloto", new Vector3(2.58f, 0, .71f));
-        Cube(chair, "Asiento", new Vector3(0, .4f, 0), new Vector3(.54f, .18f, .62f), factory.Steel);
-        Cube(chair, "Respaldo", new Vector3(0, .81f, .28f), new Vector3(.49f, .78f, .14f), factory.Orange);
-        void Terminal(string name, Vector3 position, CabinTerminal.Function function, Material tint)
-        {
-            var terminal = Console(parent, name, position, tint).gameObject.AddComponent<CabinTerminal>();
-            Set(terminal, "boarding", boarding);
-            Set(terminal, "function", function);
-        }
-    }
-
-    Transform Console(Transform parent, string name, Vector3 position, Material tint)
-    {
-        var console = Group(parent, name, position + Up * .92f);
-        Cube(console, "Zócalo", new Vector3(0, -.49f, .11f), new Vector3(.62f, .85f, .38f), factory.Steel, true);
-        Cube(console, "Panel angulado", new Vector3(0, .12f, .10f), new Vector3(1.06f, .31f, .58f), factory.Trim, true);
-        Cube(console, "Pantalla", new Vector3(0, .13f, -.205f), new Vector3(.82f, .17f, .05f), tint);
-        Trigger(console, new Vector3(1.2f, 1.16f, 1.25f));
-        factory.Text(console, name, new Vector3(0, .56f, -.13f), .28f, new Color(.67f, .96f, 1));
-        return console;
-    }
 }

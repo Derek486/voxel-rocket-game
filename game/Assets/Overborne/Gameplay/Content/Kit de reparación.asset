@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResourceDefinition
   id: repair
   nombre: "Kit de reparaci\xF3n"
-  descripcion: "Restaura 45 puntos de integridad desde el ba\xFAl."
+  descripcion: Restaura 45 puntos de integridad. Usa T desde los mandos.
   color: {r: 0.65, g: 1, b: 0.61, a: 1}
   icon: {fileID: 2800000, guid: a9b009411c8f66e26918987bc746bbad, type: 3}
   width: 1

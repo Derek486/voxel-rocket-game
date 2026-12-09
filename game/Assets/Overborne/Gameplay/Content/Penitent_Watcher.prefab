@@ -88,10 +88,10 @@ MonoBehaviour:
     clip: {fileID: -1304387373167265313, guid: efea26da824665a2faa309ea60cd9245, type: 3}
   - pose: Caida final
     clip: {fileID: 6418232778778611046, guid: efea26da824665a2faa309ea60cd9245, type: 3}
-  walkSpeed: 2.3
+  walkSpeed: 3
   runSpeed: 5.6
   jumpHeight: 1.2
-  maxHealth: 60
+  maxHealth: 40
   damageReduction: 0
   faction: 1
 --- !u!114 &4641950014561552178
@@ -116,7 +116,7 @@ MonoBehaviour:
   meleeDamage: 14
   rangedDamage: 14
   meleeReach: 1.45
-  cooldown: 0.9
+  cooldown: 1.8
   originHeight: 0.8
 --- !u!82 &1389190045995837282
 AudioSource:
@@ -229,22 +229,36 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GroundEnemy
   definition:
     Name: "Vig\xEDa"
+    Archetype: 1
     Stats:
-      MaxHealth: 60
-      Damage: 14
-      MovementSpeed: 2.3
-      DetectionRange: 8
-      AttackRange: 1.45
-      AttackCooldown: 0.9
-      ProjectileSpeed: 0
-      AttackWindup: 0.5
-    AvailableRanks: 0100000002000000i
+      MaxHealth: 40
+      Damage: 8
+      MovementSpeed: 3
+      DetectionRange: 9
+      AttackRange: 6
+      AttackCooldown: 1.8
+      ProjectileSpeed: 15
+      AttackWindup: 0.4
+    AvailableRanks: 010000000200000003000000i
     ProjectileLifetime: 1.4
+    Aim:
+      Lead: 0.68
+      SpreadDegrees: 3.2
     NaturalPoiseThreshold: 15
+    PreferredDistance: 3.5
+    AttackRecovery: 0.24
+    FollowUpInterval: 0
+    DashDistance: 0
+    AreaRadius: 0
+    HealRadius: 0
+    HealPerTick: 0
+    OverloadHealth: 0
+    OverloadWindup: 0
+    OverloadRadius: 0
   initialRank: 1
   ranged: 0
   detection: 8
-  leash: 9
+  leash: 10
   rangedReach: 5.4
   attackContact: 0.5
   patrolDistance: 1.1

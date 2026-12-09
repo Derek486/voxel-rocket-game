@@ -12,15 +12,10 @@ public sealed partial class GroundInventoryView : IDisposable
     {
         public readonly string Label;
         public readonly Action Choose;
-        public readonly ResourceDefinition Item;
-        public readonly bool Enabled;
-
-        public Option(string label, Action choose, ResourceDefinition item = null, bool enabled = true)
+        public Option(string label, Action choose)
         {
             Label = label;
             Choose = choose;
-            Item = item;
-            Enabled = enabled;
         }
     }
 
@@ -39,20 +34,14 @@ public sealed partial class GroundInventoryView : IDisposable
 
     sealed class Menu
     {
-        public readonly string Title, Description;
+        public readonly string Title;
         public readonly IReadOnlyList<Option> Options;
-        public readonly int Shortcut;
-        public readonly bool SlotPicker;
         public int Index;
 
-        public Menu(string title, IReadOnlyList<Option> options, int shortcut = -1, bool slotPicker = false,
-            string description = null)
+        public Menu(string title, IReadOnlyList<Option> options)
         {
             Title = title;
             Options = options;
-            Shortcut = shortcut;
-            SlotPicker = slotPicker;
-            Description = description;
         }
     }
 
@@ -154,7 +143,6 @@ public sealed partial class GroundInventoryView : IDisposable
         bool visible = Open && crew.CanExplore && !crew.DebugInputBlocked;
         bool wasVisible = overlay.style.display == DisplayStyle.Flex;
         Display(overlay, visible);
-        Display(hud, crew.CanExplore && !crew.DebugInputBlocked && crew.ScreenMode == CrewSession.InventoryScreen.Closed);
         input.SetActive(visible);
         if (visible && !wasVisible)
         {
@@ -241,7 +229,6 @@ public sealed partial class GroundInventoryView : IDisposable
         if (Popup is { } menu)
         {
             var option = menu.Options[menu.Index];
-            if (!option.Enabled) { Sound(.72f); return; }
             Sound(1.4f);
             option.Choose();
             Render();
@@ -266,7 +253,7 @@ public sealed partial class GroundInventoryView : IDisposable
     {
         var item = stack.Item;
         var options = new List<Option>();
-        if (item.CanShortcut)
+        if (item.action is ResourceDefinition.GroundAction.Tool or ResourceDefinition.GroundAction.Scan)
         {
             string use = item.IsEquipment ? (stack == Bag.Equipped ? "Desequipar" : "Equipar") : "Usar";
             options.Add(new(use, () => Finish(() => crew.TryUse(stack))));
@@ -278,7 +265,6 @@ public sealed partial class GroundInventoryView : IDisposable
             destination = stack.Position;
             rotated = stack.Rotated;
         }));
-        if (item.CanShortcut) options.Add(new("Asignar acceso rápido", () => OpenSlots(stack)));
         if (CargoAvailable) options.Add(new("Almacenar", () => OpenQuantity("Almacenar", stack.Amount, amount => Deposit(stack, amount))));
         options.Add(new("Descartar", () => OpenQuantity("¿Descartar objeto?", stack.Amount, amount =>
         {
@@ -303,37 +289,6 @@ public sealed partial class GroundInventoryView : IDisposable
         ClearNotice();
     }
 
-    void OpenSlots(Backpack.Stack stack)
-    {
-        var options = new Option[Backpack.ShortcutCount];
-        for (int slot = 0; slot < options.Length; slot++)
-        {
-            int index = slot;
-            var assigned = Bag.Shortcut(slot);
-            options[slot] = new Option($"{slot + 1}    {assigned?.Item.nombre ?? "Vacío"}", () => SelectSlot(index, stack),
-                assigned?.Item);
-        }
-        menus.Push(new Menu("Asignar acceso rápido", options, slotPicker: true));
-    }
-
-    void SelectSlot(int slot, Backpack.Stack stack)
-    {
-        var assigned = Bag.Shortcut(slot);
-        if (assigned == null) { Assign(slot, stack); return; }
-        var options = new List<Option>();
-        if (assigned != stack) options.Add(new("Reemplazar", () => Assign(slot, stack)));
-        options.Add(new("Liberar acceso", () => Finish(() =>
-        {
-            if (Bag.ClearShortcut(slot)) crew.Notify($"Acceso {slot + 1} liberado");
-        })));
-        menus.Push(new Menu($"Acceso {slot + 1} · {assigned.Item.nombre}", options, shortcut: slot));
-    }
-
-    void Assign(int slot, Backpack.Stack stack) => Finish(() =>
-    {
-        if (Bag.Assign(slot, stack)) crew.Notify($"Acceso {slot + 1} · {stack.Item.nombre}");
-    });
-
     void OpenQuantity(string title, int amount, Action<int> apply)
     {
         var options = new List<Option> { new("Una unidad", () => Finish(() => apply(1))) };
@@ -349,20 +304,18 @@ public sealed partial class GroundInventoryView : IDisposable
         {
             new("Recuperar", () => OpenQuantity("Recuperar", pile.Amount, amount => Retrieve(item, amount)))
         };
-        if (item.combustiblePorUnidad > 0 && systems.Flight.Fuel01 < 1)
-            options.Add(new("Recargar nave", () => Finish(() =>
-            {
-                if (!CargoAvailable || systems.Flight.Fuel01 >= 1 || !cargo.Remove(item, 1)) return;
-                float restored = systems.Flight.RestaurarCombustible(item.combustiblePorUnidad);
-                crew.Notify($"+{Mathf.RoundToInt(restored)} combustible");
-            })));
-        if (item.integrityPerUnit > 0 && systems.Integrity01 < 1)
-            options.Add(new("Reparar nave", () => Finish(() =>
-            {
-                if (CargoAvailable && systems.Repair(item))
-                    crew.Notify($"Integridad · {systems.Integrity:F0}/{systems.Stats.MaxIntegrity}");
-            })));
+        if (item.combustiblePorUnidad > 0)
+            options.Add(new("Repostar nave", () => Finish(() => UseSupply(systems, item, false))));
+        if (item.integrityPerUnit > 0)
+            options.Add(new("Reparar nave", () => Finish(() => UseSupply(systems, item, true))));
         menus.Push(new Menu(item.nombre, options));
+    }
+
+    void UseSupply(ShipSystems systems, ResourceDefinition item, bool repair)
+    {
+        if (!CargoAvailable) return;
+        systems.TryUseSupply(crew, repair, out string message, item);
+        crew.Notify(message);
     }
 
     void OpenCargoManagement()
@@ -373,24 +326,7 @@ public sealed partial class GroundInventoryView : IDisposable
             int moved = Bag.DepositMaterials(cargo);
             crew.Notify(moved > 0 ? $"Recursos depositados · {moved} unidades" : "Sin recursos transferibles o baúl lleno.");
         })) };
-        var upgrade = Bag.Catalog.Get(Bag.Tier + 1);
-        if (upgrade != null) options.Add(new($"Mejorar mochila → T{Bag.Tier + 1}", () => OpenUpgrade(upgrade)));
         menus.Push(new Menu("Gestión del baúl", options));
-    }
-
-    void OpenUpgrade(BackpackCatalog.Upgrade upgrade)
-    {
-        string costs = string.Join("\n", upgrade.Costs.Select(cost =>
-            $"{cost.Resource.nombre}   {cargo.Count(cost.Resource)}/{cost.Amount}"));
-        bool available = upgrade.Costs.All(cost => cargo.Count(cost.Resource) >= cost.Amount);
-        var install = new Option("Instalar mejora", () => Finish(() =>
-        {
-            if (!CargoAvailable) return;
-            crew.OpenHatch.Systems.TryUpgradeBackpack(crew, out string message);
-            crew.Notify(message);
-        }), enabled: available);
-        menus.Push(new Menu(upgrade.Name, new[] { install },
-            description: $"{upgrade.Columns}×{upgrade.Rows} casillas\n{costs}"));
     }
 
     void Deposit(Backpack.Stack stack, int amount)
@@ -444,6 +380,5 @@ public sealed partial class GroundInventoryView : IDisposable
         input.Dispose();
         if (feedback != null) UnityEngine.Object.Destroy(feedback);
         overlay.RemoveFromHierarchy();
-        hud.RemoveFromHierarchy();
     }
 }

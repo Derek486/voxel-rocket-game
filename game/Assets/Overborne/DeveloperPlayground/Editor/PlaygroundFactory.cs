@@ -186,16 +186,15 @@ internal sealed class PlaygroundFactory
 
     internal struct EnemySpec
     {
-        internal float Height, Radius, Speed, Reach, Cooldown, Origin, Patrol;
-        internal int Health, Damage, ContactFrame, Healing;
-        internal bool Ranged;
+        internal float Height, Radius, Origin, Patrol, ColliderLift;
+        internal int ContactFrame;
     }
 
     internal GameObject MakePlayer()
     {
         var (root, actor, rig, clips) = MakeActor("Exploradora", "Piloto_Rebelde", 1.61f, .34f);
         Bind(actor, rig, clips, ("Reposo", "Idle"), ("Marcha", "Walk"), ("Carrera", "Run"),
-            ("Salto", "Jump"), ("Caida", "Fall"), ("Golpe", "Combat"), ("Disparo", "Combat"),
+            ("Salto", "Jump"), ("Caida", "Fall"), ("Golpe", "Combat"),
             ("Impacto", "Hit"), ("Caida final", "Destroy"));
         var weapon = AddWeapon(root, 28, 18);
         Set(weapon, "balance", Load<CombatBalance>(CombatContent.BalancePath));
@@ -208,22 +207,12 @@ internal sealed class PlaygroundFactory
         Bind(actor, rig, clips, ("Reposo", "Idle"), ("Marcha", "Move"), ("Caida", "Move"),
             ("Ataque", "Attack"), ("Impacto", "Hit"), ("Caida final", "Destroy"));
         Set(actor, "faction", 1);
-        Set(actor, "maxHealth", spec.Health);
-        Set(actor, "walkSpeed", spec.Speed);
-        var weapon = AddWeapon(root, spec.Damage, spec.Damage);
-        Set(weapon, "cooldown", spec.Cooldown);
+        root.GetComponent<CharacterController>().center += Up * spec.ColliderLift;
+        var weapon = AddWeapon(root, 0, 0);
         Set(weapon, "originHeight", spec.Origin > 0 ? spec.Origin : .8f);
         var brain = root.gameObject.AddComponent<GroundEnemy>();
-        Set(brain, "ranged", spec.Ranged);
         Set(brain, "attackContact", (spec.ContactFrame - 1) / 24f);
         Set(brain, "patrolDistance", spec.Patrol);
-        if (spec.Healing > 0)
-        {
-            Set(brain, "supportRadius", spec.Reach);
-            Set(brain, "supportHealing", spec.Healing);
-        }
-        else if (spec.Ranged) Set(brain, "rangedReach", spec.Reach);
-        else Set(weapon, "meleeReach", spec.Reach);
         CombatContent.ConfigureEnemy(root.gameObject, model);
         return Prefab(root, $"{Content}/{model}.prefab");
     }

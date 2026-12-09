@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public sealed partial class ShipSystems
@@ -106,16 +107,16 @@ public sealed partial class ShipSystems
         return true;
     }
 
-    bool CommitTrade(TradeSaveData next, Backpack stagedBag, float fuel, float hull, bool service, out string message)
+    bool CommitTrade(TradeSaveData next, Backpack stagedBag, float fuel, float hull, bool service, out string message,
+        Dictionary<ResourceDefinition, int> stagedCargo = null)
     {
         applying = true;
         try
         {
             try
             {
-                var data = Snapshot(Levels, fuel, hull, Cargo.Items);
+                var data = Snapshot(Levels, fuel, hull, stagedCargo ?? Cargo.Items, stagedBag);
                 data.Trade = next;
-                if (stagedBag != null) data.Backpack = stagedBag.Snapshot(stagedBag.Tier);
                 store.Write(data);
             }
             catch (Exception error)
@@ -126,6 +127,7 @@ public sealed partial class ShipSystems
 
             trade = next;
             if (stagedBag != null) backpack.Replace(stagedBag);
+            if (stagedCargo != null) Cargo.ReplaceContents(stagedCargo);
             if (service)
             {
                 Flight.SetFuel(fuel);
@@ -134,6 +136,7 @@ public sealed partial class ShipSystems
             try
             {
                 if (stagedBag != null) backpack.NotifyChanged();
+                if (stagedCargo != null) Cargo.NotifyChanged();
                 if (service) Changed?.Invoke();
             }
             catch (Exception error) { Debug.LogException(error, this); }

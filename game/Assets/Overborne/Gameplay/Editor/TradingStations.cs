@@ -36,7 +36,9 @@ internal static class TradingStations
         if (animation != null) animation.playAutomatically = false;
         foreach (var clip in AnimationUtility.GetAnimationClips(rig))
             if (clip.name == "Idle") { clip.SampleAnimation(rig, 0); break; }
-        Set(root.gameObject.AddComponent<Merchant>(), "catalog", Load<MerchantCatalog>(Catalogs + "Kael.asset"));
+        var merchant = root.gameObject.AddComponent<Merchant>();
+        Set(merchant, "catalog", Load<MerchantCatalog>(Catalogs + "Kael.asset"));
+        SetServiceArea(merchant, new Bounds(new Vector3(-19.2f, 2, 4.6f), new Vector3(18, 9, 10)));
     }
 
     static void Terminal(Transform parent, Vector3 position, string catalogName,
@@ -52,6 +54,11 @@ internal static class TradingStations
         Cube(root, "Banda de servicio", new Vector3(0, .02f, -.34f), new Vector3(.71f, .10f, .04f), orange);
         var merchant = root.gameObject.AddComponent<Merchant>();
         Set(merchant, "catalog", catalog);
+        SetServiceArea(merchant, serviceArea);
+    }
+
+    static void SetServiceArea(Merchant merchant, Bounds serviceArea)
+    {
         var serialized = new SerializedObject(merchant);
         serialized.FindProperty("serviceArea").boundsValue = serviceArea;
         serialized.ApplyModifiedPropertiesWithoutUndo();

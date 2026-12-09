@@ -27,7 +27,7 @@ public sealed class ShipSaveData
 [Serializable]
 public sealed class CrewCombatSaveData
 {
-    public int WeaponTier, Health;
+    public int WeaponTier, Health, SurvivalTier;
 }
 
 [Serializable]
@@ -35,7 +35,6 @@ public sealed class BackpackSaveData
 {
     public int Tier;
     public string Equipped;
-    public string[] Shortcuts;
     public Entry[] Stacks;
     public Pickup[] Pickups;
 

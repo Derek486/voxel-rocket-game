@@ -68,7 +68,6 @@ public sealed class ShipUpgradeDefinition
     public ShipStats Stats;
     public ShipUpgradeCost[] Costs;
     public ShipModuleVisual Exterior;
-    public GameObject Interior;
     public string Socket;
 }
 
@@ -78,7 +77,7 @@ public sealed class ShipUpgradeCatalog : ScriptableObject
     public const int MaxTier = 5;
     public static readonly ShipUpgradeCategory[] Categories = (ShipUpgradeCategory[])Enum.GetValues(typeof(ShipUpgradeCategory));
     public static readonly string[] TierNames = { "Outcast", "Nomad", "Drifter", "Revenant", "Overborne" };
-    public static readonly string[] CategoryNames = { "Propulsión", "Reactor", "Casco", "Bodega", "Armamento" };
+    public static readonly string[] CategoryNames = { "Propulsión", "Reactor", "Integridad", "Carga", "Armamento" };
     public ShipUpgradeDefinition[] Definitions;
     public ResourceDefinition[] Resources;
     public BackpackCatalog Backpacks;

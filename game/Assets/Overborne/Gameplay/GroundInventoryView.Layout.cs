@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 using static GameplayPanels;
@@ -21,7 +20,6 @@ public sealed partial class GroundInventoryView
 
     readonly VisualElement overlay = new() { name = "Inventario", focusable = true, tabIndex = -1 };
     readonly VisualElement sheet = new() { name = "marco-inventario" };
-    readonly VisualElement hud = new() { name = "Accesos rápidos", pickingMode = PickingMode.Ignore };
     VisualElement popupAnchor;
     Menu displayedMenu;
     Label statusLabel;
@@ -53,10 +51,6 @@ public sealed partial class GroundInventoryView
         overlay.RegisterCallback<GeometryChangedEvent>(_ => FitSheet());
         sheet.RegisterCallback<GeometryChangedEvent>(_ => FitSheet());
 
-        hud.style.position = Position.Absolute;
-        hud.style.bottom = 14;
-        hud.style.right = 14;
-        crew.Panels.AddOverlay(hud);
     }
 
     void FitSheet()
@@ -68,8 +62,6 @@ public sealed partial class GroundInventoryView
 
     void Render()
     {
-        hud.Clear();
-        DrawShortcuts(hud, false);
         if (!Open) return;
 
         sheet.Clear();
@@ -82,7 +74,6 @@ public sealed partial class GroundInventoryView
         DrawGrid(columns);
         if (cargo != null) DrawCargo(columns);
         DrawDetails(columns);
-        DrawShortcuts(sheet, true);
         var hints = TextLine(sheet, Hints(), 13, Muted);
         hints.name = "teclas-inventario";
         hints.style.marginTop = 5;
@@ -95,8 +86,7 @@ public sealed partial class GroundInventoryView
         if (Popup is { } menu)
         {
             string navigate = menu.Options.Count > 1 ? "WASD / ↑↓←→  Elegir    ·    " : "";
-            string confirm = menu.Options[menu.Index].Enabled ? "E / Enter  Confirmar    ·    " : "";
-            return navigate + confirm + "Esc  Volver    ·    Tab  Cerrar";
+            return navigate + "E / Enter  Confirmar    ·    Esc  Volver    ·    Tab  Cerrar";
         }
         if (moving != null)
         {
@@ -280,7 +270,7 @@ public sealed partial class GroundInventoryView
             bool management = focus == Focus.Cargo;
             TextLine(details, management ? "Gestión del baúl" : "Casilla libre", 18, Text, true);
             Rule(details);
-            TextLine(details, management ? "Deposita materiales o consulta la siguiente ampliación de la mochila."
+            TextLine(details, management ? "Deposita materiales para pagar mejoras en el puesto comercial."
                 : "Navega hasta un objeto para consultar sus acciones.", 15, Muted);
         }
         statusLabel = TextLine(details, notice ?? "", 13, Orange);
@@ -291,42 +281,6 @@ public sealed partial class GroundInventoryView
         Rule(details);
         TextLine(details, "CAPACIDAD DE MOCHILA", 11, Muted, true);
         TextLine(details, $"{Bag.Layout.Columns * Bag.Layout.Rows} casillas", 22, Cyan, true);
-    }
-
-    void DrawShortcuts(VisualElement parent, bool full)
-    {
-        var row = Row(parent);
-        row.pickingMode = PickingMode.Ignore;
-        row.style.justifyContent = Justify.Center;
-        if (full)
-        {
-            var frame = new VisualElement();
-            frame.style.marginTop = 8;
-            frame.style.paddingTop = 4;
-            frame.style.paddingBottom = 6;
-            Plate(frame, Graphite, Edge, 9);
-            var label = TextLine(frame, "ACCESO RÁPIDO", 11, Muted, true);
-            label.style.unityTextAlign = TextAnchor.MiddleCenter;
-            label.style.marginBottom = 4;
-            frame.Add(row);
-            parent.Add(frame);
-        }
-        else parent.Add(row);
-
-        int highlighted = Popup is { SlotPicker: true } menu ? menu.Index : Popup?.Shortcut ?? -1;
-        for (int i = 0; i < Backpack.ShortcutCount; i++)
-        {
-            var stack = Bag.Shortcut(i);
-            bool focused = full && i == highlighted;
-            var tile = new VisualElement { pickingMode = PickingMode.Ignore };
-            tile.style.width = full ? 68 : 47;
-            tile.style.height = full ? 49 : 35;
-            tile.style.marginLeft = tile.style.marginRight = 3;
-            Plate(tile, focused ? SelectedFill : Ink, focused ? Cyan : stack != null && stack == Bag.Equipped ? Orange : Edge, 5);
-            if (stack != null) Icon(tile, stack.Item);
-            CornerLabel(tile, $"{i + 1}", focused ? Cyan : Text);
-            row.Add(tile);
-        }
     }
 
     void DrawPopup()
@@ -346,11 +300,6 @@ public sealed partial class GroundInventoryView
         Plate(popup, new Color(.052f, .09f, .15f), Cyan, 9, 2);
         var heading = TextLine(popup, menu.Title, 14, Text, true);
         heading.style.marginBottom = 4;
-        if (menu.Description != null)
-        {
-            var description = TextLine(popup, menu.Description, 12, Muted);
-            description.style.marginBottom = 4;
-        }
         for (int i = 0; i < menu.Options.Count; i++)
         {
             var option = menu.Options[i];
@@ -362,8 +311,7 @@ public sealed partial class GroundInventoryView
             row.style.paddingLeft = row.style.paddingRight = 6;
             Plate(row, focused ? SelectedFill : Graphite, focused ? Cyan : Metal, 4);
             TextLine(row, focused ? "›" : "", 17, Cyan, true).style.width = 13;
-            if (option.Item != null) Icon(row, option.Item, size: 22);
-            TextLine(row, option.Label, 14, !option.Enabled ? Muted : focused ? Cyan : Text, focused).style.flexShrink = 1;
+            TextLine(row, option.Label, 14, focused ? Cyan : Text, focused).style.flexShrink = 1;
         }
         var anchor = popupAnchor;
         bool animate = displayedMenu != menu;

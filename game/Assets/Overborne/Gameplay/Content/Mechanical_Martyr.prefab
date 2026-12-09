@@ -88,10 +88,10 @@ MonoBehaviour:
     clip: {fileID: -1304387373167265313, guid: 9da81ab47467d0bb7aa9827f35d59ee7, type: 3}
   - pose: Caida final
     clip: {fileID: 6418232778778611046, guid: 9da81ab47467d0bb7aa9827f35d59ee7, type: 3}
-  walkSpeed: 1.5
+  walkSpeed: 1.2
   runSpeed: 5.6
   jumpHeight: 1.2
-  maxHealth: 210
+  maxHealth: 160
   damageReduction: 0
   faction: 1
 --- !u!114 &5682823023574839983
@@ -116,7 +116,7 @@ MonoBehaviour:
   meleeDamage: 30
   rangedDamage: 30
   meleeReach: 2.25
-  cooldown: 2.25
+  cooldown: 2.6
   originHeight: 0.8
 --- !u!82 &3616588598649489373
 AudioSource:
@@ -229,22 +229,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GroundEnemy
   definition:
     Name: "M\xE1rtir Mec\xE1nico"
+    Archetype: 6
     Stats:
-      MaxHealth: 210
+      MaxHealth: 160
       Damage: 30
-      MovementSpeed: 1.5
-      DetectionRange: 8
+      MovementSpeed: 1.2
+      DetectionRange: 9
       AttackRange: 2.25
-      AttackCooldown: 2.25
+      AttackCooldown: 2.6
       ProjectileSpeed: 0
-      AttackWindup: 1.4583334
+      AttackWindup: 1.05
     AvailableRanks: 010000000200000003000000i
     ProjectileLifetime: 1.4
-    NaturalPoiseThreshold: 30
+    NaturalPoiseThreshold: 90
+    PreferredDistance: 0
+    AttackRecovery: 0.65
+    FollowUpInterval: 0
+    DashDistance: 0
+    AreaRadius: 3.5
+    HealRadius: 0
+    HealPerTick: 0
+    OverloadHealth: 0.25
+    OverloadWindup: 1.85
+    OverloadRadius: 4.4
   initialRank: 1
   ranged: 0
   detection: 8
-  leash: 9
+  leash: 10
   rangedReach: 5.4
   attackContact: 1.4583334
   patrolDistance: 0

@@ -8,8 +8,23 @@ public sealed class RocketInputActions : IDisposable
     public InputActionAsset Asset { get; }
     public RocketInputActions(InputActionAsset source)
     {
-        if (source != null) { Asset = UnityEngine.Object.Instantiate(source); return; }
-        Asset = ScriptableObject.CreateInstance<InputActionAsset>();
+        Asset = source != null ? UnityEngine.Object.Instantiate(source) : ScriptableObject.CreateInstance<InputActionAsset>();
+        if (Asset.FindActionMap("Crew") == null)
+        {
+            var crew = Asset.AddActionMap("Crew");
+            crew.AddAction("PrimaryAttack", InputActionType.Button, "<Mouse>/leftButton");
+            crew.AddAction("Aim", InputActionType.Button, "<Mouse>/rightButton");
+            crew.AddAction("Move", InputActionType.Value, expectedControlLayout: "Vector2").AddCompositeBinding("2DVector")
+                .With("Up", "<Keyboard>/w").With("Up", "<Keyboard>/upArrow")
+                .With("Down", "<Keyboard>/s").With("Down", "<Keyboard>/downArrow")
+                .With("Left", "<Keyboard>/a").With("Left", "<Keyboard>/leftArrow")
+                .With("Right", "<Keyboard>/d").With("Right", "<Keyboard>/rightArrow");
+            crew.AddAction("Heal", InputActionType.Button, "<Keyboard>/h");
+            crew.AddAction("Refuel", InputActionType.Button, "<Keyboard>/f");
+            crew.AddAction("Repair", InputActionType.Button, "<Keyboard>/t");
+            crew.AddAction("Interact", InputActionType.Button, "<Keyboard>/e");
+        }
+        if (source != null) return;
         var flight = Asset.AddActionMap("Flight");
         var move = flight.AddAction("Move", InputActionType.Value, expectedControlLayout: "Vector2");
         move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")

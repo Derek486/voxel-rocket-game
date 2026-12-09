@@ -15,6 +15,7 @@ public sealed class ChapterLocation : MonoBehaviour
     public Vector2 chartPosition;
     public Texture2D chartBody;
     public Transform entry, safeFoot;
+    public Collider landingDeck;
     public Encounter[] encounters = Array.Empty<Encounter>();
     public bool signal, final;
     public Transform[] parallaxLayers;

@@ -4,11 +4,10 @@ public sealed class PlaygroundStation : MonoBehaviour
 {
     [SerializeField] string title;
     [SerializeField] Transform arrival;
-    [SerializeField] bool cabin, flight;
+    [SerializeField] bool flight;
     [SerializeField] PlaygroundEnemySlot[] enemies;
     public string Title => title;
     public Transform Arrival => arrival;
-    public bool Cabin => cabin;
     public bool Flight => flight;
     public PlaygroundEnemySlot[] Enemies => enemies;
 
