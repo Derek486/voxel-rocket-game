@@ -21,6 +21,7 @@ public sealed class CrewSession : MonoBehaviour
     [SerializeField] GameplayPanels panels;
     [SerializeField] AudioClip inventoryFeedback;
     readonly Collider[] interactions = new Collider[32];
+    readonly GroundCrosshair crosshair = new();
     GroundActor actor;
     GroundInventoryView inventoryView;
     TradeView tradeView;
@@ -31,6 +32,7 @@ public sealed class CrewSession : MonoBehaviour
     GroundAimLocomotion aimLocomotion;
     Merchant merchant;
     ShipBoarding boarded;
+    ShipWeaponMount shipWeapon;
     ShipSystems openStorage;
     ResourcePickup[] pickups;
     CreditPickup[] creditPickups;
@@ -41,11 +43,10 @@ public sealed class CrewSession : MonoBehaviour
     WorldInteraction focused;
     Vector3 moveDirection;
     Vector2 reticlePosition;
-    bool applicationFocused, combatInput, reticleVisible, reticleOnEnemy, ownsCursor, savedCursorVisibility;
+    GroundWeapon.AimFeedback aimFeedback;
+    bool applicationFocused, combatInput, shipFireRequested, reticleVisible, savedCursorVisibility;
     string status;
     float statusUntil;
-    ResourcePickup scanned;
-    float scanUntil;
     string chapterNotice;
 
     public GroundActor Actor => actor;
@@ -67,8 +68,7 @@ public sealed class CrewSession : MonoBehaviour
     public bool CanSetCheckpoint => CanExplore;
     internal string HealKey => healAction.GetBindingDisplayString(0);
     internal ResourceDefinition Medkit { get; private set; }
-    internal int MedkitCount => Inventory.Stacks.Where(stack => stack.Item.action == ResourceDefinition.GroundAction.Heal)
-        .Sum(stack => stack.Amount);
+    internal int MedkitCount => Inventory.Stacks.Where(stack => stack.Item.healingPerUnit > 0).Sum(stack => stack.Amount);
 
     void Awake()
     {
@@ -76,7 +76,7 @@ public sealed class CrewSession : MonoBehaviour
         if (weapon == null) weapon = GetComponent<GroundWeapon>();
         aimCamera = cameraRig.GetComponent<Camera>();
         var home = HomeShip;
-        Medkit = Array.Find(home.Catalog.Resources, item => item.action == ResourceDefinition.GroundAction.Heal);
+        Medkit = Array.Find(home.Catalog.Resources, item => item.healingPerUnit > 0);
         inputs = new RocketInputActions(cameraRig.ActionAsset);
         var actions = inputs.Asset.FindActionMap("Crew", true);
         moveAction = actions.FindAction("Move", true);
@@ -96,6 +96,7 @@ public sealed class CrewSession : MonoBehaviour
         creditPickups = FindObjectsByType<CreditPickup>(FindObjectsInactive.Include);
         Inventory.Restored += RestorePickups;
         actor.Died += CloseInventory;
+        weapon.PistolImpactConfirmed += ConfirmPistolImpact;
     }
 
     void Start()
@@ -129,14 +130,18 @@ public sealed class CrewSession : MonoBehaviour
 
     void OnEnable() => applicationFocused = Application.isFocused;
 
-    void OnApplicationFocus(bool focused) => applicationFocused = focused;
+    void OnApplicationFocus(bool focused)
+    {
+        applicationFocused = focused;
+        if (!focused) SetCrosshairVisible(false);
+    }
 
     void Update()
     {
         aimLocomotion?.Restore();
         weapon.RestorePistolPose();
         moveDirection = Vector3.zero;
-        combatInput = false;
+        combatInput = shipFireRequested = false;
         if (ChapterInputBlocked) return;
         if ((!actor.Alive && Keyboard.current?.rKey.wasPressedThisFrame == true) ||
             (Mode != TravelMode.Pilot && transform.position.y < -7)) Respawn();
@@ -163,9 +168,10 @@ public sealed class CrewSession : MonoBehaviour
         if (Mode == TravelMode.Pilot)
         {
             var flight = boarded.Ship;
-            if (refuelAction.WasPressedThisFrame() || repairAction.WasPressedThisFrame())
+            bool repair = repairAction.WasPressedThisFrame();
+            if (refuelAction.WasPressedThisFrame() || repair)
             {
-                boarded.Systems.TryUseSupply(this, repairAction.WasPressedThisFrame(), out string message);
+                boarded.Systems.TryUseSupply(this, repair, out string message);
                 Notify(message);
             }
             if (flight.Docking) return;
@@ -174,8 +180,7 @@ public sealed class CrewSession : MonoBehaviour
                 if (boarded.Parked) Disembark();
                 else if (!flight.TryDock()) Notify("Acércate al atraque y reduce la velocidad.");
             }
-            else if (!actor.Healing && (key?.gKey.isPressed == true || attackAction.IsPressed()))
-                flight.GetComponent<ShipWeaponMount>()?.TryFire(out _);
+            else shipFireRequested = key?.gKey.isPressed == true || attackAction.IsPressed();
             return;
         }
         if (actor.Healing) { KeepFeetOnGround(); return; }
@@ -183,14 +188,7 @@ public sealed class CrewSession : MonoBehaviour
 
         Vector2 movement = moveAction.ReadValue<Vector2>();
         moveDirection = new Vector3(movement.x, 0, movement.y);
-        var mouse = Mouse.current;
-        var tool = Inventory.Equipped?.Item;
-        combatInput = mouse != null && applicationFocused && Time.timeScale > 0;
-        if (combatInput)
-        {
-            reticlePosition = mouse.position.ReadValue();
-            combatInput = aimCamera.pixelRect.Contains(reticlePosition) && !panels.Covers(reticlePosition);
-        }
+        combatInput = !panels.HasOpenWindow && ReadAimCursor(Mouse.current);
         if (combatInput && aimAction.IsPressed()) actor.EndGesture("Golpe");
         actor.Move(moveDirection, key?.shiftKey.isPressed == true, key?.spaceKey.wasPressedThisFrame == true,
             Vector3.zero, Time.deltaTime);
@@ -200,9 +198,13 @@ public sealed class CrewSession : MonoBehaviour
             combatInput = false;
             focused.Use(this);
         }
-        else if (combatInput && !attackAction.WasPressedThisFrame() && !aimAction.IsPressed() &&
-            mouse.middleButton.wasPressedThisFrame && tool?.action == ResourceDefinition.GroundAction.Tool)
-            Scan(tool.actionPower);
+    }
+
+    bool ReadAimCursor(Mouse mouse)
+    {
+        if (mouse == null || !applicationFocused || Time.timeScale <= 0) return false;
+        reticlePosition = mouse.position.ReadValue();
+        return aimCamera.pixelRect.Contains(reticlePosition) && !panels.Covers(reticlePosition);
     }
 
     internal bool TryBindHeal(KeyControl control)
@@ -224,11 +226,10 @@ public sealed class CrewSession : MonoBehaviour
     {
         if (InputBlocked || !actor.Alive || actor.Healing || ScreenMode != InventoryScreen.Closed) return false;
         if (actor.Health >= actor.MaxHealth) { Notify("Vida al máximo."); return false; }
-        var stack = Inventory.Stacks.FirstOrDefault(entry =>
-            entry.Item.action == ResourceDefinition.GroundAction.Heal && entry.Item.actionPower > 0);
+        var stack = Inventory.Stacks.FirstOrDefault(entry => entry.Item.healingPerUnit > 0);
         if (stack == null) { Notify("Sin botiquines en la mochila."); return false; }
         if (!Inventory.Remove(stack, 1)) return false;
-        actor.UseMedkit(stack.Item.actionPower);
+        actor.UseMedkit(stack.Item.healingPerUnit);
         Notify(Mode == TravelMode.Pilot ? "Botiquín usado" : $"Botiquín · {actor.Health}/{actor.MaxHealth} de vida");
         return true;
     }
@@ -271,13 +272,15 @@ public sealed class CrewSession : MonoBehaviour
         boarded = ship;
         TakeControls(ship);
         ship.AnimateBoarding();
-        Notify($"Mandos · {HealKey} curar · F repostar · T reparar");
+        Notify("Mandos · WASD maniobrar · G o clic izquierdo disparar");
     }
 
     public void TakeControls(ShipBoarding ship)
     {
         if (boarded != ship || !actor.Alive) return;
         Mode = TravelMode.Pilot;
+        SetCrosshairVisible(false);
+        shipWeapon = ship.Ship.GetComponent<ShipWeaponMount>();
         actor.SetOnFoot(false);
         cameraRig.SetTarget(ship.Ship.transform, sideView: true);
         CloseInventory();
@@ -344,6 +347,7 @@ public sealed class CrewSession : MonoBehaviour
     void SetScreen(InventoryScreen value)
     {
         ScreenMode = value;
+        if (value != InventoryScreen.Closed) SetCrosshairVisible(false);
         if (value != InventoryScreen.Trade)
         {
             merchant = null;
@@ -358,44 +362,6 @@ public sealed class CrewSession : MonoBehaviour
         if (cameraRig != null) cameraRig.BlockManualInput = ChapterInputBlocked || value != InventoryScreen.Closed;
         inventoryView?.SetScreen();
         RefreshPilotInput();
-    }
-
-    public bool TryUse(Backpack.Stack stack)
-    {
-        if (!CanExplore || InputBlocked || stack == null || Inventory.Find(stack.Id) != stack) return false;
-        var item = stack.Item;
-        switch (item.action)
-        {
-            case ResourceDefinition.GroundAction.Tool:
-                Inventory.Equip(stack);
-                Notify(Inventory.Equipped == stack ? $"Equipado · {item.nombre}" : $"Guardado · {item.nombre}");
-                return true;
-            case ResourceDefinition.GroundAction.Scan:
-                if (!Scan(item.actionPower)) return false;
-                break;
-            default:
-                return false;
-        }
-        Inventory.Remove(stack, 1);
-        return true;
-    }
-
-    bool Scan(float range)
-    {
-        scanned = null;
-        float best = range * range;
-        foreach (var pickup in pickups)
-        {
-            if (pickup == null || !pickup.isActiveAndEnabled) continue;
-            float distance = (pickup.transform.position - transform.position).sqrMagnitude;
-            if (distance >= best) continue;
-            scanned = pickup;
-            best = distance;
-        }
-        if (scanned == null) { Notify("Sin suministros en el alcance"); return false; }
-        scanUntil = Time.unscaledTime + 6;
-        Notify($"Detectado · {scanned.Item.nombre} a {Mathf.CeilToInt(Mathf.Sqrt(best))} m");
-        return true;
     }
 
     void RestorePickups()
@@ -416,6 +382,7 @@ public sealed class CrewSession : MonoBehaviour
 
     public void RefreshPilotInput()
     {
+        if (InputBlocked) SetCrosshairVisible(false);
         if (InputBlocked && ScreenMode == InventoryScreen.Trade)
         {
             CloseTrade();
@@ -429,7 +396,11 @@ public sealed class CrewSession : MonoBehaviour
     internal void BlockChapterInput(bool blocked)
     {
         ChapterInputBlocked = blocked;
-        if (blocked) chapterNotice = null;
+        if (blocked)
+        {
+            chapterNotice = null;
+            SetCrosshairVisible(false);
+        }
         cameraRig.BlockManualInput = blocked || ScreenMode != InventoryScreen.Closed;
         RefreshPilotInput();
     }
@@ -438,7 +409,6 @@ public sealed class CrewSession : MonoBehaviour
     {
         spawn = exteriorSpawn;
         ClearCheckpoint();
-        scanned = null;
         if (!actor.Alive) Respawn();
         boarded = ship;
         TakeControls(ship);
@@ -467,6 +437,8 @@ public sealed class CrewSession : MonoBehaviour
 
     public void ReturnToFoot(Vector3 position, Quaternion rotation)
     {
+        if (shipWeapon != null) shipWeapon.Aim(null, 0);
+        shipWeapon = null;
         Mode = TravelMode.Foot;
         CloseInventory();
         boarded = null;
@@ -486,7 +458,7 @@ public sealed class CrewSession : MonoBehaviour
     void Place(Vector3 position, Quaternion rotation)
     {
         focused = null;
-        scanned = null;
+        SetCrosshairVisible(false);
         actor.Place(position, rotation);
         aimLocomotion?.Reset();
         weapon.ResetPistolPose();
@@ -505,99 +477,86 @@ public sealed class CrewSession : MonoBehaviour
     void LateUpdate()
     {
         hud?.Update(!InputBlocked && ScreenMode == InventoryScreen.Closed, chapterNotice);
+        if (Mode == TravelMode.Pilot)
+        {
+            SetCrosshairVisible(false);
+            if (shipWeapon != null)
+            {
+                bool canAim = actor.Alive && !actor.Healing && !InputBlocked &&
+                    ScreenMode == InventoryScreen.Closed && ReadAimCursor(Mouse.current);
+                shipWeapon.Aim(canAim ? aimCamera.ScreenPointToRay(reticlePosition) : null, Time.deltaTime);
+                if (canAim && shipFireRequested) shipWeapon.TryFire(out _);
+            }
+            return;
+        }
+
         bool canAttack = combatInput && CanExplore && !actor.Healing &&
-            !InputBlocked && ScreenMode == InventoryScreen.Closed && Time.timeScale > 0;
+            !InputBlocked && !panels.HasOpenWindow && ScreenMode == InventoryScreen.Closed && Time.timeScale > 0;
         bool aiming = canAttack && aimAction.IsPressed();
-        bool attack = canAttack && attackAction.WasPressedThisFrame();
-        reticleVisible = canAttack && (aiming || Time.unscaledTime < weapon.HitMarkerUntil);
-        SetReticleCursor(reticleVisible);
-        reticleOnEnemy = false;
-        Vector3? aimPoint = aiming ? ResolveAim(reticlePosition, out reticleOnEnemy) : null;
+        SetCrosshairVisible(aiming);
+        Collider aimedCollider = null;
+        Vector3? aimPoint = aiming ? ResolveAim(reticlePosition, out aimedCollider) : null;
         if (CanExplore && !InputBlocked && ScreenMode == InventoryScreen.Closed)
             actor.Face(aimPoint.HasValue ? aimPoint.Value - transform.position : moveDirection, Time.deltaTime * 900);
-        if (attack && !aiming) weapon.Melee(transform.forward);
+        if (canAttack && !aiming && attackAction.WasPressedThisFrame()) weapon.Melee(transform.forward);
 
         aimLocomotion?.Apply(aiming && !actor.Gesturing && actor.Grounded, actor.Velocity, Time.deltaTime);
         weapon.AimPistol(aimPoint, Time.deltaTime);
-        if (attack && aimPoint is Vector3 point) weapon.FirePistol(point);
+        if (aimPoint is not Vector3 point) return;
+        aimFeedback = weapon.AssessPistolAim(point, aimedCollider);
+        if ((attackAction.IsPressed() || attackAction.WasPressedThisFrame()) && weapon.FirePistol(point))
+            crosshair.Fire();
     }
 
-    Vector3 ResolveAim(Vector2 cursor, out bool enemy)
+    Vector3 ResolveAim(Vector2 cursor, out Collider aimedCollider)
     {
         Ray ray = aimCamera.ScreenPointToRay(cursor);
-        enemy = false;
         if (weapon.Trace(ray.origin, ray.direction, 0, aimCamera.farClipPlane, out var hit))
         {
-            var target = hit.collider.GetComponentInParent<GroundActor>();
-            enemy = target != null && target.Alive && target.Faction != actor.Faction;
+            aimedCollider = hit.collider;
             return hit.point;
         }
 
+        aimedCollider = null;
         var fallback = new Plane(aimCamera.transform.forward, weapon.Origin);
         return fallback.Raycast(ray, out float distance) ? ray.GetPoint(distance) : weapon.Origin + ray.direction;
     }
 
-    void SetReticleCursor(bool show)
+    void SetCrosshairVisible(bool show)
     {
-        if (show == ownsCursor) return;
+        if (show == reticleVisible) return;
         if (show) { savedCursorVisibility = Cursor.visible; Cursor.visible = false; }
-        else Cursor.visible = savedCursorVisibility;
-        ownsCursor = show;
+        else
+        {
+            Cursor.visible = savedCursorVisibility;
+            crosshair.Reset();
+        }
+        reticleVisible = show;
+    }
+
+    void ConfirmPistolImpact(bool stunned)
+    {
+        if (reticleVisible) crosshair.ConfirmImpact(stunned);
     }
 
     void OnGUI()
     {
-        if (reticleVisible && Event.current.type == EventType.Repaint) DrawReticle();
-        if (InputBlocked || ScreenMode != InventoryScreen.Closed || !CanExplore || scanned == null ||
-            !scanned.isActiveAndEnabled || Time.unscaledTime >= scanUntil) return;
-        var previous = GUI.matrix;
-        float scale = Mathf.Clamp(Screen.width / 1200f, .65f, 1.45f);
-        GUI.matrix = Matrix4x4.Scale(Vector3.one * scale);
-        float height = Screen.height / scale;
-        var point = cameraRig.GetComponent<Camera>().WorldToScreenPoint(scanned.transform.position + Vector3.up * .5f);
-        if (point.z > 0) GUI.Box(new Rect(point.x / scale - 90, height - point.y / scale - 20, 180, 23), scanned.Item.nombre);
-        GUI.matrix = previous;
-    }
-
-    void DrawReticle()
-    {
-        var previous = GUI.color;
-        bool confirmed = Time.unscaledTime < weapon.HitMarkerUntil;
-        Color color = confirmed ? Color.white : reticleOnEnemy ? new Color(1, .56f, .2f) : GameplayPanels.Accent;
-        float pixel = Screen.height >= 950 ? 2 : 1;
-        float x = Mathf.Round(reticlePosition.x), y = Mathf.Round(Screen.height - reticlePosition.y);
-        float gap = confirmed ? 4 : 3;
-        for (int side = -1; side <= 1; side += 2)
-        {
-            Pixel(x + side * gap * pixel, y, 2 * pixel, pixel);
-            Pixel(x, y + side * gap * pixel, pixel, 2 * pixel);
-            if (!confirmed) continue;
-            Pixel(x + side * 5 * pixel, y - 5 * pixel, pixel, pixel);
-            Pixel(x + side * 5 * pixel, y + 5 * pixel, pixel, pixel);
-        }
-        GUI.color = previous;
-
-        void Pixel(float px, float py, float width, float height)
-        {
-            var rect = new Rect(px - width * .5f, py - height * .5f, width, height);
-            GUI.color = new Color(.04f, .08f, .12f, .9f);
-            GUI.DrawTexture(new Rect(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), Texture2D.whiteTexture);
-            GUI.color = color;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-        }
+        if (reticleVisible && Event.current.type == EventType.Repaint)
+            crosshair.Draw(reticlePosition, aimFeedback);
     }
 
     void OnDisable()
     {
         CloseTrade();
-        reticleVisible = false;
-        SetReticleCursor(false);
+        SetCrosshairVisible(false);
+        if (shipWeapon != null) shipWeapon.Aim(null, 0);
         aimLocomotion?.Reset();
         weapon?.ResetPistolPose();
     }
 
     void OnDestroy()
     {
+        if (weapon != null) weapon.PistolImpactConfirmed -= ConfirmPistolImpact;
         if (Inventory != null)
         {
             Inventory.Changed -= RefreshBackpackVisual;

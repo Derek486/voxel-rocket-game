@@ -14,6 +14,8 @@ public sealed partial class PlaygroundBuilder
 {
     const string InventoryArt = Content + "/Inventario";
     internal const string BackpackPath = InventoryArt + "/Mochilas.asset";
+    const int MedkitIndex = 7;
+    string MedkitPath => $"{InventoryArt}/{resources[MedkitIndex].nombre}.prefab";
 
     // Updates the shipped scenes without rebuilding their existing layouts or prefab instances.
     public static void InstallInventory()
@@ -45,12 +47,7 @@ public sealed partial class PlaygroundBuilder
             if (parent.Find("Equipo de exploración") == null)
             {
                 var gear = Group(parent, "Equipo de exploración", new Vector3(0, 0, -3.45f));
-                Pickup(gear, resources[7], new Vector3(2.2f, 0, 0), 2, 7);
-                Pickup(gear, resources[9], new Vector3(4.5f, 0, 0), 2, 9);
-                if (first)
-                {
-                    Pickup(gear, resources[8], new Vector3(-2.2f, 0, 0), 1, 8);
-                }
+                Pickup(gear, resources[MedkitIndex], new Vector3(2.2f, 0, 0), 2, MedkitIndex);
             }
             foreach (var pickup in parent.GetComponentsInChildren<ResourcePickup>())
                 Set(pickup, "saveId", $"{(first ? "A" : "B")}/{pickup.Item.id}");
@@ -64,12 +61,9 @@ public sealed partial class PlaygroundBuilder
         var point = Group(hangarRoot, "Puesto de inventario", new Vector3(-3.15f, .09f, -6.05f));
         f.Text(point, "INVENTARIO / TAB MOCHILA\nE · BAÚL EXTERIOR JUNTO A LA NAVE",
             new Vector3(-1.7f, -.025f, -.63f), .27f, labelColor, 75);
-        for (int i = 7; i < resources.Length; i++)
-        {
-            var position = new Vector3(-3.9f + (i - 7) % 2 * 1.65f, 0, .12f + (i - 7) / 2 * 1.47f);
-            Cube(point, "Bandeja de equipo", position + Up * .025f, new Vector3(1.23f, .05f, 1.23f), f.Trim);
-            Pickup(point, resources[i], position + Up * .065f, i is 7 or 9 ? 2 : 1, i);
-        }
+        var position = new Vector3(-3.9f, 0, .12f);
+        Cube(point, "Bandeja de equipo", position + Up * .025f, new Vector3(1.23f, .05f, 1.23f), f.Trim);
+        Pickup(point, resources[MedkitIndex], position + Up * .065f, 2, MedkitIndex);
         Pickup(point, resources[0], new Vector3(-1.9f, 0, -1.08f), 6, 0);
         Pickup(point, resources[1], new Vector3(.6f, 0, -.97f), 8, 1);
         return point;
@@ -80,14 +74,6 @@ public sealed partial class PlaygroundBuilder
         if (AssetDatabase.LoadAssetAtPath<BackpackCatalog>(BackpackPath) != null) return;
         Directory.CreateDirectory(InventoryArt);
         AssetDatabase.Refresh();
-        resources[3].height = 2;
-        resources[3].stackLimit = 5;
-        resources[3].material = resources[5].material = false;
-        resources[3].descripcion = "Cápsula ámbar; aporta 30 unidades al tanque desde el baúl.";
-        resources[5].descripcion = "Restaura 45 puntos de integridad desde el baúl.";
-        EditorUtility.SetDirty(resources[3]);
-        EditorUtility.SetDirty(resources[5]);
-
         var catalog = ScriptableObject.CreateInstance<BackpackCatalog>();
         catalog.Tiers = new[]
         {
@@ -108,14 +94,15 @@ public sealed partial class PlaygroundBuilder
 
     ShipUpgradeCost Cost(int resource, int amount) => new() { Resource = resources[resource], Amount = amount };
 
-    string EquipmentPath(int model) => $"{InventoryArt}/{resources[model].nombre}.prefab";
-
-    void EnsureEquipmentModel(int model)
+    void EnsureMedkitModel()
     {
-        string path = EquipmentPath(model);
+        string path = MedkitPath;
         if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null) return;
-        var visual = Group(null, resources[model].nombre, Vector3.zero);
-        BuildEquipmentVisual(visual, model);
+        var visual = Group(null, resources[MedkitIndex].nombre, Vector3.zero);
+        Cube(visual, "Estuche médico", Up * .26f, new Vector3(.52f, .49f, .38f), f.Ivory);
+        Cube(visual, "Banda de sellado", Up * .48f, new Vector3(.55f, .12f, .40f), f.Steel);
+        Cube(visual, "Cruz horizontal", new Vector3(0, .27f, -.20f), new Vector3(.32f, .10f, .045f), f.Lime);
+        Cube(visual, "Cruz vertical", new Vector3(0, .27f, -.20f), new Vector3(.10f, .32f, .045f), f.Lime);
         Prefab(visual, path);
     }
 

@@ -20,8 +20,4 @@ MonoBehaviour:
   width: 1
   height: 2
   stackLimit: 5
-  material: 0
-  action: 0
-  actionPower: 0
   combustiblePorUnidad: 30
-  integrityPerUnit: 0

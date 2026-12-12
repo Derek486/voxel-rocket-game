@@ -162,18 +162,20 @@ public sealed class GroundEnemy : MonoBehaviour
         patrolSide = 1;
     }
 
-    internal void ReceiveImpact(float poiseDamage)
+    internal bool ReceiveImpact(float poiseDamage)
     {
-        if (!isActiveAndEnabled) return;
+        if (!isActiveAndEnabled) return false;
         visual.Flash();
         float now = Time.time;
-        if (now < immunityUntil) return;
+        if (now < immunityUntil) return false;
 
         RecoverPoise(now);
         recoverPoiseAt = now + Mathf.Max(0, weapon.Balance != null
             ? weapon.Balance.PoiseRecoveryDelay : CombatBalance.DefaultPoiseRecoveryDelay);
         accumulatedPoise += poiseDamage;
-        if (accumulatedPoise >= Poise.PoiseThreshold) Stagger(now);
+        if (accumulatedPoise < Poise.PoiseThreshold) return false;
+        Stagger(now);
+        return true;
     }
 
     void RecoverPoise(float now)

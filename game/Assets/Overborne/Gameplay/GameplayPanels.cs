@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 [RequireComponent(typeof(UIDocument))]
 public sealed class GameplayPanels : MonoBehaviour
 {
+    readonly List<VisualElement> windows = new();
     VisualElement Root => GetComponent<UIDocument>().rootVisualElement;
     public static readonly Color Accent = new(.48f, .93f, 1);
 
@@ -33,7 +35,18 @@ public sealed class GameplayPanels : MonoBehaviour
         s.borderTopWidth = 2;
         Root.pickingMode = PickingMode.Ignore;
         Root.Add(panel);
+        windows.Add(panel);
         return panel;
+    }
+
+    public bool HasOpenWindow
+    {
+        get
+        {
+            foreach (var window in windows)
+                if (window.panel != null && window.style.display != DisplayStyle.None) return true;
+            return false;
+        }
     }
 
     public bool Covers(Vector2 position)

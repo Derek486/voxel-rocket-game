@@ -162,10 +162,9 @@ public sealed partial class GroundInventoryView
         foreach (var stack in Bag.Stacks)
         {
             bool focused = moving == null && stack == selected;
-            bool equipped = stack == Bag.Equipped;
             var tile = new VisualElement { name = focused ? "objeto-en-foco" : "objeto-mochila", pickingMode = PickingMode.Ignore };
             PositionTile(tile, stack.Position, stack.Size);
-            Plate(tile, focused ? SelectedFill : Graphite, focused ? Cyan : equipped ? Orange : Edge, 5, focused ? 2 : 1);
+            Plate(tile, focused ? SelectedFill : Graphite, focused ? Cyan : Edge, 5, focused ? 2 : 1);
             tile.style.opacity = moving == stack ? .36f : 1;
             Icon(tile, stack.Item, stack.Rotated);
             if (stack.Item.StackLimit > 1) CornerLabel(tile, $"{stack.Amount}", Text);
@@ -261,7 +260,7 @@ public sealed partial class GroundInventoryView
             top.Add(title);
             TextLine(title, item.nombre, 18, Text, true);
             string amount = stack != null ? $"{stack.Size.x}×{stack.Size.y}   /   ×{stack.Amount}" : $"×{pile.Amount}   /   BAÚL";
-            TextLine(title, stack != null && stack == Bag.Equipped ? amount + "   ·   EQUIPADO" : amount, 11, Cyan);
+            TextLine(title, amount, 11, Cyan);
             Rule(details);
             TextLine(details, item.descripcion, 15, Text);
         }

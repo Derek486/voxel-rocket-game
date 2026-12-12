@@ -149,19 +149,14 @@ public sealed partial class PlaygroundBuilder
             Resource("ore", "Mineral energético", "Fragmento crudo con vetas cobre; carga de prospección.", new Color(1, .65f, .38f)),
             Resource("scrap", "Chatarra", "Aleación recuperada de estructuras orbitales.", new Color(.8f, .85f, .89f)),
             Resource("crystal", "Cristal alienígena", "Facetas violetas; almacenable como recurso energético.", new Color(.85f, .66f, 1)),
-            Resource("fuel", "Combustible refinado", "Aporta 30 unidades al tanque. Usa F desde los mandos.", new Color(1, .80f, .35f), fuel: 30, height: 2, stack: 5),
+            Resource("fuel", "Combustible refinado", "Aporta 30 unidades al tanque. Usa F desde los mandos.", new Color(1, .80f, .35f), height: 2, stack: 5, fuel: 30),
             Resource("electronics", "Componente tecnológico", "Núcleo de circuito de señal cian.", new Color(.49f, .95f, 1)),
             Resource("repair", "Kit de reparación", "Restaura 45 puntos de integridad. Usa T desde los mandos.", new Color(.65f, 1, .61f), repair: 45),
             Resource("basalt", "Fragmento basáltico", "Muestra oscura de terreno estratificado.", new Color(.73f, .73f, .80f)),
-            Resource("medkit", "Botiquín de campo", "Restaura 35 puntos de vida.", new Color(.52f, 1, .70f),
-                stack: 3, action: ResourceDefinition.GroundAction.Heal, power: 35),
-            Resource("scanner", "Escáner de prospección", "Equípalo para localizar suministros a 12 m con clic central.", new Color(1, .76f, .38f),
-                height: 2, stack: 1, action: ResourceDefinition.GroundAction.Tool, power: 12),
-            Resource("beacon", "Baliza de rastreo", "Emite un pulso de prospección de 24 m y se consume si detecta un suministro.", new Color(.75f, .64f, 1),
-                stack: 4, action: ResourceDefinition.GroundAction.Scan, power: 24)
+            Resource("medkit", "Botiquín de campo", "Restaura 35 puntos de vida.", new Color(.52f, 1, .70f), stack: 3, healing: 35)
         };
         EnsureInventoryCatalog();
-        for (int i = 7; i < resources.Length; i++) EnsureEquipmentModel(i);
+        EnsureMedkitModel();
     }
 
     void BuildCampaign()
@@ -252,9 +247,8 @@ public sealed partial class PlaygroundBuilder
         });
     }
 
-    ResourceDefinition Resource(string id, string name, string description, Color color, float fuel = 0, float repair = 0,
-        int width = 1, int height = 1, int stack = 10, ResourceDefinition.GroundAction action = ResourceDefinition.GroundAction.None,
-        int power = 0)
+    ResourceDefinition Resource(string id, string name, string description, Color color, int height = 1, int stack = 10,
+        int healing = 0, float fuel = 0, float repair = 0)
     {
         string path = $"{Content}/{name}.asset";
         var existing = AssetDatabase.LoadAssetAtPath<ResourceDefinition>(path);
@@ -265,14 +259,11 @@ public sealed partial class PlaygroundBuilder
         resource.nombre = name;
         resource.descripcion = description;
         resource.color = color;
-        resource.combustiblePorUnidad = fuel;
-        resource.integrityPerUnit = repair;
-        resource.width = width;
         resource.height = height;
         resource.stackLimit = stack;
-        resource.material = action == ResourceDefinition.GroundAction.None && fuel == 0 && repair == 0;
-        resource.action = action;
-        resource.actionPower = power;
+        resource.healingPerUnit = healing;
+        resource.combustiblePorUnidad = fuel;
+        resource.integrityPerUnit = repair;
         return Save(resource, path);
     }
 
@@ -434,7 +425,7 @@ public sealed partial class PlaygroundBuilder
             Cube(t, "Banda de aproximación", new Vector3(i * .69f, .012f, -3.7f), new Vector3(.45f, .022f, .11f), f.Orange);
             Cube(t, "Banda de aproximación", new Vector3(i * .69f, .012f, -8.45f), new Vector3(.45f, .022f, .11f), f.Orange);
         }
-        f.Text(t, "WASD VUELO · ESPACIO FRENO · E ESTACIONAR / DESEMBARCAR\nF REPOSTAR · T REPARAR · H CURAR",
+        f.Text(t, "WASD VUELO · ESPACIO FRENO · E ESTACIONAR / DESEMBARCAR\nG O CLIC IZQ. · DISPARAR\nF REPOSTAR · T REPARAR · H CURAR",
             new Vector3(0, .06f, -1.5f), .3f, labelColor, 75);
         foreach (int side in new[] { -1, 1 })
         {
@@ -559,9 +550,9 @@ public sealed partial class PlaygroundBuilder
 
     void PickupVisual(Transform visual, int model)
     {
-        if (model >= 7)
+        if (model == MedkitIndex)
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(EquipmentPath(model));
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MedkitPath);
             Instance(prefab, visual, resources[model].nombre, Vector3.zero);
             return;
         }
@@ -583,31 +574,6 @@ public sealed partial class PlaygroundBuilder
                 Cube(visual, "Marca vertical", new Vector3(0, .28f, -.27f), new Vector3(.075f, .28f, .038f), f.Lime);
                 break;
             case 6: Model(visual, "Núcleo estratificado", "Roca_Estratificada", Vector3.zero, .84f); break;
-        }
-    }
-
-    void BuildEquipmentVisual(Transform visual, int model)
-    {
-        switch (model)
-        {
-            case 7:
-                Cube(visual, "Estuche médico", Up * .26f, new Vector3(.52f, .49f, .38f), f.Ivory);
-                Cube(visual, "Banda de sellado", Up * .48f, new Vector3(.55f, .12f, .40f), f.Steel);
-                Cube(visual, "Cruz horizontal", new Vector3(0, .27f, -.20f), new Vector3(.32f, .10f, .045f), f.Lime);
-                Cube(visual, "Cruz vertical", new Vector3(0, .27f, -.20f), new Vector3(.10f, .32f, .045f), f.Lime);
-                break;
-            case 8:
-                Cube(visual, "Carcasa del escáner", Up * .29f, new Vector3(.35f, .54f, .24f), f.Orange);
-                Cube(visual, "Panel de señal", new Vector3(0, .37f, -.13f), new Vector3(.25f, .20f, .04f), f.Steel);
-                Cube(visual, "Lectura cian", new Vector3(0, .39f, -.158f), new Vector3(.17f, .095f, .03f), f.Cyan);
-                Cube(visual, "Antena", new Vector3(.11f, .64f, .05f), new Vector3(.07f, .24f, .07f), f.Steel);
-                break;
-            case 9:
-                Cube(visual, "Base de baliza", Up * .12f, new Vector3(.48f, .20f, .48f), f.Steel);
-                Cube(visual, "Emisor", Up * .32f, new Vector3(.31f, .27f, .31f), f.Crystal);
-                Cube(visual, "Tope del emisor", Up * .47f, new Vector3(.22f, .11f, .22f), f.Trim);
-                Cube(visual, "Testigo", new Vector3(0, .12f, -.25f), new Vector3(.23f, .07f, .03f), f.Cyan);
-                break;
         }
     }
 

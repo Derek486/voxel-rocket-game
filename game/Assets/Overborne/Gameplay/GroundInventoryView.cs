@@ -252,19 +252,16 @@ public sealed partial class GroundInventoryView : IDisposable
     void OpenItem(Backpack.Stack stack)
     {
         var item = stack.Item;
-        var options = new List<Option>();
-        if (item.action is ResourceDefinition.GroundAction.Tool or ResourceDefinition.GroundAction.Scan)
+        var options = new List<Option>
         {
-            string use = item.IsEquipment ? (stack == Bag.Equipped ? "Desequipar" : "Equipar") : "Usar";
-            options.Add(new(use, () => Finish(() => crew.TryUse(stack))));
-        }
-        options.Add(new("Mover", () =>
-        {
-            menus.Clear();
-            moving = stack;
-            destination = stack.Position;
-            rotated = stack.Rotated;
-        }));
+            new("Mover", () =>
+            {
+                menus.Clear();
+                moving = stack;
+                destination = stack.Position;
+                rotated = stack.Rotated;
+            })
+        };
         if (CargoAvailable) options.Add(new("Almacenar", () => OpenQuantity("Almacenar", stack.Amount, amount => Deposit(stack, amount))));
         options.Add(new("Descartar", () => OpenQuantity("¿Descartar objeto?", stack.Amount, amount =>
         {
@@ -323,7 +320,7 @@ public sealed partial class GroundInventoryView : IDisposable
         var options = new List<Option> { new("Depositar recursos", () => Finish(() =>
         {
             if (!CargoAvailable) return;
-            int moved = Bag.DepositMaterials(cargo);
+            int moved = Bag.DepositResources(cargo);
             crew.Notify(moved > 0 ? $"Recursos depositados · {moved} unidades" : "Sin recursos transferibles o baúl lleno.");
         })) };
         menus.Push(new Menu("Gestión del baúl", options));

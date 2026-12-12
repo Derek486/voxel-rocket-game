@@ -20,8 +20,4 @@ MonoBehaviour:
   width: 1
   height: 1
   stackLimit: 3
-  material: 0
-  action: 3
-  actionPower: 35
-  combustiblePorUnidad: 0
-  integrityPerUnit: 0
+  healingPerUnit: 35

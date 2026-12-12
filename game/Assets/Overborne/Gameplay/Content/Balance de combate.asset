@@ -16,7 +16,7 @@ MonoBehaviour:
   - Name: Recuperada
     Stats:
       Damage: 10
-      FireRate: 2
+      ShotInterval: 1.2
       ProjectileSpeed: 20
     Pulse:
       Color: {r: 0.12, g: 0.92, b: 1, a: 1}
@@ -33,7 +33,7 @@ MonoBehaviour:
   - Name: "Ca\xF1\xF3n reforzado"
     Stats:
       Damage: 13
-      FireRate: 1.95
+      ShotInterval: 1.05
       ProjectileSpeed: 23
     Pulse:
       Color: {r: 0.07, g: 0.79, b: 1, a: 1}
@@ -54,7 +54,7 @@ MonoBehaviour:
   - Name: "N\xFAcleo avanzado"
     Stats:
       Damage: 17
-      FireRate: 1.9
+      ShotInterval: 0.9
       ProjectileSpeed: 26
     Pulse:
       Color: {r: 0.16, g: 0.38, b: 1, a: 1}
@@ -75,7 +75,7 @@ MonoBehaviour:
   - Name: "Tecnolog\xEDa de precisi\xF3n"
     Stats:
       Damage: 22
-      FireRate: 1.85
+      ShotInterval: 0.75
       ProjectileSpeed: 30
     Pulse:
       Color: {r: 0.52, g: 0.22, b: 1, a: 1}
@@ -98,7 +98,7 @@ MonoBehaviour:
   - Name: "Acoplamiento h\xEDbrido"
     Stats:
       Damage: 28
-      FireRate: 1.8
+      ShotInterval: 0.6
       ProjectileSpeed: 35
     Pulse:
       Color: {r: 1, g: 0.1, b: 0.77, a: 1}

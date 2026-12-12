@@ -34,12 +34,6 @@ MonoBehaviour:
     BuyPrice: 17
     SellPrice: 7
     InitialStock: 2
-  - Item: {fileID: 11400000, guid: 1946b3895c555af009f8a6f5144c1d82, type: 2}
-    Offered: 1
-    Accepted: 1
-    BuyPrice: 13
-    SellPrice: 5
-    InitialStock: 3
   fuel:
     Price: 0
     IconSource: {fileID: 0}

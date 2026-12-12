@@ -14,17 +14,17 @@ public sealed class ShipVisualAssembler : MonoBehaviour
     MaterialPropertyBlock properties;
     static readonly int Emission = Shader.PropertyToID("_EmissionColor");
     static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-    float damageFlash, recoil, rampUntil, gear;
-    int muzzleIndex;
+    float damageFlash, rampUntil, gear;
 
     public sealed class Installed
     {
         internal ShipUpgradeDefinition Definition;
         internal ShipModuleVisual Exterior;
         internal GameObject Collision;
-        internal Vector3[] RestRecoil;
+        internal ShipTurret Turret;
     }
 
+    internal ShipTurret Turret => installed[(int)ShipUpgradeCategory.Weaponry]?.Turret;
     public string ActiveName(ShipUpgradeCategory category) => installed[(int)category]?.Exterior.name ?? "—";
 
     internal Installed Stage(ShipUpgradeDefinition definition, bool physical)
@@ -38,7 +38,8 @@ public sealed class ShipVisualAssembler : MonoBehaviour
             part.Exterior = Instantiate(definition.Exterior, socket, false);
             part.Exterior.name = definition.Id;
             part.Exterior.gameObject.SetActive(false);
-            part.RestRecoil = Array.ConvertAll(part.Exterior.Recoil, t => t.localPosition);
+            if (physical && definition.Category == ShipUpgradeCategory.Weaponry && part.Exterior.Muzzles.Length > 0)
+                part.Turret = new ShipTurret(transform, part.Exterior, effects);
             if (physical && part.Exterior.Collision.Length > 0)
             {
                 part.Collision = new GameObject(definition.Id);
@@ -66,7 +67,6 @@ public sealed class ShipVisualAssembler : MonoBehaviour
         Release(installed[index]);
         installed[index] = part;
         SetActive(part, true);
-        if (part.Definition.Category == ShipUpgradeCategory.Weaponry) muzzleIndex = 0;
     }
 
     internal static void Release(Installed part)
@@ -126,12 +126,6 @@ public sealed class ShipVisualAssembler : MonoBehaviour
             var door = cargo.CargoDoor;
             door.localPosition = Vector3.MoveTowards(door.localPosition, Vector3.up * (cargoOpen ? .35f : 0), dt * 1.5f);
         }
-        var weapons = installed[(int)ShipUpgradeCategory.Weaponry];
-        recoil = Mathf.MoveTowards(recoil, 0, dt * 5);
-        if (weapons != null)
-            for (int i = 0; i < weapons.RestRecoil.Length; i++)
-                weapons.Exterior.Recoil[i].localPosition = weapons.RestRecoil[i] - Vector3.right * (recoil * .19f);
-
         gear = dt > 0 ? Mathf.MoveTowards(gear, grounded ? 1 : 0, dt * 2.4f) : grounded ? 1 : 0;
         foreach (var foot in landingFeet) foot.localRotation = Quaternion.Euler(0, 0, (1 - gear) * 84);
         if (ramp != null)
@@ -169,18 +163,5 @@ public sealed class ShipVisualAssembler : MonoBehaviour
         damageFlash = 1;
         if (impact != null) Instantiate(impact, point, Quaternion.LookRotation(normal));
         if (effects != null && sound != null) effects.PlayOneShot(sound);
-    }
-
-    public bool Shoot(out Vector3 origin, out Color color)
-    {
-        var part = installed[(int)ShipUpgradeCategory.Weaponry]?.Exterior;
-        origin = default;
-        color = default;
-        if (part == null || part.Muzzles.Length == 0) return false;
-        origin = part.Muzzles[muzzleIndex++ % part.Muzzles.Length].position;
-        color = part.Signal;
-        recoil = 1;
-        if (effects != null && part.Sound != null) effects.PlayOneShot(part.Sound);
-        return true;
     }
 }

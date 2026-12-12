@@ -442,7 +442,7 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
             var contents = new Dictionary<ResourceDefinition, int>();
             foreach (var stack in data.Cargo)
             {
-                if (ResourceDefinition.IsRetiredWeaponId(stack.Resource)) continue;
+                if (ResourceDefinition.IsRetiredId(stack.Resource)) continue;
                 var resource = Array.Find(catalog.Resources, item => item.id == stack.Resource);
                 if (resource == null || stack.Amount <= 0 || !contents.TryAdd(resource, stack.Amount))
                     throw new InvalidDataException($"Pila desconocida o inválida: {stack.Resource}");

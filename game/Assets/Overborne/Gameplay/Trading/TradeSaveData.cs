@@ -39,6 +39,7 @@ public sealed class TradeSaveData
         if (data == null) return new();
         if (data.Credits < 0 || data.Stocks == null || data.Rewards == null)
             throw new InvalidDataException("Estado comercial guardado inválido.");
+        data.Stocks.RemoveAll(stock => ResourceDefinition.IsRetiredId(stock.Item));
         var products = new HashSet<(string, string)>();
         foreach (var stock in data.Stocks)
             if (string.IsNullOrWhiteSpace(stock.Merchant) || string.IsNullOrWhiteSpace(stock.Item) ||

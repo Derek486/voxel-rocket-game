@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 public static class CombatContent
 {
     internal const string BalancePath = "Gameplay/Content/Balance de combate.asset";
-    internal const string CombatSign = "MANTÉN CLIC DER. · APUNTAR 3D\nCLIC IZQ. · DISPARAR AL APUNTAR / GOLPE\nH · CURAR  /  R · REAPARECER";
+    internal const string CombatSign = "MANTÉN CLIC DER. · APUNTAR 3D\nMANTÉN CLIC IZQ. · DISPARO CONTINUO\nSIN APUNTAR: CLIC IZQ. · GOLPE\nH · CURAR / R · REAPARECER";
     static readonly string[] Models =
     {
         "Penitent_Watcher", "Penitent_Censer", "Penitent_Flagellant", "Penitent_Archon", "Floating_Sentinel", "Mechanical_Martyr"
@@ -45,7 +45,7 @@ public static class CombatContent
     public static void Install()
     {
         var catalog = Load<ShipUpgradeCatalog>("Gameplay/Content/Nave/Catalogo.asset");
-        var resources = catalog.Resources.Where(item => item != null && !item.IsRetiredWeapon).ToArray();
+        var resources = catalog.Resources.Where(item => item != null && !item.IsRetired).ToArray();
         Ensure(resources);
         catalog.Resources = resources;
         EditorUtility.SetDirty(catalog);
@@ -64,7 +64,7 @@ public static class CombatContent
         {
             var scene = EditorSceneManager.OpenScene(path);
             foreach (var pickup in Object.FindObjectsByType<ResourcePickup>(FindObjectsInactive.Include))
-                if (pickup.Item != null && pickup.Item.IsRetiredWeapon) Object.DestroyImmediate(pickup.gameObject);
+                if (pickup.Item != null && pickup.Item.IsRetired) Object.DestroyImmediate(pickup.gameObject);
             foreach (var sign in Object.FindObjectsByType<TextMesh>())
             {
                 if (!sign.text.StartsWith("CLIC IZQ. ·", StringComparison.Ordinal) &&
@@ -107,24 +107,24 @@ public static class CombatContent
             Pulse(new Color(1, .075f, .58f), 1.68f, .83f, 2.85f, .25f, .59f, 1.75f)
         };
         ShipUpgradeCost Cost(string id, int count) => new() { Resource = resources.Single(item => item.id == id), Amount = count };
-        WeaponUpgradeDefinition Tier(string name, int damage, float rate, float speed,
+        WeaponUpgradeDefinition Tier(string name, int damage, float interval, float speed,
             ProjectileStyle appearance, params ShipUpgradeCost[] costs) => new()
             {
                 Name = name,
-                Stats = new WeaponStats { Damage = damage, FireRate = rate, ProjectileSpeed = speed },
+                Stats = new WeaponStats { Damage = damage, ShotInterval = interval, ProjectileSpeed = speed },
                 Pulse = appearance,
                 Costs = costs
             };
         balance.WeaponTiers = new[]
         {
-            Tier("Recuperada", 10, 2f, 20, Pulse(new Color(.12f, .92f, 1), .73f, 1.05f, 1.6f, .08f, 1.15f, .8f)),
-            Tier("Cañón reforzado", 13, 1.95f, 23, Pulse(new Color(.07f, .79f, 1), .83f, 1.17f, 1.9f, .095f, 1.08f, 1),
+            Tier("Recuperada", 10, 1.2f, 20, Pulse(new Color(.12f, .92f, 1), .73f, 1.05f, 1.6f, .08f, 1.15f, .8f)),
+            Tier("Cañón reforzado", 13, 1.05f, 23, Pulse(new Color(.07f, .79f, 1), .83f, 1.17f, 1.9f, .095f, 1.08f, 1),
                 Cost("scrap", 10), Cost("ore", 4)),
-            Tier("Núcleo avanzado", 17, 1.9f, 26, Pulse(new Color(.16f, .38f, 1), .9f, 1.28f, 2.25f, .11f, 1, 1.17f),
+            Tier("Núcleo avanzado", 17, .9f, 26, Pulse(new Color(.16f, .38f, 1), .9f, 1.28f, 2.25f, .11f, 1, 1.17f),
                 Cost("scrap", 15), Cost("electronics", 5)),
-            Tier("Tecnología de precisión", 22, 1.85f, 30, Pulse(new Color(.52f, .22f, 1), 1, 1.39f, 2.65f, .13f, .94f, 1.35f),
+            Tier("Tecnología de precisión", 22, .75f, 30, Pulse(new Color(.52f, .22f, 1), 1, 1.39f, 2.65f, .13f, .94f, 1.35f),
                 Cost("ore", 10), Cost("electronics", 8), Cost("crystal", 3)),
-            Tier("Acoplamiento híbrido", 28, 1.8f, 35, Pulse(new Color(1, .1f, .77f), 1.1f, 1.53f, 3.15f, .145f, .85f, 1.6f),
+            Tier("Acoplamiento híbrido", 28, .6f, 35, Pulse(new Color(1, .1f, .77f), 1.1f, 1.53f, 3.15f, .145f, .85f, 1.6f),
                 Cost("scrap", 20), Cost("electronics", 12), Cost("crystal", 6))
         };
         SurvivalUpgradeDefinition Survival(int health, float resistance, float healing, params ShipUpgradeCost[] costs) =>

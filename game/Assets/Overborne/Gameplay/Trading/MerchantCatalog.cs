@@ -13,7 +13,7 @@ public sealed class MerchantCatalog : ScriptableObject
         [Min(1)] public int BuyPrice = 1;
         [Min(0)] public int SellPrice, InitialStock;
 
-        internal bool IsValid => Item != null && !Item.IsRetiredWeapon && !ResourceDefinition.IsRetiredWeaponId(Item.id) &&
+        internal bool IsValid => Item != null && !Item.IsRetired &&
             !string.IsNullOrWhiteSpace(Item.id) &&
             BuyPrice > 0 && InitialStock >= 0 && (!Accepted || SellPrice > 0 && SellPrice < BuyPrice);
     }

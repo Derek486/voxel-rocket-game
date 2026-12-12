@@ -188,7 +188,7 @@ public sealed class ChapterSession : MonoBehaviour
         backdrop.Follow(current);
         Show(Screen.Game);
         string hint = current == locations[0] ? "WASD · Maniobrar   /   Espacio · Frenar   /   M · Carta estelar" :
-            current.id == "kael" && !Cleared("kael-veta") ? "G · Fractura la veta y recoge el mineral a pie." :
+            current.id == "kael" && !Cleared("kael-veta") ? "Apunta a la veta con el ratón y dispara con clic izquierdo o G. Recoge el mineral a pie." :
             "Reduce la velocidad sobre las luces de atraque y pulsa E.";
         Report($"{current.arrival}\n{hint}", 8);
     }

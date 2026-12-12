@@ -23,7 +23,7 @@ public sealed class ResourceInventory : MonoBehaviour
 
     internal int Fittable(ResourceDefinition item, int amount)
     {
-        if (item == null || item.IsRetiredWeapon || amount <= 0) return 0;
+        if (item == null || item.IsRetired || amount <= 0) return 0;
         int existing = Count(item);
         long freeSlots = Math.Max(0, Capacity - UsedSlots);
         long space = (Slots(item, existing) + freeSlots) * item.StackLimit - existing;

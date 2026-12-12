@@ -162,10 +162,11 @@ public sealed class GroundActor : MonoBehaviour
         }
     }
 
-    internal void ReceiveImpact(float poiseDamage, bool damagedHealth)
+    internal bool ReceiveImpact(float poiseDamage, bool damagedHealth)
     {
-        if (enemy != null) enemy.ReceiveImpact(poiseDamage);
-        else if (damagedHealth) Gesture("Impacto", Mathf.Max(.25f, ClipLength("Impacto")));
+        if (enemy != null) return enemy.ReceiveImpact(poiseDamage);
+        if (damagedHealth) Gesture("Impacto", Mathf.Max(.25f, ClipLength("Impacto")));
+        return false;
     }
 
     public void RestoreHealth(int amount)

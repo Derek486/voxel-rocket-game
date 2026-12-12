@@ -351,7 +351,7 @@ internal sealed class ShipUpgradeView
             var current = crew.Weapon.Stats;
             var next = NextWeapon?.Stats;
             Stat(parent, "Daño", current.Damage, next?.Damage);
-            Stat(parent, "Cadencia", current.FireRate, next?.FireRate, "disp/s");
+            Stat(parent, "Intervalo de disparo", current.ShotInterval, next?.ShotInterval, "s", lowerIsBetter: true);
             Stat(parent, "Velocidad del proyectil", current.ProjectileSpeed, next?.ProjectileSpeed, "m/s");
         }
         else if (CategoryIndex == Survival)

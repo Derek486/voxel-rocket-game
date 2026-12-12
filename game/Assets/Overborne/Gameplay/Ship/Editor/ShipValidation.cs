@@ -11,6 +11,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
+using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
 using Object = UnityEngine.Object;
 
 public static class ShipValidation
@@ -96,7 +97,8 @@ public static class ShipValidation
                 Check(ship != null && ship.Boarding.Parked, "Despliegue sobre el tren de aterrizaje");
                 var crew = Object.FindAnyObjectByType<CrewSession>();
                 CheckHud(crew, false);
-                CheckContinuousFire(crew.Weapon);
+                CheckContinuousFire(crew);
+                CheckPistolFeedback(crew);
                 EngineeringTransactions(crew);
                 Transactions();
                 InventoryTransactions();
@@ -138,8 +140,8 @@ public static class ShipValidation
             else if (phase == 4 && Time.time - started > .12f)
             {
                 var crew = Object.FindAnyObjectByType<CrewSession>();
-                Check(!ship.Boarding.Parked, "Prueba de suministros mientras la nave está en el aire");
-                FlightSupplies(crew);
+                Check(!ship.Boarding.Parked, "Prueba de recursos mientras la nave está en el aire");
+                FlightResources(crew);
                 Check(ship.Flight.Estado == NaveController.NavigationState.Landing, "E inicia el descenso asistido");
                 started = Time.time;
                 phase = 5;
@@ -177,17 +179,126 @@ public static class ShipValidation
             "Solo se muestra el HUD del modo activo");
     }
 
-    static void CheckContinuousFire(GroundWeapon weapon)
+    static void CheckContinuousFire(CrewSession crew)
     {
+        var weapon = crew.Weapon;
         var cooldown = PrivateField("readyAt", typeof(GroundWeapon));
-        Vector3 target = weapon.Origin + Vector3.up * 10;
-        for (int i = 0; i < 20; i++)
+        var visible = PrivateField("reticleVisible", typeof(CrewSession));
+        var focus = PrivateField("applicationFocused", typeof(CrewSession));
+        var pointer = PrivateField("reticlePosition", typeof(CrewSession));
+        var camera = (Camera)PrivateField("aimCamera", typeof(CrewSession)).GetValue(crew);
+        var update = typeof(CrewSession).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
+        var lateUpdate = typeof(CrewSession).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
+        bool wasFocused = (bool)focus.GetValue(crew);
+        WithKeyboard(crew, _ =>
         {
-            // Simula el fin del intervalo entre disparos sin reiniciar el arma.
-            cooldown.SetValue(weapon, 0f);
-            Check(weapon.FirePistol(target) && !weapon.FirePistol(target), "Disparo continuo limitado por cadencia");
+            var mouse = InputSystem.AddDevice<Mouse>();
+            focus.SetValue(crew, true);
+            try
+            {
+                Vector2 center = camera.pixelRect.center;
+                var aiming = new MouseState { position = center }.WithButton(MouseButton.Right);
+                Tick(aiming);
+                Check((bool)visible.GetValue(crew) && weapon.Ready, "Apuntar muestra la mira sin disparar");
+                var firing = aiming.WithButton(MouseButton.Left);
+                Tick(firing);
+                Check(Mathf.Approximately(weapon.DebugCooldown, weapon.Stats.ShotInterval),
+                    "El disparo inicia el intervalo del nivel");
+                float initialCooldown = (float)cooldown.GetValue(weapon);
+                Tick(firing);
+                Check((float)cooldown.GetValue(weapon) == initialCooldown, "El disparo sostenido respeta el intervalo");
+                cooldown.SetValue(weapon, 0f);
+                firing.position += new Vector2(15, 10);
+                Tick(firing);
+                Check(!weapon.Ready && (Vector2)pointer.GetValue(crew) == firing.position,
+                    "Seguir presionando dispara de nuevo y actualiza la posición de la mira");
+                crew.OpenPersonal();
+                Check(!(bool)visible.GetValue(crew), "Abrir mochila oculta la mira de inmediato");
+                crew.CloseInventory();
+                Tick(new MouseState { position = center }.WithButton(MouseButton.Left));
+                Check(!(bool)visible.GetValue(crew), "Soltar el botón de apuntado oculta la mira");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                focus.SetValue(crew, wasFocused);
+                weapon.ResetWeapon();
+            }
+
+            void Tick(MouseState state)
+            {
+                InputSystem.QueueStateEvent(mouse, state);
+                InputSystem.Update();
+                update.Invoke(crew, null);
+                lateUpdate.Invoke(crew, null);
+            }
+        });
+    }
+
+    static void CheckPistolFeedback(CrewSession crew)
+    {
+        var weapon = crew.Weapon;
+        var initialPosition = crew.transform.position;
+        var initialRotation = crew.transform.rotation;
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Overborne/Gameplay/Content/Penitent_Watcher.prefab");
+        var origin = initialPosition + Vector3.up * 30;
+        var dummy = Object.Instantiate(prefab, origin + Vector3.forward * 5, Quaternion.identity);
+        var enemy = dummy.GetComponent<GroundEnemy>();
+        var target = dummy.GetComponent<CharacterController>();
+        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        wall.transform.position = origin + new Vector3(0, 1, 2.5f);
+        wall.transform.localScale = new Vector3(3, 3, .25f);
+        var assess = typeof(GroundWeapon).GetMethod("AssessPistolAim", BindingFlags.Instance | BindingFlags.NonPublic);
+        var activeShots = (System.Collections.Generic.HashSet<GroundProjectile>)PrivateField("activeShots", typeof(GroundWeapon)).GetValue(weapon);
+        var cooldown = PrivateField("readyAt", typeof(GroundWeapon));
+        var show = typeof(CrewSession).GetMethod("SetCrosshairVisible", BindingFlags.Instance | BindingFlags.NonPublic);
+        var crosshair = PrivateField("crosshair", typeof(CrewSession)).GetValue(crew);
+        var marker = PrivateField("markerUntil", crosshair.GetType());
+        var stun = PrivateField("stunMarker", crosshair.GetType());
+        try
+        {
+            crew.ReturnToFoot(origin, Quaternion.identity);
+            Physics.SyncTransforms();
+            show.Invoke(crew, new object[] { true });
+            Vector3 point = target.bounds.center;
+            Check(AimState() == "Blocked", "La cobertura interrumpe la trayectoria real");
+            int health = enemy.Actor.Health;
+            Shoot(point);
+            Check(enemy.Actor.Health == health && (float)marker.GetValue(crosshair) == 0,
+                "El impacto en cobertura no confirma daño");
+
+            wall.SetActive(false);
+            Physics.SyncTransforms();
+            Check(AimState() == "Enemy", "Un enemigo alcanzable se destaca en la mira");
+            Shoot(point);
+            Check(enemy.Actor.Health < health && (float)marker.GetValue(crosshair) > Time.unscaledTime &&
+                !(bool)stun.GetValue(crosshair), "El primer impacto confirma daño sin aturdir");
+            Shoot(point);
+            Check(enemy.Stunned && (bool)stun.GetValue(crosshair), "Romper el umbral de poise confirma el aturdimiento");
+            marker.SetValue(crosshair, 0f);
+            Shoot(point);
+            Check(enemy.Stunned && (float)marker.GetValue(crosshair) > Time.unscaledTime &&
+                !(bool)stun.GetValue(crosshair), "Golpear durante el aturdimiento no confirma otro aturdimiento");
         }
-        weapon.ResetWeapon();
+        finally
+        {
+            weapon.ResetWeapon();
+            crew.ReturnToFoot(initialPosition, initialRotation);
+            Object.DestroyImmediate(wall);
+            Object.DestroyImmediate(dummy);
+        }
+
+        string AimState() => assess.Invoke(weapon, new object[] { target.bounds.center, target }).ToString();
+
+        void Shoot(Vector3 point)
+        {
+            cooldown.SetValue(weapon, 0f);
+            Check(weapon.FirePistol(point), "Disparo de prueba");
+            var bolt = activeShots.SingleOrDefault();
+            for (int i = 0; bolt != null && bolt.gameObject.activeSelf && i < 100; i++)
+                bolt.SendMessage("FixedUpdate");
+            Check(activeShots.Count == 0, "El proyectil termina su recorrido");
+        }
     }
 
     static void EngineeringTransactions(CrewSession crew)
@@ -281,9 +392,9 @@ public static class ShipValidation
             var medkit = ship.Catalog.Resources.Single(item => item.id == "medkit");
             Check(crew.Inventory.AddUpTo(medkit, 1) == 1, "Botiquín para comprobar eficiencia");
             var quickHeal = typeof(CrewSession).GetMethod("QuickHeal", BindingFlags.Instance | BindingFlags.NonPublic);
-            Check((bool)quickHeal.Invoke(crew, null) &&
-                crew.Actor.Health == 70 + Mathf.RoundToInt(medkit.actionPower * 1.1f),
-                "La eficiencia aumenta la curación del botiquín");
+            Check((bool)quickHeal.Invoke(crew, null) && crew.Inventory.Count(medkit) == 0 &&
+                crew.Actor.Health == 70 + Mathf.RoundToInt(medkit.healingPerUnit * 1.1f),
+                "La eficiencia de Supervivencia aumenta la curación");
             var legacy = save.Read();
             legacy.CrewCombat.SurvivalTier = 0;
             save.Write(legacy);
@@ -297,38 +408,36 @@ public static class ShipValidation
         }
     }
 
-    static void FlightSupplies(CrewSession crew)
+    static void FlightResources(CrewSession crew)
     {
         var fuel = ship.Catalog.Resources.Single(item => item.id == "fuel");
         var repair = ship.Catalog.Resources.Single(item => item.id == "repair");
-        Check(ship.Cargo.Add(fuel, 1) && crew.Inventory.AddUpTo(repair, 1) == 1, "Suministros para el vuelo");
+        Check(ship.Cargo.Add(fuel, 1) && crew.Inventory.AddUpTo(repair, 1) == 1, "Recursos a bordo");
         ship.Flight.ApplyShipStats(ship.Stats, 40, false);
         ship.Damage(ship.Shield + 35, ship.transform.position, Vector3.back);
         float damage = ship.Integrity;
-        var field = PrivateField("store", typeof(ShipSystems));
-        var original = field.GetValue(ship);
+        var store = PrivateField("store", typeof(ShipSystems));
+        var original = store.GetValue(ship);
         string directory = Path.Combine(Path.GetTempPath(), "overborne-flight-check-" + Guid.NewGuid());
         Directory.CreateDirectory(directory);
         try
         {
-            string blockedPath = Path.Combine(directory, "no-es-un-archivo");
-            Directory.CreateDirectory(blockedPath);
-            field.SetValue(ship, new ShipSaveStore(blockedPath));
-            WithKeyboard(crew, press => press(Key.F));
-            Check(ship.Cargo.Count(fuel) == 1 && ship.Flight.CombustibleActual == 40,
-                "Repostaje fallido conserva el combustible y la cápsula");
-            field.SetValue(ship, new ShipSaveStore(Path.Combine(directory, "flight.json")));
+            store.SetValue(ship, new ShipSaveStore(directory));
+            WithKeyboard(crew, press => press(Key.F, Key.T));
+            Check(ship.Flight.CombustibleActual == 40 && ship.Cargo.Count(fuel) == 1 &&
+                ship.Integrity == damage && crew.Inventory.Count(repair) == 1, "El fallo de guardado conserva ambos consumibles");
+            store.SetValue(ship, new ShipSaveStore(Path.Combine(directory, "flight.json")));
             WithKeyboard(crew, press =>
             {
                 press(Key.F, Key.T);
                 Check(ship.Flight.CombustibleActual == 70 && ship.Cargo.Count(fuel) == 0 &&
-                    ship.Integrity > damage && crew.Inventory.Count(repair) == 0, "F usa el baúl y T usa la mochila en vuelo");
+                    ship.Integrity > damage && crew.Inventory.Count(repair) == 0, "F usa la cápsula del baúl y T el kit de la mochila");
                 press(Key.E);
             });
         }
         finally
         {
-            field.SetValue(ship, original);
+            store.SetValue(ship, original);
             Directory.Delete(directory, true);
         }
     }
@@ -340,7 +449,8 @@ public static class ShipValidation
         var cargo = ship.Cargo;
         var ore = ship.Catalog.Resources.Single(item => item.id == "ore");
         var medkit = ship.Catalog.Resources.Single(item => item.id == "medkit");
-        var scanner = ship.Catalog.Resources.Single(item => item.id == "scanner");
+        var fuel = ship.Catalog.Resources.Single(item => item.id == "fuel");
+        Check(ship.Catalog.Resources.All(item => item != null && !item.IsRetired), "El catálogo no contiene objetos retirados");
         var hatch = ship.Hatch;
         var root = crew.Panels.GetComponent<UIDocument>().rootVisualElement;
         bag.Clear(resetTier: true);
@@ -366,29 +476,27 @@ public static class ShipValidation
         hatch.Use(crew);
         Check(crew.ScreenMode == CrewSession.InventoryScreen.Cargo && root.Q("cuadricula-mochila") != null,
             "Baúl abierto desde su compuerta");
-        KeyboardInventory(crew, hatch, ore, scanner, medkit, root);
+        KeyboardInventory(crew, hatch, ore, fuel, medkit, root);
 
-        Check(bag.AddUpTo(scanner, 1) == 1 && bag.AddUpTo(medkit, 2) == 2,
-            "Equipo y consumibles recogidos");
-        var tool = bag.Stacks.Single(stack => stack.Item == scanner);
+        Check(bag.AddUpTo(fuel, 1) == 1 && bag.AddUpTo(medkit, 2) == 2, "Consumibles recogidos");
+        var capsule = bag.Stacks.Single(stack => stack.Item == fuel);
         var position = new Vector2Int(0, 4);
-        Check(!bag.Move(tool, Vector2Int.zero, true) && tool.Position == Vector2Int.zero &&
-            bag.Move(tool, position, true), "Rechazo de solapamiento y rotación en última fila");
+        Check(!bag.Move(capsule, Vector2Int.zero, true) && capsule.Position == Vector2Int.zero &&
+            bag.Move(capsule, position, true), "Rechazo de solapamiento y rotación en última fila");
         crew.CloseInventory();
-        Check(crew.TryUse(tool) && bag.Equipped == tool, "Equipar el escáner");
         Check(bag.AddUpTo(ore, 200) == 170 && bag.UsedCells == 20, "Límite espacial de mochila");
         Check(cargo.Add(ore, 30) && bag.Retrieve(cargo, ore, 30) == 0 && cargo.Count(ore) == 30,
             "Recuperación con mochila llena conserva la carga");
-        Check(bag.DepositMaterials(cargo) == 170 && cargo.Count(ore) == 200 && bag.UsedCells == 3 &&
-             bag.Equipped == tool && bag.Count(medkit) == 2, "El depósito conserva equipo y consumibles");
+        Check(bag.DepositResources(cargo) == 170 && cargo.Count(ore) == 200 && bag.UsedCells == 3 &&
+              bag.Count(fuel) == 1 && bag.Count(medkit) == 2, "El depósito en bloque conserva los consumibles");
+        Check(bag.Store(cargo, capsule, 1) == 1 && bag.Retrieve(cargo, fuel, 1) == 1,
+            "Los consumibles se pueden almacenar y recuperar");
+        capsule = bag.Stacks.Single(stack => stack.Item == fuel);
+        Check(bag.Move(capsule, position, true), "Se puede reorganizar un consumible recuperado");
         Check(bag.Retrieve(cargo, ore, 200) == 170 && cargo.Count(ore) == 30, "Recuperación parcial sin pérdidas");
-        Check(bag.Store(cargo, tool, 1) == 1 && bag.Equipped == null, "Guardar el escáner lo desequipa");
-        Check(bag.Retrieve(cargo, scanner, 1) == 1, "Se recupera el escáner en el hueco válido");
-        tool = bag.Stacks.Single(stack => stack.Item == scanner);
-        Check(crew.TryUse(tool), "Escáner recuperado se puede equipar");
         foreach (var stack in bag.Stacks.Where(stack => stack.Item == ore).ToArray())
             Check(bag.Remove(stack, stack.Amount), "Espacio para materiales de mejora");
-        var toolId = tool.Id;
+        var capsuleId = capsule.Id;
         var merchant = VisitMerchant(crew);
 
         var storeField = PrivateField("store", typeof(ShipSystems));
@@ -410,9 +518,9 @@ public static class ShipValidation
                 storeField.SetValue(ship, new ShipSaveStore(path));
                 Check(ship.TryUpgradeBackpack(crew, merchant, out string message), message);
                 Check(bag.Tier == tier && bag.Layout.Columns == 5 && bag.Layout.Rows == (tier == 2 ? 5 : 6) &&
-                    bag.Equipped?.Id == toolId && bag.Equipped.Position == position && bag.Equipped.Rotated &&
+                    bag.Find(capsuleId) is { Rotated: true } savedCapsule && savedCapsule.Position == position &&
                     next.Costs.All(cost => bag.Count(cost.Resource) == 0) && cargo.Count(ore) == 30,
-                    "La mejora conserva posición, rotación, equipo y baúl");
+                    "La mejora conserva posición, rotación y baúl");
                 Check(crew.Actor.VisualRig.GetComponentsInChildren<Transform>().Any(part =>
                     part.parent != null && part.parent.name == "Anclaje de mochila" && part.name.StartsWith(next.Visual.name)),
                     "Módulos voxel montados en la mochila de la piloto");
@@ -420,17 +528,26 @@ public static class ShipValidation
             crew.CloseInventory();
             Check(bag.Collect(medkit, 2, "test/supply") == 2, "Suministro recogido");
             Check(ship.Save(out string saved), saved);
+            var save = new ShipSaveStore(path);
+            var legacy = save.Read();
+            legacy.Backpack.Stacks = legacy.Backpack.Stacks.Append(
+                new BackpackSaveData.Entry { Id = "legacy-tool", Item = "scanner", Amount = 1 }).ToArray();
+            legacy.Cargo.Add(new ShipSaveData.Stack { Resource = "beacon", Amount = 2 });
+            legacy.Trade.Stocks.Add(new TradeSaveData.Stock { Merchant = "kael-prospector", Item = "beacon", Remaining = 1 });
+            save.Write(legacy);
             bag.Clear(resetTier: true);
             cargo.Clear();
             Check(ship.Load(out string loaded), loaded);
-            Check(bag.Tier == 3 && bag.Equipped?.Id == toolId && bag.Equipped.Position == position &&
-                 bag.Equipped.Rotated && cargo.Count(ore) == 30 &&
-                bag.RemainingPickup("test/supply", 2) == 0,
-                "Guardado único reconstruye mochila, equipo y baúl");
-            var legacy = new ShipSaveStore(path).Read();
+            Check(bag.Tier == 3 && bag.Find(capsuleId) is { Rotated: true } loadedCapsule && loadedCapsule.Position == position &&
+                 cargo.Count(ore) == 30 && cargo.Items.Count == 1 && bag.Find("legacy-tool") == null &&
+                 bag.RemainingPickup("test/supply", 2) == 0,
+                 "El guardado conserva los consumibles e ignora los objetos retirados");
+            Check(ship.Save(out saved) && save.Read().Trade.Stocks.All(stock => stock.Item != "beacon"),
+                "El guardado elimina las existencias comerciales de objetos retirados");
+            legacy = save.Read();
             legacy.Version = 1;
             legacy.Backpack = null;
-            new ShipSaveStore(path).Write(legacy);
+            save.Write(legacy);
             Check(ship.Load(out loaded) && bag.Tier == 1 && bag.Stacks.Count == 0 && cargo.Count(ore) == 30,
                 $"Guardado v1 preserva la bodega y crea una mochila básica · {loaded}");
             crew.CloseInventory();
@@ -454,18 +571,17 @@ public static class ShipValidation
     }
 
     static void KeyboardInventory(CrewSession crew, CargoHatch hatch, ResourceDefinition ore,
-        ResourceDefinition scanner, ResourceDefinition medkit, VisualElement root)
+        ResourceDefinition fuel, ResourceDefinition medkit, VisualElement root)
     {
         crew.CloseInventory();
         var bag = crew.Inventory;
         var cargo = hatch.Systems.Cargo;
-        Check(bag.AddUpTo(scanner, 1) == 1 && bag.AddUpTo(medkit, 2) == 2 && cargo.Add(ore, 12), "Muestras de teclado");
-        var tool = bag.Stacks.Single(stack => stack.Item == scanner);
+        Check(bag.AddUpTo(fuel, 1) == 1 && bag.AddUpTo(medkit, 2) == 2 && cargo.Add(ore, 12), "Muestras de teclado");
+        var capsule = bag.Stacks.Single(stack => stack.Item == fuel);
         var heal = (InputAction)PrivateField("healAction", typeof(CrewSession)).GetValue(crew);
-        string savedHealBinding = heal.bindings[0].overridePath;
+        string healBinding = heal.bindings[0].overridePath;
         try
         {
-            heal.RemoveBindingOverride(0);
             heal.ApplyBindingOverride(0, "<Keyboard>/h");
             WithKeyboard(crew, Press =>
             {
@@ -475,25 +591,26 @@ public static class ShipValidation
                 Check(crew.ScreenMode == CrewSession.InventoryScreen.Personal, $"Tab abre la mochila (estado {crew.ScreenMode})");
                 Check(root.Q("Inventario").Q<Button>() == null, "La mochila no tiene botones de acción permanentes");
                 var start = crew.transform.position;
-                Press(Key.E, Key.S, Key.Enter, Key.R, Key.RightArrow, Key.Enter);
-                Check(root.Q("previsualizacion-movimiento") != null && tool.Position == Vector2Int.zero && !tool.Rotated,
+                Press(Key.E);
+                Check(root.Q("menu-contextual")?.Query<Label>().ToList().Any(label => label.text == "Mover") == true &&
+                    !root.Q("menu-contextual").Query<Label>().ToList().Any(label => label.text is "Usar" or "Equipar"),
+                    "Los recursos no tienen acciones de uso ni de equipo");
+                Press(Key.Enter, Key.R, Key.RightArrow, Key.Enter);
+                Check(root.Q("previsualizacion-movimiento") != null && capsule.Position == Vector2Int.zero && !capsule.Rotated,
                     "La colocación inválida no altera el objeto");
                 Press(Key.Escape);
-                Check(root.Q("previsualizacion-movimiento") == null && tool.Position == Vector2Int.zero && !tool.Rotated,
+                Check(root.Q("previsualizacion-movimiento") == null && capsule.Position == Vector2Int.zero && !capsule.Rotated,
                     "Escape cancela movimiento y rotación");
-                Press(Key.Space, Key.E, Key.DownArrow, Key.E, Key.R, Key.DownArrow, Key.Enter);
-                Check(tool.Position == Vector2Int.up && tool.Rotated &&
+                Press(Key.Space, Key.E, Key.Enter, Key.R, Key.DownArrow, Key.Enter);
+                Check(capsule.Position == Vector2Int.up && capsule.Rotated &&
                     Vector3.ProjectOnPlane(crew.transform.position - start, Vector3.up).sqrMagnitude < .001f &&
                     crew.Actor.Velocity.y <= 0, "La navegación y la rotación no mueven ni hacen saltar a la piloto");
 
-                Press(Key.E, Key.Enter, Key.Tab, Key.Digit1);
-                Check(bag.Equipped == tool, "El escáner se equipa desde la mochila");
-                Press(Key.H);
-                Check(bag.Count(medkit) == 2, "Curación con vida llena no consume botiquines");
+                Press(Key.Tab);
                 crew.Actor.TakeDamage(75);
                 Press(Key.H, Key.H);
                 Check(crew.Actor.Health == 60 && bag.Count(medkit) == 1 && crew.Actor.Healing &&
-                    !crew.Weapon.FirePistol(Vector3.forward), "H restaura vida una sola vez y bloquea disparos");
+                    !crew.Weapon.FirePistol(Vector3.forward), "H cura una sola vez y bloquea disparos durante la animación");
                 crew.Actor.Heal();
                 bag.AddUpTo(medkit, 1);
                 Press(Key.E);
@@ -510,8 +627,8 @@ public static class ShipValidation
         }
         finally
         {
-            if (savedHealBinding == null) heal.RemoveBindingOverride(0);
-            else heal.ApplyBindingOverride(0, savedHealBinding);
+            if (healBinding == null) heal.RemoveBindingOverride(0);
+            else heal.ApplyBindingOverride(0, healBinding);
             bag.Clear();
             cargo.Clear();
         }
@@ -652,15 +769,7 @@ public static class ShipValidation
             Check(ship.DebugConfigure(mixed.With(weapons, 5), out message), message);
             var mount = ship.GetComponent<ShipWeaponMount>();
             Check(Mathf.Approximately(mount.Range, 25.6f) && ship.Stats.FireRate == 2 && ship.Stats.BaseDamage == 45, "Armamento reconfigurado");
-            var cannon = ship.Visuals.GetComponentsInChildren<ShipModuleVisual>().Single(module => module.name == "Weaponry_T5");
-            var muzzle = cannon.Muzzles[0].position;
-            var drone = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            drone.transform.position = new Vector3(muzzle.x, muzzle.y, ship.Flight.Body.position.z) + Vector3.right * 1.55f;
-            var target = drone.AddComponent<PlaygroundShipTarget>();
-            Physics.SyncTransforms();
-            Check(mount.TryFire(out float damage) && damage == 45 && target.Hits == 1 &&
-                !mount.TryFire(out _), "Daño real contra blanco y cadencia respetada");
-            Object.Destroy(drone);
+            CheckShipAim(mount);
             Check(ship.DebugConfigure(baseline, out message), message);
             crew.Board(ship.Boarding);
             Check(crew.Disembark() && crew.Mode == CrewSession.TravelMode.Foot, "Salida segura al exterior");
@@ -673,6 +782,69 @@ public static class ShipValidation
             foreach (var cost in definition.Costs)
                 Check(crew.Inventory.AddUpTo(cost.Resource, cost.Amount) == cost.Amount, "Material de nave en la mochila");
             Check(ship.TryUpgrade(definition, crew, merchant, out string result), result);
+        }
+    }
+
+    static void CheckShipAim(ShipWeaponMount mount)
+    {
+        var cannon = ship.Visuals.GetComponentsInChildren<ShipModuleVisual>().Single(module => module.name == "Weaponry_T5");
+        var drone = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var target = drone.AddComponent<PlaygroundShipTarget>();
+        var body = ship.Flight.Body;
+        Vector3 originalPosition = ship.transform.position;
+        try
+        {
+            ship.transform.position += Vector3.up * 12;
+            Physics.SyncTransforms();
+            Quaternion originalRotation = body.rotation;
+            Vector3 originalVelocity = body.linearVelocity;
+            Vector3 center = body.position;
+            Vector3 pointer = center - Vector3.right * 6 + Vector3.up * 2;
+            Check(!mount.TryFire(out _), "Sin apuntado no se dispara");
+            Aim(pointer, 0);
+            Hit(pointer, cannon.Muzzles[0], 1);
+            Check(!mount.TryFire(out _), "Cadencia respetada");
+            PrivateField("nextPulse", typeof(ShipWeaponMount)).SetValue(mount, 0f);
+
+            pointer = center + Vector3.down * 5;
+            Aim(pointer, .1f);
+            Check(!mount.TryFire(out _), "No dispara mientras se abre la compuerta inferior");
+            Aim(pointer, .15f);
+            Hit(pointer, cannon.Muzzles[1], 2);
+            Check(cannon.Muzzles[1].position.y < center.y, "El cañón se despliega bajo el casco");
+
+            for (int angle = 0; angle < 360; angle += 45)
+            {
+                pointer = center + Quaternion.AngleAxis(angle, Vector3.forward) * Vector3.right * 5;
+                Aim(pointer, .25f);
+                foreach (var muzzle in cannon.Muzzles)
+                    Check(Alignment(pointer, muzzle) > .999f, $"Apuntado a {angle}°");
+            }
+            Check(body.rotation == originalRotation && body.linearVelocity == originalVelocity,
+                "El apuntado no cambia rumbo ni velocidad de la nave");
+        }
+        finally
+        {
+            mount.Aim(null, 0);
+            ship.transform.position = originalPosition;
+            Physics.SyncTransforms();
+            Object.Destroy(drone);
+        }
+
+        void Aim(Vector3 point, float dt) => mount.Aim(new Ray(point + Vector3.back * 20, Vector3.forward), dt);
+
+        float Alignment(Vector3 point, Transform muzzle)
+        {
+            Vector2 direction = point - muzzle.position;
+            return Vector2.Dot(direction.normalized, muzzle.parent.right);
+        }
+
+        void Hit(Vector3 point, Transform muzzle, int expectedHits)
+        {
+            Check(Alignment(point, muzzle) > .999f, "El emisor apunta al blanco");
+            drone.transform.position = point;
+            Physics.SyncTransforms();
+            Check(mount.TryFire(out float damage) && damage == 45 && target.Hits == expectedHits, "Daño real contra blanco");
         }
     }
 

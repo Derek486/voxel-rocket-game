@@ -13,19 +13,30 @@ public sealed class ShipWeaponMount : MonoBehaviour
     readonly RaycastHit[] hits = new RaycastHit[32];
     ShipSystems ship;
     float nextPulse;
+    Ray? aim;
+
     public float Range => referenceRange * ship.Stats.AttackRangeMultiplier;
+    internal bool Aiming => aim.HasValue && ship.Visuals.Turret != null;
+    internal bool Deploying => Aiming && !ship.Visuals.Turret.Ready;
 
     void Awake() => ship = GetComponent<ShipSystems>();
 
-    // A flight-path pulse and damage receiver are the integration point for future space combat.
+    public void Aim(Ray? pointer, float dt)
+    {
+        aim = ship.Integrity > 0 && ship.Flight.VueloHabilitado && !ship.Flight.Docking ? pointer : null;
+        ship.Visuals.Turret?.Aim(aim, dt);
+    }
+
     public bool TryFire(out float damage)
     {
         damage = 0;
-        if (Time.time < nextPulse || ship.Integrity <= 0 || !ship.Flight.VueloHabilitado ||
-            !ship.Visuals.Shoot(out var muzzle, out var color)) return false;
+        var turret = ship.Visuals.Turret;
+        if (aim is not Ray pointer || Time.time < nextPulse || ship.Integrity <= 0 ||
+            !ship.Flight.VueloHabilitado || ship.Flight.Docking || turret == null || !turret.Ready) return false;
         nextPulse = Time.time + 1 / ship.Stats.FireRate;
-        Vector3 direction = NaveController.DireccionDeProa(ship.Flight.AnguloActual);
-        Vector3 origin = new Vector3(muzzle.x, muzzle.y, ship.Flight.Body.position.z);
+        turret.Shoot(out var muzzle, out var direction);
+        // Project the visible muzzle onto the flight plane along the side camera's view.
+        Vector3 origin = muzzle + pointer.direction * ((ship.Flight.Body.position.z - muzzle.z) / pointer.direction.z);
         Vector3 end = origin + direction * Range;
         RaycastHit nearest = default;
         float distance = Range;
@@ -49,12 +60,12 @@ public sealed class ShipWeaponMount : MonoBehaviour
         }
         var pulse = new GameObject("Pulso de nave").AddComponent<LineRenderer>();
         pulse.sharedMaterial = pulseMaterial;
-        pulse.startColor = color;
-        pulse.endColor = Color.Lerp(color, Color.white, .5f);
+        pulse.startColor = turret.Signal;
+        pulse.endColor = Color.Lerp(turret.Signal, Color.white, .5f);
         pulse.startWidth = .11f;
         pulse.endWidth = .05f;
         pulse.SetPosition(0, muzzle);
-        pulse.SetPosition(1, end);
+        pulse.SetPosition(1, end + muzzle - origin);
         Destroy(pulse.gameObject, .09f);
         return true;
     }

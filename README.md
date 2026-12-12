@@ -13,9 +13,9 @@ Consulta las [decisiones de diseño, guardado y validación del capítulo](game/
 | Vuelo XY | WASD o flechas | Stick izquierdo |
 | Boost (con dirección) | Shift | Gatillo derecho |
 | Freno activo | Espacio | Gatillo izquierdo |
-| Pulso de la nave (sigue la proa) | G o clic izquierdo | — |
-| Combate a pie | WASD: movimiento · Espacio: salto · Ratón: apuntado 3D · Clic izq.: golpe · Clic der.: disparo continuo | — |
-| Curación rápida, a pie o a bordo | H · reasignable en Configuración → Controles | — |
+| Apuntado y pulso de la nave | Ratón: apunta en 360° · G o clic izquierdo: dispara | — |
+| Combate a pie | WASD: movimiento · Espacio: salto · Mantén clic der.: apuntado 3D · Mantén clic izq. al apuntar: disparo continuo · Clic izq. sin apuntar: golpe | — |
+| Curar a Bel, a pie o a bordo | H · reasignable en Configuración → Controles | — |
 | Repostar / reparar desde los mandos | F / T | — |
 | Estacionar en un atraque cercano / desembarcar | E / E tras posarse | — |
 | Mochila / baúl exterior, a pie | Tab / E junto a la compuerta de carga | — |
@@ -33,8 +33,9 @@ La [escena A–B histórica](game/Assets/Overborne/Escenas/Overborne.unity) sigu
 
 ## Nave y mejoras
 
-- Desde los mandos puedes curarte con **H**, repostar con **F** y reparar el casco con **T**, incluso en vuelo. Las cápsulas y los kits se buscan primero en el baúl y luego en la mochila. Se consume una unidad solo si puede recuperar combustible o integridad.
+- **F** reposta con combustible refinado y **T** repara con un kit, buscando primero en el baúl y luego en la mochila. También puedes pagar ambos servicios en Vesper con la nave aterrizada.
 - La cámara de vuelo es lateral, casi 2D. Al desembarcar recupera la inclinación 2.5D. Las barras segmentadas de vuelo muestran **escudo cian**, **integridad roja** y **combustible ámbar**. El escudo absorbe impactos antes del casco y empieza a regenerarse tras seis segundos sin daño.
+- El cañón sigue el ratón en el plano de vuelo, aunque la nave se mueva hacia otro lado. Al apuntar hacia el vientre del casco, la compuerta inferior se abre en **0,24 s**. Mantén pulsado **G** o **clic izquierdo** para disparar cuando termine.
 - Aterriza en una estación con servicio de ingeniería, desembarca y abre **Comercio → Ingeniería**. Las mejoras se instalan al confirmar y consumen materiales de la **mochila de Bel**.
 - **A/D** cambia entre **Nave** y **Bel**; **W/S** o **↑/↓** selecciona categoría. **R** alterna entre la configuración instalada y la vista previa del siguiente nivel cuando hay una variante visual. **E / Enter** abre y confirma la compra; **Esc** cancela o vuelve.
 - **Propulsión**, **Reactor**, **Integridad**, **Carga** y **Armamento** tienen cinco niveles independientes. Bel tiene cinco niveles de **Armamento** y **Supervivencia**, y tres de **Expedición** (20, 25 y 30 casillas).
@@ -45,20 +46,20 @@ Consulta la [implementación y validación de la nave](models/utilities/implemen
 
 - **Tab**, a pie: abre o cierra la mochila. Usa **WASD** o las **flechas** para navegar y **E / Enter** para abrir el menú de un objeto o confirmar. **Esc** vuelve un paso o cierra el panel.
 - **Mover:** desplaza la previsualización con las direcciones y gira con **R**. El contorno cian indica que el objeto cabe; el rojo indica una posición inválida. **E / Enter** coloca el objeto y **Esc** lo deja en su posición original.
-- **Acumular y descartar:** los objetos iguales se apilan hasta su límite. El menú de cada objeto permite descartar una unidad o la pila. Equipa el escáner desde su menú y usa **clic central** para buscar suministros.
+- **Acumular y descartar:** los recursos iguales se apilan hasta su límite. El menú de cada recurso permite descartar una unidad o la pila. En el baúl, el combustible refinado y los kits permiten repostar y reparar directamente.
 - **E** junto a la compuerta lateral de la nave aterrizada abre el baúl. Desde el borde derecho de la mochila, pulsa **D / →** para pasar a la lista y **A / ←** para volver. Abre el menú de un objeto para almacenar o recuperar una unidad o la pila completa.
-- En la lista del baúl, sube hasta **Gestión** y pulsa **E / Enter** para depositar materiales en bloque. Las capacidades de mochila siguen siendo 4×5, 5×5 y 5×6. El guardado conserva ambos inventarios, su distribución y sus niveles.
+- En la lista del baúl, sube hasta **Gestión** y pulsa **E / Enter** para depositar materiales en bloque. El depósito deja los consumibles en la mochila. Las capacidades de mochila siguen siendo 4×5, 5×5 y 5×6. El guardado conserva ambos inventarios, su distribución y sus niveles.
 - Los suministros recogibles flotan dentro de esferas verdes translúcidas. Acércate para que aparezca la interacción.
 
 ## Combate a pie
 
-Mantén **clic derecho** para apuntar en **X, Y y Z** y pulsa **clic izquierdo** para disparar hacia el cursor. Suelta el botón derecho para volver a la locomoción normal; el clic izquierdo vuelve a ejecutar un golpe cuerpo a cuerpo hacia el frente de Bel. Usa **WASD o las flechas** para moverte: sin apuntar, Bel gira hacia el movimiento; al apuntar, puede avanzar, retroceder o desplazarse de lado o en diagonal sin dejar de mirar al objetivo. También puede apuntar y disparar en salto.
+Mantén **clic derecho** para apuntar en **X, Y y Z** y mantén **clic izquierdo** para disparar continuamente hacia el cursor. Suelta el botón derecho para volver a la locomoción normal; una nueva pulsación de clic izquierdo ejecuta un golpe hacia el frente de Bel. Usa **WASD o las flechas** para moverte: sin apuntar, Bel gira hacia el movimiento; al apuntar, puede avanzar, retroceder o desplazarse de lado o en diagonal sin dejar de mirar al objetivo. También puede apuntar y disparar en salto.
 
-La mira toma el primer impacto sólido visible; si no encuentra ninguno, apunta a la profundidad de Bel. Se ilumina en naranja sobre un enemigo y confirma en blanco el daño aplicado. Las coberturas detienen los pulsos. Los colliders exclusivamente decorativos deben usar la capa `Ignore Raycast`.
+La mira cian sigue el cursor y se expande brevemente al disparar. El apuntado toma el primer sólido visible o, si no hay ninguno, la profundidad de Bel. La mira se vuelve roja cuando el enemigo bajo el cursor está en la trayectoria del pulso y marca el bloqueo si una cobertura se interpone. Una **X blanca** confirma daño; un **rombo ámbar** confirma un aturdimiento. Los colliders exclusivamente decorativos deben usar la capa `Ignore Raycast`.
 
-La pistola tiene munición infinita, no requiere recarga y no ocupa espacio en la mochila. De T1 a T5, el daño sube de **10 a 28** y la velocidad de **20 a 35 m/s**, mientras que la cadencia baja de **2 a 1,8 disp/s**. Cada mejora también cambia el color y los efectos del pulso.
+La pistola tiene munición infinita, no requiere recarga y no ocupa espacio en la mochila. De T1 a T5, el daño sube de **10 a 28**, la velocidad pasa de **20 a 35 m/s** y los intervalos entre disparos son **1,20 / 1,05 / 0,90 / 0,75 / 0,60 s**. Cada mejora también cambia el color y los efectos del pulso.
 
-Pulsa **H** para consumir un botiquín de la mochila si te falta vida. Durante la breve animación no puedes atacar ni usar otro botiquín. El HUD a pie agrupa vida, botiquines y tecla de curación arriba a la izquierda.
+Pulsa **H** para consumir un botiquín de la mochila si a Bel le falta vida. Durante la breve animación de curación se bloquean los ataques.
 
 El asset [`Balance de combate`](game/Assets/Overborne/Gameplay/Content/Balance%20de%20combate.asset) define costes, estadísticas, pulsos, multiplicadores y umbrales de peligro. Cada prefab Penitente define sus estadísticas y rangos disponibles en **Ground Enemy → Definition**. La salud máxima y el daño aplicado se redondean a puntos enteros; los umbrales de peligro usan el daño efectivo antes de redondear. El Arconte coordina a aliados cercanos: la pulsación marca la orden de ataque y su **+15 % de daño** deja de aplicarse fuera de alcance o al derrotar al Arconte.
 
@@ -93,24 +94,24 @@ La escena queda fuera del perfil de campaña. Para ejecutarla como jugador indep
 | Prueba | Controles |
 | --- | --- |
 | A pie | WASD o flechas, Shift para correr, Espacio para saltar, E para interactuar, Tab para la mochila |
-| Combate | **F1 → Combate → T1–T5** cambia el nivel. Cierra F1, mantén clic derecho y pulsa clic izquierdo repetidamente para probar la cadencia. Comprueba que al soltar clic derecho vuelve el golpe |
-| Apuntado 3D | **Pista 3D · blancos quietos** despliega los seis enemigos sin IA. Dispara al Flotante elevado y al Vigía desde la plataforma alta; repite desde el suelo, en salto, retrocediendo y detrás de la cobertura. Apunta a blancos del fondo y del primer plano. |
+| Combate | **F1 → Combate → T1–T5** cambia el nivel. Cierra F1, mantén ambos botones para probar el disparo continuo y suelta clic derecho para ocultar la mira y recuperar el golpe |
+| Apuntado 3D | **Pista 3D · blancos quietos** despliega los seis enemigos sin IA. Apunta y dispara al Flotante elevado y al Vigía desde la plataforma alta; repite desde el suelo, en salto y detrás de la cobertura. Comprueba mira roja, bloqueo, X blanca y rombo ámbar. |
 | Demo inicial | **Demo · Vigía / Flotante / Flagelante** vuelve a desplegar las tres unidades con IA. Usa **Enemigos** en F1 para aislar una variante, cambiar su rango o desplegar un grupo manualmente. |
 | Poise y aturdimiento | Elige tipo y **Rango**, luego usa **Impacto de prueba** o **Ráfaga de 4 s** a la cadencia del arma. Activa **Reponer vida tras impactos de prueba** para observar varias ventanas de inmunidad en el mismo enemigo |
 | Proyectiles y mando | **Pulso lento / rápido** compara Arconte y Flotante. **Escuadra con comandante** activa el Arconte R4: observa `+15 % mando` y usa **Derrotar** para ver cómo desaparece |
 | Predicción enemiga | Activa **Hitboxes** con un tirador desplegado. Cruza su línea de visión de lado o en salto. El vector verde muestra el adelanto al momento del disparo y la línea naranja el rumbo final; ninguno debe seguirte después. Repite con rangos distintos y cambia de dirección al salir el pulso |
 | Nave | **E** embarca. Usa **WASD**, **Shift** y **Espacio** para volar, y **E** cerca del atraque para aterrizar |
-| Mantenimiento en vuelo | **Preparar mantenimiento en vuelo** prepara daños, combustible bajo y suministros. Despega y prueba **F**, **T** y **H**; vuelve al Hangar con **E** |
-| Inventario | **F1 → Puesto de inventario** lleva a las esferas de suministros. Usa **Daño 35** y prueba **H** |
+| Inventario | **F1 → Puesto de inventario** lleva a las esferas de recursos. Recoge, mueve y almacena recursos en el baúl; usa **Daño 35** y prueba **H** con un botiquín |
+| Mantenimiento | **Preparar mantenimiento en vuelo** prepara daños, combustible bajo y consumibles para probar **F**, **T** y **H** |
 | Baúl | **Carga −/+** en el panel F1 cambia el nivel de carga. **Reiniciar inventarios y muestras** vacía ambos inventarios, vuelve a mochila T1 y repone las muestras del Hangar |
 | Comercio | **F1 → Puesto comercial** lleva al terminal del Hangar. En **Comercio**, usa **Reiniciar stock** para empezar con 250 CR. Compra los dos botiquines de una vez, véndelos y vuelve a **Comprar** para comprobar el agotamiento. **0 CR** y **Llenar mochila** preparan rechazos; **Preparar nave** deja combustible e integridad por reponer. **Cargar nave** recupera saldo, mochila, existencias y estadísticas de la última operación confirmada |
 | Salida | **E** desde los mandos con la nave aterrizada y la salida libre; comprueba el cambio de cámara y HUD |
 | Nave modular | **F1 → Nave modular** lleva a la galería T1–T5. En el bloque de herramientas de nave, elige un preset o combina categorías con `−` / `+` |
 | Ingeniería | **F1 → Abrir Nave / Abrir Bel** lleva al terminal del Hangar. Usa **Materiales siguiente nivel** para la categoría de nave seleccionada en F1, o **Arma / Supervivencia / Mochila** para Bel. Alterna con **R**, cancela con **Esc** y confirma con **E / Enter**. **Guardar nave / Cargar nave** usa el guardado aislado del Playground |
-| Prueba de vuelo y pulso | **Pilotar**, **F2** para telemetría y **G** para disparar. El blanco está a la izquierda de las balizas, a unos 7 m de altura. **Impacto 25** prueba el escudo |
+| Prueba de vuelo y pulso | **Pilotar**, **F2** para telemetría. Vuela en un rumbo mientras apuntas en otro y dispara con **G** o **clic izquierdo**. Prueba apuntar al blanco desde arriba para abrir la compuerta inferior. El blanco está a la izquierda de las balizas, a unos 7 m de altura. **Impacto 25** prueba el escudo |
 
-**Flujo rápido:** recoge mineral, escáner y botiquín. Abre la mochila con **Tab**, mueve y rota el escáner, y equípalo desde su menú. Guarda el mineral con **Almacenar**, pasa al baúl y usa **Recuperar**.
-En **Combate**, prueba disparar al moverte y saltar, y luego usa un botiquín; usa **F1 → Estación actual** para repetir.
+**Flujo rápido:** recoge mineral y un botiquín. Abre la mochila con **Tab**, mueve un recurso y guarda el mineral con **Almacenar**. Pasa al baúl y usa **Recuperar**.
+En **Combate**, prueba disparar al moverte y saltar; usa **F1 → Estación actual** para repetir.
 En **Animaciones**, abre el visor con **E**.
 
 El Playground usa al **Piloto Rebelde** a pie y el nuevo carguero en el Hangar. En

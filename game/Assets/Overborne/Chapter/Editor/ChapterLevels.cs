@@ -45,7 +45,6 @@ internal sealed partial class ChapterBuilder
         Supply(zone, "repuesto", "repair", 2, 14, 0);
         Supply(zone, "suministros", "medkit", 2, 17.5f, 0);
         Supply(zone, "recarga", "fuel", 2, 24.5f, .6f);
-        Supply(zone, "escáner", "scanner", 1, 32, .6f);
         Checkpoint(t, 39, 1.35f);
         Supply(zone, "circuitos", "electronics", 8, 44, 1.35f);
         Supply(zone, "calibración", "ore", 7, 56, 1.35f);
@@ -241,7 +240,6 @@ internal sealed partial class ChapterBuilder
             case "basalt": Model(visual, "Basalto", "Roca_Estratificada", Vector3.zero, .78f); break;
             case "crystal": Model(visual, "Cristales", "Cristales_Voxel", Vector3.zero, .94f); break;
             case "medkit":
-            case "scanner":
                 Instance(Load<GameObject>($"Gameplay/Content/Inventario/{resource.nombre}.prefab"), visual, resource.nombre, Vector3.zero);
                 break;
             default:

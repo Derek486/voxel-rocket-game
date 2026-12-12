@@ -27,7 +27,6 @@ public sealed class Backpack
 
     readonly List<Stack> stacks = new();
     readonly Dictionary<string, int> pickups = new();
-    string equipped;
 
     public Backpack(BackpackCatalog catalog) => Catalog = catalog;
     public BackpackCatalog Catalog { get; }
@@ -35,7 +34,6 @@ public sealed class Backpack
     public BackpackCatalog.Upgrade Layout => Catalog.Get(Tier);
     public IReadOnlyList<Stack> Stacks => stacks;
     public int UsedCells => stacks.Sum(stack => stack.Size.x * stack.Size.y);
-    public Stack Equipped => Find(equipped);
     public event Action Changed;
     public event Action Restored;
 
@@ -78,7 +76,7 @@ public sealed class Backpack
 
     int AddWithoutNotification(ResourceDefinition item, int amount)
     {
-        if (item == null || item.IsRetiredWeapon || amount <= 0) return 0;
+        if (item == null || item.IsRetired || amount <= 0) return 0;
         int remaining = amount;
         foreach (var stack in stacks)
         {
@@ -120,7 +118,7 @@ public sealed class Backpack
 
     Backpack Copy()
     {
-        var staged = new Backpack(Catalog) { Tier = Tier, equipped = equipped };
+        var staged = new Backpack(Catalog) { Tier = Tier };
         foreach (var pickup in pickups) staged.pickups.Add(pickup.Key, pickup.Value);
         foreach (var stack in stacks)
             staged.stacks.Add(new Stack(stack.Item, stack.Amount, stack.Position, stack.Rotated, stack.Id));
@@ -154,7 +152,6 @@ public sealed class Backpack
         stack.Amount -= amount;
         if (stack.Amount != 0) return;
         stacks.Remove(stack);
-        if (equipped == stack.Id) equipped = null;
     }
 
     public int Store(ResourceInventory cargo, Stack stack, int amount)
@@ -180,13 +177,13 @@ public sealed class Backpack
         return moved;
     }
 
-    public int DepositMaterials(ResourceInventory cargo)
+    public int DepositResources(ResourceInventory cargo)
     {
         int total = 0;
         for (int index = stacks.Count - 1; index >= 0; index--)
         {
             var stack = stacks[index];
-            if (!stack.Item.QuickDeposit) continue;
+            if (stack.Item.IsConsumable) continue;
             int moved = cargo.Fittable(stack.Item, stack.Amount);
             if (moved == 0) continue;
             cargo.Store(stack.Item, cargo.Count(stack.Item) + moved);
@@ -199,21 +196,12 @@ public sealed class Backpack
         return total;
     }
 
-    public bool Equip(Stack stack)
-    {
-        if (!stacks.Contains(stack) || !stack.Item.IsEquipment) return false;
-        equipped = equipped == stack.Id ? null : stack.Id;
-        NotifyChanged();
-        return true;
-    }
-
     internal void SetTier(int tier) => Tier = tier;
     internal void NotifyChanged() => Changed?.Invoke();
 
     public void Clear(bool resetTier = false)
     {
         stacks.Clear();
-        equipped = null;
         if (resetTier) Tier = 1;
         NotifyChanged();
     }
@@ -221,7 +209,6 @@ public sealed class Backpack
     internal BackpackSaveData Snapshot(int tier) => new()
     {
         Tier = tier,
-        Equipped = equipped,
         Stacks = stacks.Select(stack => new BackpackSaveData.Entry
         {
             Id = stack.Id, Item = stack.Item.id, Amount = stack.Amount, Position = stack.Position, Rotated = stack.Rotated
@@ -238,14 +225,13 @@ public sealed class Backpack
         loaded.Tier = data.Tier;
         foreach (var saved in data.Stacks)
         {
-            if (ResourceDefinition.IsRetiredWeaponId(saved.Item)) continue;
+            if (ResourceDefinition.IsRetiredId(saved.Item)) continue;
             var item = Array.Find(definitions, definition => definition.id == saved.Item);
             if (item == null || saved.Amount < 1 || saved.Amount > item.StackLimit || string.IsNullOrEmpty(saved.Id) ||
                 loaded.Find(saved.Id) != null || !loaded.CanPlace(item, saved.Position, saved.Rotated))
                 throw new InvalidDataException($"Objeto de mochila inválido: {saved.Item}");
             loaded.stacks.Add(new Stack(item, saved.Amount, saved.Position, saved.Rotated, saved.Id));
         }
-        if (loaded.Find(data.Equipped)?.Item.IsEquipment == true) loaded.equipped = data.Equipped;
         if (data.Pickups != null)
             foreach (var pickup in data.Pickups)
                 if (string.IsNullOrEmpty(pickup.Id) || pickup.Remaining < 0 || !loaded.pickups.TryAdd(pickup.Id, pickup.Remaining))
@@ -258,7 +244,6 @@ public sealed class Backpack
         Tier = loaded.Tier;
         stacks.Clear();
         stacks.AddRange(loaded.stacks);
-        equipped = loaded.equipped;
         pickups.Clear();
         foreach (var pickup in loaded.pickups) pickups.Add(pickup.Key, pickup.Value);
     }

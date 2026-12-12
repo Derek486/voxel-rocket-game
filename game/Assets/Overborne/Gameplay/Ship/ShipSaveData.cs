@@ -34,7 +34,6 @@ public sealed class CrewCombatSaveData
 public sealed class BackpackSaveData
 {
     public int Tier;
-    public string Equipped;
     public Entry[] Stacks;
     public Pickup[] Pickups;
 

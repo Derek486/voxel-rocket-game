@@ -243,7 +243,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
         if (!burst || !enemy.Actor.Alive) return;
         impactTestEnemy = enemy;
         burstUntil = Time.time + 4;
-        nextTestImpact = Time.time + 1 / Mathf.Max(.01f, crew.Weapon.Stats.FireRate);
+        nextTestImpact = Time.time + crew.Weapon.Stats.ShotInterval;
     }
 
     void UpdateImpactTest()
@@ -256,7 +256,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
         }
         if (Time.timeScale <= 0 || Time.time < nextTestImpact) return;
         ApplyTestImpact(impactTestEnemy);
-        nextTestImpact = Time.time + 1 / Mathf.Max(.01f, crew.Weapon.Stats.FireRate);
+        nextTestImpact = Time.time + crew.Weapon.Stats.ShotInterval;
     }
 
     void ApplyTestImpact(GroundEnemy enemy)
@@ -446,7 +446,7 @@ public sealed class PlaygroundDebug : MonoBehaviour
         void VisitEngineering(bool bel)
         {
             if (!merchant.CanService(systems)) ResetShip();
-            if (!crew.Actor.Alive || crew.Actor.Healing) crew.Actor.Heal();
+            if (!crew.Actor.Alive) crew.Actor.Heal();
             crew.ReturnToFoot(merchant.transform.position + new Vector3(0, -.78f, -1.35f), merchant.transform.rotation);
             ToggleTools(false);
             Physics.SyncTransforms();

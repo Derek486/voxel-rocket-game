@@ -6,6 +6,8 @@ using UnityEngine.SceneManagement;
 [RequireComponent(typeof(GroundActor))]
 public sealed class GroundWeapon : MonoBehaviour
 {
+    internal enum AimFeedback { Neutral, Enemy, Blocked }
+
     static readonly ProjectileStyle PlayerMeleeImpact = new()
     {
         Color = new Color(.25f, .98f, 1), Emission = 1.6f, Pitch = 1, ImpactScale = 1
@@ -33,12 +35,12 @@ public sealed class GroundWeapon : MonoBehaviour
     public Vector3 Origin => transform.position + Vector3.up * originHeight;
     public bool Ready => Time.time >= readyAt;
     internal float CooldownRemaining => Mathf.Max(0, readyAt - Time.time);
-    internal float HitMarkerUntil { get; private set; }
     internal float BaseCooldown => cooldown;
     internal float BaseMeleeReach => meleeReach;
     internal float BaseDamage(bool ranged) => ranged ? rangedDamage : meleeDamage;
     internal float BaseProjectileSpeed => projectile != null ? projectile.BaseSpeed : 0;
     public event Action TierChanged;
+    internal event Action<bool> PistolImpactConfirmed;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     public float DebugCooldown => CooldownRemaining;
     public Vector3 LastMeleeOrigin { get; private set; }
@@ -78,19 +80,44 @@ public sealed class GroundWeapon : MonoBehaviour
     public bool FirePistol(Vector3 point)
     {
         if (!actor.Alive || actor.Healing || !Ready || projectile == null || balance == null) return false;
+        var (muzzle, direction) = PistolTrajectory(point);
+        var upgrade = balance.Weapon(Tier);
+        var stats = upgrade.Stats;
+        readyAt = Time.time + stats.ShotInterval;
+        var flight = new ProjectileDefinition(stats.Damage, stats.ProjectileSpeed,
+            balance.PlayerProjectileLifetime, actor.Faction, upgrade.Pulse, true);
+        ShootFromMuzzle(muzzle, direction, flight);
+        pistol?.Flash();
+        return true;
+    }
+
+    internal AimFeedback AssessPistolAim(Vector3 point, Collider aimedCollider)
+    {
+        if (projectile == null || balance == null) return AimFeedback.Neutral;
+        var (muzzle, direction) = PistolTrajectory(point);
+        var upgrade = balance.Weapon(Tier);
+        float radius = projectile.BaseRadius * upgrade.Pulse.Size;
+        float distance = Mathf.Min(Vector3.Distance(muzzle, point),
+            upgrade.Stats.ProjectileSpeed * balance.PlayerProjectileLifetime);
+        if (!TryBarrelContact(muzzle, radius, actor.Faction, out var contact) &&
+            !TryProjectileContact(muzzle, direction, radius, distance, actor.Faction, out contact))
+            return AimFeedback.Neutral;
+
+        var aimedActor = aimedCollider != null ? aimedCollider.GetComponentInParent<GroundActor>() : null;
+        if (aimedActor != null && aimedActor.Alive && aimedActor.Faction != actor.Faction &&
+            contact.collider.GetComponentInParent<GroundActor>() == aimedActor)
+            return AimFeedback.Enemy;
+        return contact.collider == aimedCollider ? AimFeedback.Neutral : AimFeedback.Blocked;
+    }
+
+    (Vector3 muzzle, Vector3 direction) PistolTrajectory(Vector3 point)
+    {
         pistol?.AlignBarrel(point, transform);
         Vector3 muzzle = pistol != null ? pistol.Muzzle : Origin;
         Vector3 direction = point - muzzle;
         if (direction.sqrMagnitude < .0001f)
             direction = pistol != null ? pistol.Forward : transform.forward;
-        var upgrade = balance.Weapon(Tier);
-        var stats = upgrade.Stats;
-        readyAt = Time.time + 1 / Mathf.Max(.01f, stats.FireRate);
-        var flight = new ProjectileDefinition(stats.Damage, stats.ProjectileSpeed,
-            balance.PlayerProjectileLifetime, actor.Faction, upgrade.Pulse, true);
-        ShootFromMuzzle(muzzle, direction.normalized, flight);
-        pistol?.Flash();
-        return true;
+        return (muzzle, direction.normalized);
     }
 
     internal void StartEnemyCooldown(float duration) => readyAt = Time.time + duration;
@@ -142,7 +169,7 @@ public sealed class GroundWeapon : MonoBehaviour
             (Origin - contact.point).sqrMagnitude > reach * reach) return;
         var victim = contact.collider.GetComponentInParent<GroundActor>();
         var key = victim != null ? victim.GetComponent<CharacterController>() : contact.collider;
-        if (struck == null || struck.Add(key)) Hit(contact, attack, actor.Faction == 0);
+        if (struck == null || struck.Add(key)) Hit(contact.collider, contact.point, contact.normal, attack);
     }
 
     internal ProjectileStyle EnemyStyle(float damage) => balance != null ? balance.EnemyPulse(damage) :
@@ -159,9 +186,11 @@ public sealed class GroundWeapon : MonoBehaviour
     void ShootFromMuzzle(Vector3 muzzle, Vector3 direction, ProjectileDefinition flight)
     {
         PlayShot(flight);
-        Vector3 barrel = muzzle - Origin;
-        if (barrel.sqrMagnitude > .0001f && ProjectileHits(Origin, barrel.normalized,
-            projectile.BaseRadius * flight.Style.Size, barrel.magnitude, flight)) return;
+        if (TryBarrelContact(muzzle, projectile.BaseRadius * flight.Style.Size, flight.Faction, out var contact))
+        {
+            Hit(contact.collider, contact.point, contact.normal, flight);
+            return;
+        }
 
         var rotation = Quaternion.LookRotation(direction);
         GroundProjectile bolt = pool.Count > 0 ? pool.Pop() : Instantiate(projectile);
@@ -175,6 +204,22 @@ public sealed class GroundWeapon : MonoBehaviour
     void PlayShot(ProjectileDefinition flight) => Play(flight.Style.Shot != null ? flight.Style.Shot : shot, flight.Style.Pitch);
 
     internal bool ProjectileHits(Vector3 origin, Vector3 direction, float radius, float distance, ProjectileDefinition flight)
+    {
+        if (!TryProjectileContact(origin, direction, radius, distance, flight.Faction, out var contact)) return false;
+        Hit(contact.collider, contact.point, contact.normal, flight);
+        return true;
+    }
+
+    bool TryBarrelContact(Vector3 muzzle, float radius, int faction, out (Collider collider, Vector3 point, Vector3 normal) contact)
+    {
+        Vector3 barrel = muzzle - Origin;
+        contact = default;
+        return barrel.sqrMagnitude > .0001f &&
+            TryProjectileContact(Origin, barrel.normalized, radius, barrel.magnitude, faction, out contact);
+    }
+
+    bool TryProjectileContact(Vector3 origin, Vector3 direction, float radius, float distance, int faction,
+        out (Collider collider, Vector3 point, Vector3 normal) contact)
     {
         // Sweeps miss colliders that already overlap their origin, e.g. a gun pressed against cover.
         var colliders = overlapBuffer;
@@ -191,16 +236,16 @@ public sealed class GroundWeapon : MonoBehaviour
             if (candidate.transform.IsChildOf(transform)) continue;
             var other = candidate.GetComponentInParent<GroundActor>();
             if (other == null) { overlap = candidate; break; }
-            if (other.Alive && other.Faction != flight.Faction) overlap = candidate;
+            if (other.Alive && other.Faction != faction) overlap = candidate;
         }
         if (overlap != null)
         {
-            Hit(overlap, origin, -direction, flight);
+            contact = (overlap, origin, -direction);
             return true;
         }
-        if (!Trace(origin, direction, radius, distance, out var contact, flight.Faction)) return false;
-        Hit(contact, flight);
-        return true;
+        bool hit = Trace(origin, direction, radius, distance, out var sweep, faction);
+        contact = (sweep.collider, sweep.point, sweep.normal);
+        return hit;
     }
 
     internal bool Trace(Vector3 origin, Vector3 direction, float radius, float distance, out RaycastHit contact,
@@ -232,13 +277,11 @@ public sealed class GroundWeapon : MonoBehaviour
         return contact.collider != null;
     }
 
-    void Hit(RaycastHit contact, ProjectileDefinition flight, bool meleeMarker = false) =>
-        Hit(contact.collider, contact.point, contact.normal, flight, meleeMarker);
-
-    void Hit(Collider collider, Vector3 point, Vector3 normal, ProjectileDefinition flight, bool meleeMarker = false)
+    void Hit(Collider collider, Vector3 point, Vector3 normal, ProjectileDefinition flight)
     {
-        bool damaged = DamageSystem.Apply(collider.GetComponentInParent<GroundActor>(), flight.Damage, flight.Faction, flight.PoiseDamageMultiplier);
-        if (damaged && (flight.PlayerPulse || meleeMarker)) HitMarkerUntil = Time.unscaledTime + .16f;
+        var (damaged, stunned) = DamageSystem.ApplyImpact(collider.GetComponentInParent<GroundActor>(),
+            flight.Damage, flight.Faction, flight.PoiseDamageMultiplier);
+        if (flight.PlayerPulse && (damaged || stunned)) PistolImpactConfirmed?.Invoke(stunned);
         PlayImpact(point, normal, flight.Style);
         LandProjectile(point + normal * .08f, flight);
     }
@@ -356,7 +399,6 @@ public sealed class GroundWeapon : MonoBehaviour
     {
         readyAt = meleeReadyAt = 0;
         ResetPistolPose();
-        HitMarkerUntil = 0;
         ClearAreas();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         LastMeleeUntil = 0;

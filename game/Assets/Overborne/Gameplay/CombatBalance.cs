@@ -19,10 +19,11 @@ public readonly struct PlayerStats
 public struct WeaponStats
 {
     [Min(1)] public int Damage;
-    [Min(.01f)] public float FireRate, ProjectileSpeed;
+    [Range(.6f, 1.2f)] public float ShotInterval;
+    [Min(.01f)] public float ProjectileSpeed;
 
     public override string ToString() =>
-        $"{Damage} daño · {FireRate:0.##} disp/s · {ProjectileSpeed:0.##} m/s";
+        $"{Damage} daño · {ShotInterval:0.##} s entre disparos · {ProjectileSpeed:0.##} m/s";
 }
 
 [Serializable]
