@@ -248,19 +248,20 @@ internal sealed class PlaygroundFactory
         byName["Idle"].SampleAnimation(rig.gameObject, 0);
     }
 
-    internal GameObject InstantiateModel(string name, Transform parent, string visualName)
+    internal GameObject InstantiateModel(string name, Transform parent, string visualName, bool reuseMaterials = false)
     {
         var model = Instance(Load<GameObject>($"DeveloperPlayground/Modelos/{name}.fbx"), parent, visualName, Vector3.zero);
         foreach (var renderer in model.GetComponentsInChildren<Renderer>())
-            renderer.sharedMaterials = renderer.sharedMaterials.Select(material => VoxelMaterial(name, material.name)).ToArray();
+            renderer.sharedMaterials = renderer.sharedMaterials.Select(material => VoxelMaterial(name, material.name, reuseMaterials)).ToArray();
         return model;
     }
 
-    Material VoxelMaterial(string model, string sourceName)
+    Material VoxelMaterial(string model, string sourceName, bool reuseMaterials)
     {
         string key = model == "Cohete_Expedicion" ? "Expedición_" + sourceName
             : model == "Piloto_Rebelde" ? "Piloto_Rebelde" : sourceName;
         if (voxelMaterials.TryGetValue(key, out var existing)) return existing;
+        if (reuseMaterials) return Load<Material>($"DeveloperPlayground/Assets/MaterialesVoxel/{key}.mat");
         bool pilot = model == "Piloto_Rebelde", ship = model == "Cohete_Expedicion";
         string atlasName = pilot ? "Piloto_Atlas" : ship ? "Expedicion_Atlas" : "Penitent_Atlas";
         Texture2D Atlas(string id) => Load<Texture2D>($"DeveloperPlayground/Modelos/{id}.png");

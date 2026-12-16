@@ -365,7 +365,7 @@ public sealed class GroundWeapon : MonoBehaviour
         var clip = style.Hit != null ? style.Hit : hit;
         if (effect == null)
         {
-            if (clip != null) AudioSource.PlayClipAtPoint(clip, point, volume);
+            if (clip != null) AudioSource.PlayClipAtPoint(clip, point, volume * ChapterSound.EffectGain);
             return;
         }
         if (normal.sqrMagnitude <= .01f) normal = Vector3.up;
@@ -381,7 +381,7 @@ public sealed class GroundWeapon : MonoBehaviour
             var audio = burst.gameObject.AddComponent<AudioSource>();
             audio.spatialBlend = .9f;
             audio.pitch = style.Pitch;
-            audio.PlayOneShot(clip, volume);
+            audio.PlayOneShot(clip, volume * ChapterSound.EffectGain);
         }
     }
 
@@ -424,6 +424,6 @@ public sealed class GroundWeapon : MonoBehaviour
     {
         if (audioSource == null || clip == null) return;
         audioSource.pitch = pitch;
-        audioSource.PlayOneShot(clip);
+        audioSource.PlayOneShot(clip, ChapterSound.EffectGain);
     }
 }

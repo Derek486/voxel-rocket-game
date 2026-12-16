@@ -270,8 +270,30 @@ public sealed class PlaygroundDebug : MonoBehaviour
         if (impactTestEnemy == enemy) impactTestEnemy = null;
     }
 
+#if UNITY_EDITOR
+    internal static AsyncOperation LaunchScenario(int number)
+    {
+        UnityEditor.SessionState.SetInt(ChapterSession.PlaygroundKey, number);
+        return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(0);
+    }
+#endif
+
     void CreateTools()
     {
+#if UNITY_EDITOR
+        int scenario = 1;
+        Label(tools, "CAMPAÑA · PARTIDA DE PRUEBA AISLADA", true);
+        var chapter = Row(tools);
+        var level = Label(chapter, "01 / 12");
+        void Select(int step)
+        {
+            scenario = (scenario - 1 + step + 12) % 12 + 1;
+            level.text = $"{scenario:00} / 12";
+        }
+        Button(chapter, "‹", () => Select(-1), false);
+        Button(chapter, "›", () => Select(1), false);
+        Button(chapter, "Probar nivel", () => LaunchScenario(scenario));
+#endif
         Label(tools, "TELETRANSPORTE", true);
         Button(tools, "Puesto de inventario", () =>
         {

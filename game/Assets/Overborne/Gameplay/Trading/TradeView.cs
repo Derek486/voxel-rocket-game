@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 using static GameplayPanels;
 using static GroundInventoryView;
@@ -28,6 +29,7 @@ internal sealed class TradeView : IDisposable
         public readonly ResourceDefinition Item, IconSource;
         public readonly string Name, Description;
         public readonly int Price;
+        public bool Materials => Item != null && Kind is TradeKind.Fuel or TradeKind.Repair;
 
         public Offer(TradeKind kind, ResourceDefinition item, ResourceDefinition icon, string name, string description, int price)
         {
@@ -108,7 +110,16 @@ internal sealed class TradeView : IDisposable
             Render();
         }
         engineering.Update();
-        if (Time.frameCount != openedFrame) input.Read();
+        if (Time.frameCount == openedFrame) return;
+        if (Ship.Campaign && Keyboard.current is Keyboard keys)
+        {
+            if (keys.eKey.wasPressedThisFrame || keys.qKey.wasPressedThisFrame)
+            {
+                if (engineering.IsOpen) engineering.SelectTab(keys.eKey.wasPressedThisFrame ? 1 : 0);
+                return;
+            }
+        }
+        input.Read();
     }
 
     void UpdateEngineering(bool bel = false)
@@ -147,8 +158,17 @@ internal sealed class TradeView : IDisposable
     void AddService(TradeKind kind, string title, string description)
     {
         var service = merchant.Catalog.GetService(kind);
-        if (service?.Price > 0)
-            offers.Add(new Offer(kind, null, service.IconSource, title, description, service.Price));
+        if (!(service?.Price > 0)) return;
+        offers.Add(new Offer(kind, null, service.IconSource, title, description + " El último punto parcial cuesta una unidad.", service.Price));
+        if (!Ship.Campaign) return;
+        foreach (var item in Ship.Catalog.Resources)
+        {
+            float units = ShipSystems.ServiceUnits(kind, item);
+            if (units <= 0) continue;
+            string action = kind == TradeKind.Fuel ? "Repostar" : "Reparar";
+            offers.Add(new Offer(kind, item, item, $"{action} · {item.nombre}",
+                $"1 del baúl aporta hasta {units:0.#} puntos. El último material se consume entero.", 0));
+        }
     }
 
     int Available(Offer offer) => Ship.TradeAvailability(merchant, offer.Kind, offer.Item);
@@ -158,6 +178,7 @@ internal sealed class TradeView : IDisposable
         TradeKind.Buy => "Producto agotado.",
         TradeKind.Sell => "No tienes este objeto en la mochila.",
         _ when !merchant.CanService(Ship) => "La nave debe estar aterrizada en esta ubicación.",
+        _ when offer.Materials && Ship.Cargo.Count(offer.Item) == 0 => "Deposita el material en el baúl exterior.",
         TradeKind.Fuel => "El tanque está lleno.",
         _ => "La integridad está al máximo."
     };
@@ -171,7 +192,7 @@ internal sealed class TradeView : IDisposable
             int step = direction.x != 0 ? direction.x : -direction.y;
             quantity = (int)Math.Clamp((long)quantity + step, 1, Mathf.Max(1, available));
         }
-        else if (engineering.Navigate(direction)) return;
+        else if ((!Ship.Campaign || direction.x == 0) && engineering.Navigate(direction)) return;
         else if (direction.x != 0)
         {
             SelectTab(Mathf.Clamp(tab + direction.x, 0, merchant.HasEngineering ? EngineeringTab : 1));
@@ -236,6 +257,9 @@ internal sealed class TradeView : IDisposable
         Tab(tabs, "COMPRAR", 0);
         Tab(tabs, "VENDER", 1);
         if (merchant.HasEngineering) Tab(tabs, "INGENIERÍA", EngineeringTab);
+        if (Ship.Campaign)
+            TextLine(tabs, "A/D · Pestaña    Q/E · Nave/Bel    W/S · Elegir    R · Vista    Enter · Aceptar    Esc · Volver", 12, Text)
+                .style.alignSelf = Align.Center;
 
         if (tab == EngineeringTab)
         {
@@ -300,7 +324,7 @@ internal sealed class TradeView : IDisposable
             row.Add(icon);
             if (offer.IconSource != null) Icon(icon, offer.IconSource, size: 27);
             TextLine(row, offer.Name, 15, active ? Cyan : Text, active).style.flexGrow = 1;
-            TextLine(row, $"{offer.Price:N0}", 14, Text).style.width = 82;
+            TextLine(row, offer.Materials ? "Baúl" : $"{offer.Price:N0}", 14, Text).style.width = 82;
             TextLine(row, available == 0 && offer.Kind == TradeKind.Buy ? "Agotado" : $"{available:N0}", 14,
                 available > 0 ? Text : Orange).style.width = 84;
         }
@@ -346,16 +370,17 @@ internal sealed class TradeView : IDisposable
         popup.style.paddingTop = popup.style.paddingBottom = 13;
         Plate(popup, Ink, Cyan, 10, 2, true);
         shade.Add(popup);
-        TextLine(popup, $"{(selling ? "VENDER" : "COMPRAR")}  /  {offer.Price:N0} CR POR UNIDAD", 11, Cyan, true);
+        TextLine(popup, offer.Materials ? "SERVICIO  /  MATERIALES DEL BAÚL" :
+            $"{(selling ? "VENDER" : "COMPRAR")}  /  {offer.Price:N0} CR POR UNIDAD", 11, Cyan, true);
         TextLine(popup, offer.Name, 21, Text, true);
         Rule(popup);
         var counter = Row(popup);
         TextLine(counter, $"Cantidad   ‹  {quantity:N0}  ›", 19, Cyan, true).style.flexGrow = 1;
-        TextLine(counter, $"{(long)offer.Price * quantity:N0} CR", 23, Orange, true);
+        TextLine(counter, offer.Materials ? $"−{quantity} ud." : $"{(long)offer.Price * quantity:N0} CR", 23, Orange, true);
         if (notice != null) TextLine(popup, notice, 15, Orange).style.marginTop = 8;
         Rule(popup);
         TextLine(popup, "WASD / ↑↓←→ · Cantidad", 14, Muted);
-        TextLine(popup, "E / Enter · Confirmar     Esc · Cancelar", 14, Text);
+        TextLine(popup, "Enter · Confirmar     Esc · Cancelar", 14, Text);
     }
 
     public void Dispose()

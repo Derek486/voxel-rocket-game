@@ -226,7 +226,7 @@ public class NaveController : MonoBehaviour
 
         bool frenando = solicitudFreno > .05f;
         bool maniobra = intensidadDireccion > 0 && !frenando;
-        bool puedeDespegar = maniobra && direccion.y >= 0 && !combustibleAgotado && Aceleracion > 0;
+        bool puedeDespegar = maniobra && direccion.y >= 0 && (!combustibleAgotado || Emergencia) && Aceleracion > 0;
         if (Docking && SimularAtraque(dt)) return;
         if (Estado == NavigationState.Grounded && !EnSuelo) Estado = NavigationState.AutoStabilizing;
         if (!puedeDespegar && Estado != NavigationState.Grounded && tocoSuelo && rb.linearVelocity.y < .35f)
@@ -336,6 +336,8 @@ public class NaveController : MonoBehaviour
         ActualizarEmision(dt);
     }
 
+    private bool Emergencia => combustibleAgotado && sistemas != null && sistemas.Campaign && sistemas.Integrity > 0;
+
     private void Propulsar(Vector2 direccion, bool despegando, float dt)
     {
         estabilizando = false;
@@ -344,10 +346,16 @@ public class NaveController : MonoBehaviour
         float alineacion = Mathf.Max(0, Vector2.Dot(DireccionDeProa(AnguloActual), direccion));
         CorregirActitud(dt);
         ActualizarMotor(Aceleracion > 0 ? intensidadDireccion * alineacion * alineacion : 0, solicitaBoost, dt);
+        if (Emergencia)
+        {
+            boostMezcla = Boost01 = 0;
+            Throttle01 = intensidadDireccion * alineacion * alineacion;
+        }
         if (Throttle01 > 0)
         {
             float boostVelocidad = stats.BoostMultiplier > 0 ? stats.BoostMultiplier : ajustes.velocidadBoost;
             float velocidad = VelocidadMaxima(direccion) * Mathf.Lerp(1, boostVelocidad, boostMezcla);
+            if (Emergencia) velocidad *= .3f;
             float aceleracion = Aceleracion * Mathf.Lerp(1, ajustes.aceleracionBoost, boostMezcla);
             Vector2 actual = rb.linearVelocity;
             Vector2 siguiente = Vector2.MoveTowards(actual, direccion * velocidad, aceleracion * Throttle01 * dt);
@@ -356,9 +364,9 @@ public class NaveController : MonoBehaviour
         else if (combustibleAgotado || Aceleracion <= 0)
             Desacelerar(1, dt);
 
-        if (despegando && !combustibleAgotado) Estado = NavigationState.TakingOff;
+        if (despegando && (!combustibleAgotado || Emergencia)) Estado = NavigationState.TakingOff;
         else if (Throttle01 <= .01f || alineacion < .85f) Estado = NavigationState.Steering;
-        else Estado = solicitaBoost ? NavigationState.Boosting : NavigationState.Thrusting;
+        else Estado = solicitaBoost && !Emergencia ? NavigationState.Boosting : NavigationState.Thrusting;
     }
 
     private float VelocidadMaxima(Vector2 direccion)
@@ -591,6 +599,8 @@ public class NaveController : MonoBehaviour
     {
         posicionInicial = position;
         rotacionInicial = rotation;
+        // Actualizar también el ancla de cámara antes del primer paso de interpolación.
+        transform.SetPositionAndRotation(position, rotation);
         Reiniciar();
     }
 
@@ -707,7 +717,7 @@ public class NaveController : MonoBehaviour
         float inicio = Mathf.Clamp(inicioBucle, 0, fin - .02f);
         if (activo && audioSource.time >= fin) audioSource.time = inicio;
         float duracion = activo ? duracionFadeIn : duracionFadeOut;
-        audioSource.volume = Mathf.MoveTowards(audioSource.volume, activo ? Mathf.Min(1, volumenOriginal * (Throttle01 + Boost01 * .5f)) : 0,
+        audioSource.volume = Mathf.MoveTowards(audioSource.volume, activo ? Mathf.Min(1, volumenOriginal * (Throttle01 + Boost01 * .5f)) * ChapterSound.EffectGain : 0,
             volumenOriginal * Time.unscaledDeltaTime / Mathf.Max(.01f, duracion));
         audioSource.pitch = Mathf.Lerp(audioSource.pitch, .92f + .16f * Throttle01 + .22f * Boost01,
             1 - Mathf.Exp(-8f * Time.unscaledDeltaTime));

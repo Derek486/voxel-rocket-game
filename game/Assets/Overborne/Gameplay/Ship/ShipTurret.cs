@@ -114,7 +114,7 @@ internal sealed class ShipTurret
         muzzle = barrel.Muzzle.position;
         direction = barrel.Pivot.right;
         recoil = 1;
-        if (effects != null && module.Sound != null) effects.PlayOneShot(module.Sound);
+        if (effects != null && module.Sound != null) effects.PlayOneShot(module.Sound, ChapterSound.EffectGain);
     }
 
     static Quaternion Rotation(Vector2 direction) =>

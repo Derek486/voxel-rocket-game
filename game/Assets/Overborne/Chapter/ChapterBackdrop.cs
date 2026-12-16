@@ -30,12 +30,13 @@ public sealed class ChapterBackdrop : MonoBehaviour
     {
         reduced = quiet;
         bool intro = screen == ChapterSession.Screen.Intro;
-        bool ending = screen is ChapterSession.Screen.Outro or ChapterSession.Screen.End;
+        bool ending = screen == ChapterSession.Screen.End;
+        outcast.gameObject.SetActive(!ending);
         stars.gameObject.SetActive(!ending);
         beyond.gameObject.SetActive(ending);
         skyline.gameObject.SetActive(intro && t < 10);
         pursuers.gameObject.SetActive(intro && t < 11);
-        gateway.gameObject.SetActive(ending);
+        gateway.gameObject.SetActive(false);
         float drift = quiet ? 0 : Mathf.Sin(Time.unscaledTime * .34f);
         Vector3 shipPosition, focus;
         float scale, roll, thrust;
@@ -53,8 +54,8 @@ public sealed class ChapterBackdrop : MonoBehaviour
             {
                 float climb = t - 5.5f;
                 shipPosition = new(3 + climb * .7f, Mathf.Min(18, -2 + Mathf.Min(5, climb) * 2.9f + Mathf.Max(0, climb - 5) * 2), 0);
-                focus = shipPosition + new Vector3(-1.9f, 1.8f, 0);
-                scale = climb < 4 ? 7.2f : 9.6f;
+                focus = shipPosition + new Vector3(-1.9f, -.25f, 0);
+                scale = climb < 4 ? 8f : 9.6f;
                 roll = climb < 5 ? 31 : 13;
                 thrust = .79f;
             }
@@ -87,6 +88,14 @@ public sealed class ChapterBackdrop : MonoBehaviour
         Vector3 direction = new(0, .15f, -1);
         cameraView.transform.SetPositionAndRotation(transform.TransformPoint(focus) + direction * 24,
             Quaternion.LookRotation(-direction, Vector3.up));
+    }
+
+    internal void Frame(Vector3 focus, float size, float t)
+    {
+        var direction = new Vector3(0, .24f, -1);
+        cameraView.orthographicSize = size + (reduced ? 0 : .28f * Mathf.Exp(-t));
+        cameraView.transform.SetPositionAndRotation(focus + direction * 15, Quaternion.LookRotation(-direction));
+        rig.Snap();
     }
 
     internal void Follow(ChapterLocation next)

@@ -65,10 +65,39 @@ public sealed class CrewSession : MonoBehaviour
         Mode != TravelMode.Pilot && actor.Alive ? focused.Prompt(this) : null;
     internal string Notice => Time.unscaledTime < statusUntil ? status : null;
     public bool CanExplore => Mode == TravelMode.Foot && actor.Alive;
+    internal bool Passenger { get; set; }
+    internal bool BoardingLocked { get; set; }
+    internal bool FlightOnly { get; set; }
+    internal event Action<Transform> BeaconReached;
+    internal event Action<TravelMode> ModeChanged;
+    internal event Action Retried;
     public bool CanSetCheckpoint => CanExplore;
-    internal string HealKey => healAction.GetBindingDisplayString(0);
+    string healBinding, healKey;
+    internal string HealKey
+    {
+        get
+        {
+            var path = healAction.bindings[0].effectivePath;
+            if (healKey == null || healBinding != path)
+            {
+                healBinding = path;
+                healKey = healAction.GetBindingDisplayString(0);
+            }
+            return healKey;
+        }
+    }
     internal ResourceDefinition Medkit { get; private set; }
-    internal int MedkitCount => Inventory.Stacks.Where(stack => stack.Item.healingPerUnit > 0).Sum(stack => stack.Amount);
+    internal int MedkitCount
+    {
+        get
+        {
+            int count = 0;
+            var stacks = Inventory.Stacks;
+            for (int i = 0; i < stacks.Count; i++)
+                if (stacks[i].Item.healingPerUnit > 0) count += stacks[i].Amount;
+            return count;
+        }
+    }
 
     void Awake()
     {
@@ -164,7 +193,7 @@ public sealed class CrewSession : MonoBehaviour
             else inventoryView.ReadInput();
             return;
         }
-        if (healAction.WasPressedThisFrame()) QuickHeal();
+        if (!Passenger && healAction.WasPressedThisFrame()) QuickHeal();
         if (Mode == TravelMode.Pilot)
         {
             var flight = boarded.Ship;
@@ -175,7 +204,7 @@ public sealed class CrewSession : MonoBehaviour
                 Notify(message);
             }
             if (flight.Docking) return;
-            if (interactAction.WasPressedThisFrame())
+            if (!FlightOnly && interactAction.WasPressedThisFrame())
             {
                 if (boarded.Parked) Disembark();
                 else if (!flight.TryDock()) Notify("Acércate al atraque y reduce la velocidad.");
@@ -184,11 +213,12 @@ public sealed class CrewSession : MonoBehaviour
             return;
         }
         if (actor.Healing) { KeepFeetOnGround(); return; }
-        if (key?.tabKey.wasPressedThisFrame == true) { OpenPersonal(); return; }
+        if (!Passenger && (key?.tabKey.wasPressedThisFrame == true ||
+            HomeShip.Campaign && key?.iKey.wasPressedThisFrame == true)) { OpenPersonal(); return; }
 
         Vector2 movement = moveAction.ReadValue<Vector2>();
         moveDirection = new Vector3(movement.x, 0, movement.y);
-        combatInput = !panels.HasOpenWindow && ReadAimCursor(Mouse.current);
+        combatInput = !Passenger && !panels.HasOpenWindow && ReadAimCursor(Mouse.current);
         if (combatInput && aimAction.IsPressed()) actor.EndGesture("Golpe");
         actor.Move(moveDirection, key?.shiftKey.isPressed == true, key?.spaceKey.wasPressedThisFrame == true,
             Vector3.zero, Time.deltaTime);
@@ -210,7 +240,7 @@ public sealed class CrewSession : MonoBehaviour
     internal bool TryBindHeal(KeyControl control)
     {
         // Keep movement, menu, flight, and emergency actions reachable even after rebinding.
-        if (control.keyCode is Key.W or Key.A or Key.S or Key.D or Key.E or Key.F or Key.G or Key.M or
+        if (control.keyCode is Key.W or Key.A or Key.S or Key.D or Key.E or Key.F or Key.G or Key.M or Key.I or Key.Q or
             Key.R or Key.T or Key.C or Key.J or Key.Space or Key.Tab or Key.Enter or Key.NumpadEnter or
             Key.LeftArrow or Key.RightArrow or Key.UpArrow or Key.DownArrow or Key.LeftShift or Key.RightShift or
             Key.LeftAlt or Key.RightAlt or Key.LeftCtrl or Key.RightCtrl or Key.LeftMeta or Key.RightMeta or
@@ -224,7 +254,7 @@ public sealed class CrewSession : MonoBehaviour
 
     internal bool QuickHeal()
     {
-        if (InputBlocked || !actor.Alive || actor.Healing || ScreenMode != InventoryScreen.Closed) return false;
+        if (Passenger || InputBlocked || !actor.Alive || actor.Healing || ScreenMode != InventoryScreen.Closed) return false;
         if (actor.Health >= actor.MaxHealth) { Notify("Vida al máximo."); return false; }
         var stack = Inventory.Stacks.FirstOrDefault(entry => entry.Item.healingPerUnit > 0);
         if (stack == null) { Notify("Sin botiquines en la mochila."); return false; }
@@ -261,14 +291,16 @@ public sealed class CrewSession : MonoBehaviour
     {
         var eye = transform.position + Vector3.up * .85f;
         var delta = interaction.transform.position - eye;
+        // La consulta también puede tocar la cápsula de Bel tras cambiar de zona.
+        // Trace descarta al propio actor y busca el primer obstáculo real.
         return delta.sqrMagnitude <= 3.3f &&
-            (!Physics.Raycast(eye, delta.normalized, out var hit, delta.magnitude, ~0, QueryTriggerInteraction.Ignore) ||
+            (!weapon.Trace(eye, delta.normalized, 0, delta.magnitude, out var hit) ||
              hit.collider.GetComponentInParent<WorldInteraction>() == interaction);
     }
 
     public void Board(ShipBoarding ship)
     {
-        if (Mode != TravelMode.Foot || !actor.Alive || !ship.Parked) return;
+        if (BoardingLocked || Passenger || InputBlocked || Mode != TravelMode.Foot || !actor.Alive || !ship.Parked) return;
         boarded = ship;
         TakeControls(ship);
         ship.AnimateBoarding();
@@ -284,11 +316,12 @@ public sealed class CrewSession : MonoBehaviour
         actor.SetOnFoot(false);
         cameraRig.SetTarget(ship.Ship.transform, sideView: true);
         CloseInventory();
+        ModeChanged?.Invoke(Mode);
     }
 
     public bool Disembark()
     {
-        if (actor.Healing) return false;
+        if (FlightOnly || actor.Healing) return false;
         if (boarded == null || !boarded.TryExit(actor, out Vector3 position))
         {
             Notify("La nave debe estar estable y el punto de salida libre");
@@ -305,7 +338,7 @@ public sealed class CrewSession : MonoBehaviour
 
     public void OpenPersonal()
     {
-        if (CanExplore && !InputBlocked && ScreenMode == InventoryScreen.Closed) SetScreen(InventoryScreen.Personal);
+        if (!Passenger && CanExplore && !InputBlocked && ScreenMode == InventoryScreen.Closed) SetScreen(InventoryScreen.Personal);
     }
 
     public void OpenCargo(CargoHatch hatch)
@@ -399,6 +432,7 @@ public sealed class CrewSession : MonoBehaviour
         if (blocked)
         {
             chapterNotice = null;
+            recoveryAvailable = false;
             SetCrosshairVisible(false);
         }
         cameraRig.BlockManualInput = blocked || ScreenMode != InventoryScreen.Closed;
@@ -407,6 +441,7 @@ public sealed class CrewSession : MonoBehaviour
 
     internal void ArriveAt(Transform exteriorSpawn, ShipBoarding ship)
     {
+        statusUntil = 0;
         spawn = exteriorSpawn;
         ClearCheckpoint();
         if (!actor.Alive) Respawn();
@@ -416,7 +451,9 @@ public sealed class CrewSession : MonoBehaviour
 
     public void SetCheckpoint(Transform point)
     {
+        if (checkpoint == point) return;
         checkpoint = point;
+        BeaconReached?.Invoke(point);
         Notify("Punto de retorno registrado");
     }
 
@@ -433,6 +470,7 @@ public sealed class CrewSession : MonoBehaviour
         actor.Heal();
         if (weapon != null) weapon.ResetWeapon();
         ReturnToFoot(point.position, point.rotation);
+        Retried?.Invoke();
     }
 
     public void ReturnToFoot(Vector3 position, Quaternion rotation)
@@ -444,6 +482,7 @@ public sealed class CrewSession : MonoBehaviour
         boarded = null;
         actor.SetOnFoot(true);
         Place(position, rotation);
+        ModeChanged?.Invoke(Mode);
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -472,11 +511,16 @@ public sealed class CrewSession : MonoBehaviour
         inventoryView?.ShowMessage(message);
     }
 
-    internal void SetChapterNotice(string message) => chapterNotice = message;
+    bool recoveryAvailable;
+    internal void SetChapterNotice(string message, bool canRecover = false)
+    {
+        chapterNotice = message;
+        recoveryAvailable = canRecover;
+    }
 
     void LateUpdate()
     {
-        hud?.Update(!InputBlocked && ScreenMode == InventoryScreen.Closed, chapterNotice);
+        hud?.Update(!Passenger && !InputBlocked && ScreenMode == InventoryScreen.Closed, chapterNotice, recoveryAvailable);
         if (Mode == TravelMode.Pilot)
         {
             SetCrosshairVisible(false);
@@ -556,6 +600,7 @@ public sealed class CrewSession : MonoBehaviour
 
     void OnDestroy()
     {
+        if (actor != null) actor.Died -= CloseInventory;
         if (weapon != null) weapon.PistolImpactConfirmed -= ConfirmPistolImpact;
         if (Inventory != null)
         {

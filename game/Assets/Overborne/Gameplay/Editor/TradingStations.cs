@@ -21,6 +21,20 @@ internal static class TradingStations
         Terminal(location, new Vector3(4, .85f, -4), "Vesper", steel, trim, cyan, orange,
             new Bounds(new Vector3(25, 2, 4), new Vector3(86, 9, 10)));
 
+    internal static void Ader(Transform location, Material steel, Material trim, Material cyan, Material orange)
+    {
+        string path = Root + "/" + Catalogs + "Ader.asset";
+        if (!AssetDatabase.LoadAssetAtPath<MerchantCatalog>(path))
+        {
+            var station = Object.Instantiate(Load<MerchantCatalog>(Catalogs + "Vesper.asset"));
+            Set(station, "id", "ader-mantenimiento");
+            Set(station, "displayName", "Ader · Mantenimiento");
+            Save(station, path);
+        }
+        Terminal(location, new Vector3(4, .85f, -4), "Ader", steel, trim, cyan, orange,
+            new Bounds(new Vector3(-8, 2, 4), new Vector3(18, 9, 10)));
+    }
+
     internal static void Playground(Transform hangar, Material steel, Material trim, Material cyan, Material orange) =>
         Terminal(hangar, new Vector3(-3.9f, .85f, -6.5f), "Playground", steel, trim, cyan, orange,
             new Bounds(new Vector3(3.9f, 2, 2.6f), new Vector3(17, 8, 9)));
@@ -31,7 +45,7 @@ internal static class TradingStations
         Trigger(root, new Vector3(1.2f, 1.65f, 1.2f));
         var pivot = Group(root, "Androide de salvamento", Vector3.down * .85f);
         pivot.localRotation = Quaternion.Euler(0, 165, 0);
-        var rig = new PlaygroundFactory().InstantiateModel("Penitent_Censer", pivot, "Rig voxel");
+        var rig = new PlaygroundFactory().InstantiateModel("Penitent_Censer", pivot, "Rig voxel", reuseMaterials: true);
         var animation = rig.GetComponent<Animation>();
         if (animation != null) animation.playAutomatically = false;
         foreach (var clip in AnimationUtility.GetAnimationClips(rig))

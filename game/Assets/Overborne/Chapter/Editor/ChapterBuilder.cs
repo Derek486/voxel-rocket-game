@@ -20,26 +20,32 @@ internal sealed partial class ChapterBuilder
     static readonly Color[] Skies =
     {
         new(.20f,.43f,.69f), new(.23f,.48f,.62f), new(.49f,.35f,.63f), new(.62f,.29f,.25f),
-        new(.55f,.35f,.26f), new(.26f,.63f,.59f), new(.38f,.26f,.58f)
+        new(.55f,.35f,.26f), new(.26f,.63f,.59f), new(.38f,.26f,.58f),
+        new(.85f,.47f,.27f), new(.64f,.23f,.18f), new(.48f,.19f,.65f),
+        new(.14f,.37f,.66f), new(.26f,.55f,.63f)
     };
     Material deck, trim, steel, ivory, rust, amber, cyan, emerald, violet, basalt, ash;
     Dictionary<string, ResourceDefinition> resources;
     ChapterSession session;
 
-    [MenuItem("Overborne/Capítulo I/Regenerar escena de campaña")]
+    [MenuItem("Overborne/Campaña/Regenerar escena")]
     public static void Build()
     {
         if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         new ChapterBuilder().BuildScene();
     }
 
-    [MenuItem("Overborne/Capítulo I/Abrir")]
+    [MenuItem("Overborne/Campaña/Abrir")]
     static void Open()
     {
         if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(ScenePath);
     }
 
-    void BuildScene()
+    internal static void VesperSlice() => new ChapterBuilder().BuildScene(true);
+
+    partial void Populate(ref ChapterLocation[] nodes);
+
+    void BuildScene(bool slice = false)
     {
         Directory.CreateDirectory(ArtPath);
         AssetDatabase.Refresh();
@@ -71,38 +77,17 @@ internal sealed partial class ChapterBuilder
             Cyan = cyan, Lime = emerald, Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf") };
         var catalog = Load<ShipUpgradeCatalog>("Gameplay/Content/Nave/Catalogo.asset");
         resources = catalog.Resources.ToDictionary(resource => resource.id);
-        session = Group(null, "Capítulo I · Estado y navegación", Vector3.zero).gameObject.AddComponent<ChapterSession>();
-        var locations = new[]
-        {
-            Location(0, "orbita", "Órbita terrestre", new(.48f,.84f), new(-12,8,0),
-                "PILOTO · Ya no nos siguen. Tengo que encontrar un puerto.",
-                "Las balizas de la vieja red aún devuelven el eco de la Tierra."),
-            Location(1, "vesper", "Estación Vesper", new(.25f,.65f), new(-4,8,0),
-                "VESPER · Puerto automático. Turno de atraque: 9.104 días de demora.",
-                "Cruza la galería de carga. El transmisor sigue encendido al otro lado."),
-            Location(2, "kael", "Cinturón de Kael", new(.71f,.64f), new(-13,8,0),
-                "PILOTO · Un dique minero entre los fragmentos. Aún hay mineral en las vetas.",
-                "Revisa el dique inferior y el refugio de prospección al otro lado del corte."),
-            Location(3, "neral", "Neral", new(.18f,.37f), new(-4,8,0),
-                "PILOTO · Las luces se mueven con el viento… No, caminan.",
-                "Asciende hasta el observatorio a través de las terrazas. Silencia la patrulla."),
-            Location(4, "k17", "Sector K-17", new(.48f,.42f), new(-4,8,0),
-                "SISTEMA · K-17. Evacuación registrada. Cuadrilla de cierre: sin confirmar.",
-                "Sigue los conductos de emergencia hasta la sala de registros."),
-            Location(5, "eryon", "Eryon", new(.79f,.36f), new(-4,8,0),
-                "PILOTO · Esas estructuras son más antiguas que cualquier señal humana.",
-                "Cruza los emisores entre pulsos y alcanza el archivo al otro lado del santuario."),
-            Location(6, "nox", "Umbral de Nox", new(.46f,.19f), new(-4,8,0),
-                "OUTCAST · Transmisión aceptada. Algo se está preparando para recibirnos.",
-                "Cruza el puente roto. Abre el Umbral cuando ya no queden centinelas.")
-        };
-        Orbit(locations[0]);
-        Vesper(locations[1]);
-        Kael(locations[2]);
-        Neral(locations[3]);
-        K17(locations[4]);
-        Eryon(locations[5]);
-        Nox(locations[6]);
+        session = Group(null, "Overborne · Estado y navegación", Vector3.zero).gameObject.AddComponent<ChapterSession>();
+        var vesper = Location(1, "vesper", "Vesper", new(.49f,.79f), new(-4,4,0),
+            "VESPER · Puerto libre. Las luces cian marcan el atraque. Frena y pulsa E.",
+            "Visita la galería comunitaria y conecta el receptor al final del muelle.");
+        Vesper(vesper);
+        var kael = Location(2, "kael", "Restos de Kael", new(.74f,.75f), new(-13,8,0),
+            "KAEL · Evita los restos. Puedes fracturar la veta con un pulso.",
+            "Recupera los registros del dique minero.");
+        Kael(kael);
+        var locations = new[] { vesper, kael };
+        if (!slice) Populate(ref locations);
         foreach (var location in locations) location.gameObject.SetActive(false);
 
         var shipBuilder = new ShipBuilder(factory, catalog.Resources);
@@ -131,15 +116,21 @@ internal sealed partial class ChapterBuilder
 
         Set(session, "ship", boarding.Systems);
         Set(session, "crew", crew);
+        Set(session, "interfaceSound", Load<AudioClip>("Gameplay/Content/Servo.wav"));
+        Set(session, "alarm", Load<AudioClip>("Gameplay/Content/Impacto.wav"));
         Set(session, "backdrop", Diorama(rig, catalog));
-        session.ConfigureGraph(locations, new[]
+        session.ConfigureGraph(locations, slice ? new[] { Route(0,1,9) } : new[]
         {
-            Route(0,1,14), Route(0,2,18), Route(1,3,16), Route(1,4,23), Route(2,4,17),
-            Route(2,5,24), Route(3,6,21), Route(4,6,25), Route(5,6,26)
+            Route(0,1,4), Route(1,2,6), Route(2,3,9), Route(3,4,7), Route(4,5,8),
+            Route(5,6,8), Route(6,7,9), Route(7,8,7), Route(8,9,6), Route(9,10,4),
+            Route(10,11,0), Route(2,4,13), Route(3,5,14), Route(2,6,19), Route(5,8,18)
         });
         ChapterRoute Route(int from, int to, float fuel) => new() { From = locations[from], To = locations[to], Fuel = fuel };
 
         EditorUtility.SetDirty(session);
+        session.ValidateGraph();
+        if (slice) return;
+        if (locations.Length != 12) throw new InvalidOperationException("Se requieren doce niveles para generar la campaña.");
         if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new IOException(ScenePath);
         var chapter = new EditorBuildSettingsScene(ScenePath, true);
         EditorBuildSettings.scenes = new[] { chapter }.Concat(EditorBuildSettings.scenes.Where(entry =>
@@ -157,11 +148,10 @@ internal sealed partial class ChapterBuilder
         zone.arrival = arrival;
         zone.objective = objective;
         zone.chartPosition = chart;
-        zone.chartBody = BodyIcon(id, index);
         zone.entry = Group(root, "Punto de llegada en vuelo", entry);
         zone.entry.localRotation = Quaternion.Euler(0, 0, -90);
         zone.safeFoot = Group(root, "Punto seguro exterior", new Vector3(index == 2 ? -13 : -4, .09f, Walkway));
-        zone.parallaxLayers = BuildSky(root, id, Skies[index], index is 0 or 3 or 5);
+        zone.parallaxLayers = BuildSky(root, id, Skies[index], index is 0 or 3 or 5 or 7 or 10 or 11);
         return zone;
     }
 
@@ -175,6 +165,9 @@ internal sealed partial class ChapterBuilder
 
     Material Paint(string name, Color color, float glow = 0)
     {
+        var existing = AssetDatabase.LoadAssetAtPath<Material>($"{ArtPath}/{name}.mat");
+        if (existing && existing.color == color && existing.GetColor("_EmissionColor") == (glow > 0 ? color * glow : Color.black))
+            return existing;
         var material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name, color = color };
         material.SetFloat("_Smoothness", .14f);
         if (glow > 0)
@@ -185,30 +178,54 @@ internal sealed partial class ChapterBuilder
         return Save(material, $"{ArtPath}/{name}.mat");
     }
 
-    static GroundEnemy Enemy(ChapterLocation zone, string id, string prefab, float x, float y, EnemyRank rank, float z = Walkway)
+    GroundEnemy Enemy(ChapterLocation zone, string id, string prefab, float x, float y, EnemyRank rank,
+        float z = Walkway, string beat = null, float delay = 0)
     {
         var brain = Instance(Load<GameObject>($"Gameplay/Content/{prefab}.prefab"), zone.transform, id,
             new Vector3(x, y + .04f, z)).GetComponent<GroundEnemy>();
         var serialized = new SerializedObject(brain);
         serialized.FindProperty("initialRank").intValue = (int)rank;
         serialized.ApplyModifiedPropertiesWithoutUndo();
-        zone.encounters = zone.encounters.Append(new ChapterLocation.Encounter { Id = $"{zone.id}-{id}", Enemy = brain }).ToArray();
+        var loot = Group(zone.transform, $"Salvamento · {id}", Vector3.zero);
+        string material = prefab switch
+        {
+            "Penitent_Archon" => "crystal", "Mechanical_Martyr" => "basalt",
+            "Penitent_Censer" or "Floating_Sentinel" => "electronics", _ => "scrap"
+        };
+        Supply(zone, "salvamento-" + id, material, (int)rank + 1, x, y, z, loot);
+        loot.gameObject.SetActive(false);
+        zone.encounters = zone.encounters.Append(new ChapterLocation.Encounter
+        {
+            Id = $"{zone.id}-{id}", Enemy = brain, Beat = beat ?? zone.id + ".combate", Delay = delay, Salvage = loot.gameObject
+        }).ToArray();
         return brain;
     }
 
-    void Relay(ChapterLocation zone, float x, float y, string text, bool signal = false, bool final = false)
+    static ChapterBeat Beat(ChapterLocation zone, string id, ChapterAction action, string objective, params string[] lines)
     {
-        zone.signal = signal;
-        zone.final = final;
-        var terminal = Group(zone.transform, "Transmisor", new Vector3(x, y + .86f, Walkway));
+        var beat = new ChapterBeat { id = zone.id + "." + id, action = action, objective = objective, lines = lines };
+        zone.beats = zone.beats.Append(beat).ToArray();
+        return beat;
+    }
+
+    ChapterBeat Relay(ChapterLocation zone, float x, float y, string id, string caption, params string[] lines)
+    {
+        var parent = id == "auxilio" ? zone.distress.transform : zone.transform;
+        var terminal = Group(parent, caption, new Vector3(x, y + .86f, Walkway));
         Trigger(terminal, new Vector3(1.65f, 1.65f, 1.25f));
         Cube(terminal, "Monolito de datos", new Vector3(0, -.16f, .33f), new Vector3(.72f, 1.40f, .50f), trim);
-        Cube(terminal, "Cristal de interfaz", new Vector3(0, .08f, .05f), new Vector3(.61f, .25f, .07f), final ? violet : cyan);
-        LightAt(terminal, new Vector3(0, .4f, -.55f), final ? new Color(.65f,.38f,1) : Color.cyan, 3, 4);
+        Cube(terminal, "Cristal de interfaz", new Vector3(0, .08f, .05f), new Vector3(.61f, .25f, .07f), cyan);
+        LightAt(terminal, new Vector3(0, .4f, -.55f), Color.cyan, 3, 4);
+        if (zone.passenger) Sign(terminal, "[E]", 0, 1.35f, 0, cyan);
         var relay = terminal.gameObject.AddComponent<ChapterRelay>();
         Set(relay, "chapter", session);
         Set(relay, "location", zone);
-        Set(relay, "transmission", text);
+        Set(relay, "beatId", zone.id + "." + id);
+        Set(relay, "caption", caption);
+        if (id == "auxilio") return null;
+        var beat = Beat(zone, id, ChapterAction.Interact, caption, lines);
+        beat.target = terminal;
+        return beat;
     }
 
     static Light LightAt(Transform parent, Vector3 p, Color color, float power, float range)

@@ -9,8 +9,10 @@ internal sealed class CrewHud : IDisposable
     static readonly Color Red = new(.98f, .31f, .32f), Amber = new(1, .69f, .24f), Green = new(.47f, .95f, .67f);
     readonly CrewSession crew;
     readonly VisualElement ground, flight, context;
-    readonly Label medicine, prompt, notice, shieldWarning, hullWarning, fuelWarning;
+    readonly Label medicine, prompt, notice, tow, shieldWarning, hullWarning, fuelWarning;
     readonly Meter health, shield, hull, fuel;
+    int lastKits = -1, lastHealth = -1, lastMax;
+    string lastKey, lastInteraction, actionHint, lastNotice, lastObjective;
 
     internal CrewHud(CrewSession crew)
     {
@@ -34,6 +36,7 @@ internal sealed class CrewHud : IDisposable
         fuelWarning = TextLine(flight, "COMBUSTIBLE BAJO", 11, Amber, true);
         prompt = TextLine(context, "", 14, Cyan, true);
         notice = TextLine(context, "", 13, Text);
+        tow = TextLine(context, "[J] Solicitar remolque de emergencia", 13, Amber, true);
     }
 
     VisualElement Block(string name, int width)
@@ -52,7 +55,7 @@ internal sealed class CrewHud : IDisposable
         return block;
     }
 
-    internal void Update(bool visible, string chapterNotice)
+    internal void Update(bool visible, string chapterNotice, bool canRecover)
     {
         bool pilot = crew.Mode == CrewSession.TravelMode.Pilot;
         Display(ground, visible && !pilot);
@@ -69,26 +72,49 @@ internal sealed class CrewHud : IDisposable
             Display(shieldWarning, ship.Shield <= 0);
             Display(hullWarning, ship.Integrity01 <= .25f);
             Display(fuelWarning, ship.Flight.Fuel01 <= .2f);
-            action = ship.Flight.Docking ? "Atraque en curso…" :
+            action = crew.FlightOnly ? null : ship.Flight.Docking ? "Atraque en curso…" :
                 ship.Boarding.Parked ? (crew.Actor.Healing ? "Curando…" : "[E] Desembarcar") :
                 ship.Flight.CanDock ? "[E] Estacionar" : null;
         }
         else
         {
             var actor = crew.Actor;
-            health.Set(actor.Health / (float)actor.MaxHealth, $"{actor.Health}/{actor.MaxHealth}");
-            medicine.text = $"×{crew.MedkitCount}   [{crew.HealKey}] Curar";
-            action = !actor.Alive ? "[R] Reaparecer" : actor.Healing ? "Curando…" :
-                crew.InteractionPrompt is string interaction ? $"[E] {interaction}" : null;
+            if (lastHealth != actor.Health || lastMax != actor.MaxHealth)
+            {
+                lastHealth = actor.Health;
+                lastMax = actor.MaxHealth;
+                health.Set(lastHealth / (float)lastMax, $"{lastHealth}/{lastMax}");
+            }
+            int count = crew.MedkitCount;
+            string key = crew.HealKey;
+            if (lastKits != count || lastKey != key)
+            {
+                lastKits = count;
+                lastKey = key;
+                medicine.text = $"×{count}   [{key}] Curar";
+            }
+            string interaction = crew.InteractionPrompt;
+            if (interaction != lastInteraction)
+            {
+                lastInteraction = interaction;
+                actionHint = interaction == null ? null : $"[E] {interaction}";
+            }
+            action = !actor.Alive ? "[R] Reaparecer" : actor.Healing ? "Curando…" : actionHint;
+            if (interaction == chapterNotice) chapterNotice = null;
         }
         string message = crew.Notice;
-        if (chapterNotice != null) message = message == null ? chapterNotice : $"{message}\n{chapterNotice}";
+        Display(tow, canRecover && pilot);
         SetLine(prompt, action);
-        SetLine(notice, message);
+        if (lastNotice != message || lastObjective != chapterNotice)
+        {
+            lastNotice = message;
+            lastObjective = chapterNotice;
+            SetLine(notice, message == null ? chapterNotice : chapterNotice == null ? message : $"{message}\n{chapterNotice}");
+        }
         bool treatingInFlight = pilot && crew.Actor.Healing;
         notice.style.color = treatingInFlight ? Green : Text;
         notice.style.opacity = treatingInFlight ? .8f + .2f * Mathf.Sin(Time.time * 22) : 1;
-        Display(context, action != null || message != null);
+        Display(context, action != null || message != null || chapterNotice != null || canRecover);
     }
 
     static void SetLine(Label label, string value)
@@ -138,8 +164,9 @@ internal sealed class CrewHud : IDisposable
 
         internal void Set(float fraction, string readout = null)
         {
-            value.text = readout ?? $"{fraction:P0}";
+            if (readout != null) value.text = readout;
             if (fraction == previous) return;
+            if (readout == null) value.text = $"{fraction:P0}";
             previous = fraction;
             for (int i = 0; i < fills.Length; i++)
                 fills[i].style.width = Length.Percent(Mathf.Clamp01(fraction * fills.Length - i) * 100);

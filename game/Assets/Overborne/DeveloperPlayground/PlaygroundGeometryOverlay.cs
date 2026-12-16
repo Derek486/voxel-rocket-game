@@ -12,7 +12,7 @@ public static class PlaygroundGeometryOverlay
     {
         Color previous = GUI.color;
         if (colliders)
-            foreach (var c in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None))
+            foreach (var c in Object.FindObjectsByType<Collider>())
             {
                 if (!c.enabled || (c.bounds.ClosestPoint(camera.transform.position) - camera.transform.position).sqrMagnitude > 48 * 48)
                     continue;
@@ -20,19 +20,19 @@ public static class PlaygroundGeometryOverlay
             }
         if (hitboxes)
         {
-            foreach (var a in Object.FindObjectsByType<GroundActor>(FindObjectsSortMode.None))
+            foreach (var a in Object.FindObjectsByType<GroundActor>())
                 if (a.TryGetComponent<CharacterController>(out var c) && c.enabled)
                     DrawCollider(camera, c, Hit);
-            foreach (var bolt in Object.FindObjectsByType<GroundProjectile>(FindObjectsSortMode.None))
+            foreach (var bolt in Object.FindObjectsByType<GroundProjectile>())
                 Capsule(camera, bolt.transform.position, bolt.Radius, 0, Hit);
-            foreach (var enemy in Object.FindObjectsByType<GroundEnemy>(FindObjectsSortMode.None))
+            foreach (var enemy in Object.FindObjectsByType<GroundEnemy>())
             {
                 var (origin, observed, predicted, shot, until) = enemy.DebugLastShot;
                 if (Time.time >= until) continue;
                 Line(camera, origin, shot, Hit);
                 Arrow(camera, observed, predicted - observed, Color.green);
             }
-            foreach (var weapon in Object.FindObjectsByType<GroundWeapon>(FindObjectsSortMode.None))
+            foreach (var weapon in Object.FindObjectsByType<GroundWeapon>())
             {
                 if (Time.time >= weapon.LastMeleeUntil) continue;
                 var a = weapon.LastMeleeOrigin;

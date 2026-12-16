@@ -15,7 +15,6 @@ internal sealed class ChapterView : IDisposable
         "01111 00100 11111 10011 11110 11111 10011 10001 11111"
     };
     readonly VisualElement overlay;
-    ChapterSession.Screen lastCut;
     int lastCaption = -1;
 
     internal ChapterView(GameplayPanels panels)
@@ -108,20 +107,17 @@ internal sealed class ChapterView : IDisposable
         sky.generateVisualContent += context => PaintChart(context, chapter, selected);
         foreach (var node in chapter.Locations)
         {
+            if (!chapter.Visible(node)) continue;
             bool here = node == chapter.Current, active = node == selected, visited = chapter.Visited(node);
             bool reachable = chapter.HasRoute(node);
             var marker = Block(sky);
             marker.style.position = Position.Absolute;
             marker.style.left = Length.Percent(node.chartPosition.x * 100);
             marker.style.top = Length.Percent(node.chartPosition.y * 100);
-            marker.style.translate = new Translate(Length.Percent(-50), -22, 0);
+            marker.style.translate = new Translate(Length.Percent(-50), -10, 0);
             marker.style.alignItems = Align.Center;
             marker.style.width = 154;
 
-            var body = Block(marker);
-            body.style.width = 48;
-            body.style.height = 44;
-            body.style.backgroundImage = node.chartBody;
             var name = Label(marker, node.title, 14, here ? Color.white : active || reachable ? Cyan : visited ? Ink : Dim, here || active);
             name.style.backgroundColor = new Color(.025f, .048f, .094f, .94f);
             name.style.paddingLeft = name.style.paddingRight = 6;
@@ -135,15 +131,11 @@ internal sealed class ChapterView : IDisposable
         heading.style.position = Position.Absolute;
         heading.style.top = 22;
         heading.style.left = 24;
-        if (chapter.Visited(selected))
-        {
-            string objective = chapter.HasSignal(selected) ? "Transmisión registrada." : selected.objective;
-            var briefing = Label(overlay, $"{selected.title} · {objective}", 14, Ink);
-            briefing.style.position = Position.Absolute;
-            briefing.style.left = Length.Percent(6);
-            briefing.style.bottom = 36;
-            briefing.style.maxWidth = Length.Percent(88);
-        }
+        var briefing = Label(overlay, $"{selected.title}   /   {chapter.ChartBriefing(selected)}", 15, Ink);
+        briefing.style.position = Position.Absolute;
+        briefing.style.left = Length.Percent(6);
+        briefing.style.bottom = 39;
+        briefing.style.maxWidth = Length.Percent(88);
         Footer("WASD / FLECHAS   SELECCIONAR       E / ENTER   CONFIRMAR       ESC   VOLVER");
     }
 
@@ -165,6 +157,7 @@ internal sealed class ChapterView : IDisposable
         }
         foreach (var route in chapter.Routes)
         {
+            if (!chapter.Visible(route.From) || !chapter.Visible(route.To)) continue;
             ChapterLocation other = route.From == chapter.Current ? route.To : route.To == chapter.Current ? route.From : null;
             bool available = other != null && chapter.CanPlot(other);
             painter.strokeColor = available ? new Color(.29f, .76f, .86f, .9f) : new Color(.23f, .31f, .4f, .66f);
@@ -210,11 +203,9 @@ internal sealed class ChapterView : IDisposable
 
     internal void Cinematic(ChapterSession.Screen cut, float t)
     {
-        bool intro = cut == ChapterSession.Screen.Intro;
-        int caption = intro ? t < 5.5f ? 0 : t < 10.5f ? 1 : 2 : t < 4.5f ? 0 : 1;
-        if (cut == lastCut && caption == lastCaption) return;
+        int caption = t < 5.5f ? 0 : t < 10.5f ? 1 : 2;
+        if (caption == lastCaption) return;
         Clear();
-        lastCut = cut;
         lastCaption = caption;
         var top = Block(overlay);
         top.style.position = Position.Absolute;
@@ -228,17 +219,37 @@ internal sealed class ChapterView : IDisposable
         bottom.style.backgroundColor = new Color(.01f, .02f, .04f);
         bottom.style.paddingTop = 10;
         bottom.style.paddingLeft = Length.Percent(6);
-        Label(bottom, intro ? "T I E R R A    /    Ú L T I M A   V E N T A N A   D E   S A L I D A" :
-            "O U T C A S T    /    U M B R A L   A B I E R T O", 13, Cyan, true);
-        string line = intro ? caption switch
+        Label(bottom, "T I E R R A    /    Ú L T I M A   V E N T A N A   D E   S A L I D A", 13, Cyan, true);
+        string line = caption switch
         {
-            0 => "CONTROL TERRESTRE · Carguero Outcast, apague motores. Éste es el último aviso.",
-            1 => "PILOTO · El casco no aguantará otra pasada. Dame un segundo más, Outcast.",
-            _ => "PILOTO · Ya no hay una Tierra a la que pueda volver. Busquemos dónde aterrizar."
-        } : caption == 0 ? "PILOTO · No era una advertencia. Era una ruta de evacuación."
-            : "SEÑAL DESCONOCIDA · Outcast… te esperábamos al otro lado.";
+            0 => "VENN · ¡Despega, Bel! Los Penitentes están cerrando el corredor.",
+            1 => "BEL · Volveré por ti, Ren. Te lo prometo.",
+            _ => "VENN · Vas a necesitar más que una nave. Busca a Sera en Vesper…"
+        };
         Label(bottom, line, 17, Ink);
         Footer("E / ENTER / ESC   OMITIR");
+    }
+
+    internal void Dialogue(string location, ChapterBeat beat, int index)
+    {
+        Clear();
+        string text = beat.lines[index];
+        int separator = text.IndexOf('|');
+        var panel = Block(overlay);
+        panel.style.position = Position.Absolute;
+        panel.style.left = panel.style.right = Length.Percent(6);
+        panel.style.bottom = Length.Percent(7);
+        panel.style.backgroundColor = Panel;
+        panel.style.paddingLeft = panel.style.paddingRight = 24;
+        panel.style.paddingTop = 14;
+        panel.style.paddingBottom = 18;
+        panel.style.borderLeftWidth = 4;
+        panel.style.borderLeftColor = Cyan;
+        Label(panel, $"{(separator > 0 ? text[..separator] : location)}    /    {index + 1:00} · {beat.lines.Length:00}", 14, Cyan, true);
+        var line = Label(panel, text[(separator + 1)..], 20, Ink);
+        line.style.whiteSpace = WhiteSpace.Normal;
+        line.style.marginTop = 6;
+        Footer("E / ENTER   SIGUIENTE         ESC   OMITIR SECUENCIA");
     }
 
     void Footer(string text)
@@ -261,6 +272,7 @@ internal sealed class ChapterView : IDisposable
         var label = GameplayPanels.Label(parent, text);
         label.pickingMode = PickingMode.Ignore;
         label.style.fontSize = size;
+        label.style.whiteSpace = WhiteSpace.Normal;
         label.style.color = color;
         label.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
         return label;

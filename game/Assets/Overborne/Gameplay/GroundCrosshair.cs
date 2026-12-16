@@ -6,7 +6,6 @@ internal sealed class GroundCrosshair
     static readonly Color Cyan = new(.30f, .95f, 1f);
     static readonly Color Red = new(1f, .28f, .33f);
     static readonly Color Amber = new(1f, .72f, .24f);
-    static readonly Color Blocked = new(.75f, .86f, .93f);
     static readonly Color Outline = new(.025f, .045f, .07f, .96f);
     static readonly RectInt[] Corner =
     {
@@ -44,7 +43,7 @@ internal sealed class GroundCrosshair
         Color color = feedback switch
         {
             GroundWeapon.AimFeedback.Enemy => Red,
-            GroundWeapon.AimFeedback.Blocked => Blocked,
+            GroundWeapon.AimFeedback.Blocked => Amber,
             _ => Cyan
         };
 

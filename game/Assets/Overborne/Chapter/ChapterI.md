@@ -1,28 +1,114 @@
-# Overborne · Capítulo I — Más allá del horizonte
+# Overborne · Campaña de Bel y Ren
 
-## Entrada y alcance
+## Jugador
 
-- En **Unity 6000.6.0f1**, abre **Overborne → Capítulo I → Abrir** y pulsa **Play**. La escena `Assets/Overborne/Escenas/Overborne_ChapterI.unity` figura como entrada en Build Profiles.
-- El prólogo dura 17 segundos; el epílogo, 10. **E / Enter / Esc** permite omitirlos. **M** abre la carta; **Esc** abre la pausa si no hay una interfaz de inventario activa.
-- Objetivo de diseño: **20–30 minutos** para una primera partida con exploración. La duración real depende de los desvíos, los atraques, los encuentros y la mejora que elija el jugador. Falta medir primeras partidas con jugadores.
+En Linux x64 conserva juntos `Overborne.x86_64`, `UnityPlayer.so`, los demás archivos
+del build y `Overborne_Data/`. Desde esa carpeta: `chmod +x Overborne.x86_64` y
+`./Overborne.x86_64`. Teclado y ratón. Elige **Nueva partida** y explora hacia la
+derecha. Los textos esperan a que pulses **Enter/E**. **Esc** omite la secuencia
+actual; en el juego abre la pausa. [Controles completos](../../../../README.md).
 
-## Decisiones de diseño
+El mapa muestra los nombres descubiertos y el destino que acabas de desbloquear.
+**M → A/D → Enter → Confirmar**. Puedes regresar por rutas ya abiertas hasta la
+huida. Los arcos cian señalan el destino de vuelo. Antes hay que neutralizar las
+patrullas: apunta con el ratón, dispara con clic izquierdo y cambia de rumbo al
+ver su línea de ataque. Las franjas pulsantes crecen un segundo antes de hacer
+daño. Cruza cuando se apaguen. Los campos de escombros siempre hacen daño.
+En los puertos, frena con Espacio sobre la zona cian a menos de cinco metros del
+suelo, pulsa **E** para estacionar y vuelve a pulsar **E** para salir.
 
-- La carta muestra cuerpos y nombres, posición, selección, visitas y enlaces. La información de cada zona se descubre al llegar. Las rutas son bidireccionales; el coste se muestra en la confirmación.
-- Para saltar a Nox se necesitan **dos de los tres ecos exteriores**: sirven Neral, K-17 y Eryon. Cada eco se registra en un transmisor al superar el sector. Esto permite combinar rutas entre Vesper y Kael y también volver por suministros. En Nox hay que derrotar al destacamento y usar el transmisor final.
-- El salto consume combustible y deja la nave en aproximación aérea. Desciende sobre el atraque iluminado, reduce la velocidad y pulsa **E** cuando aparezca **Estacionar**. El controlador frena, nivela el casco y completa el descenso. **E** desembarca cuando la nave está estable. Si falta combustible para maniobrar o saltar, o el casco queda inoperativo, **J** solicita un remolque cuando se ofrezca.
-- Las mejoras de Nave y Bel se instalan desde **Comercio → Ingeniería** en Vesper y Kael, con la nave en el atraque local y pagando con los recursos de la mochila. Desde los mandos, **F** reposta y **T** repara con consumibles del baúl o la mochila; Vesper también vende ambos servicios. **H** cura a Bel con un botiquín. Kael permite fracturar una veta con **G** y recuperar lo extraído a pie. Las mejoras son opcionales para llegar a Nox.
-- La cámara ortográfica se aproxima al plano lateral en vuelo y recupera la inclinación 2.5D al desembarcar. Cada zona conserva su paleta, siluetas y capas de fondo. El HUD de vuelo muestra escudo, integridad y combustible; el de tierra, vida y botiquines.
+**R** devuelve la nave a la entrada de la zona conservando los recursos. Con
+combustible o casco insuficientes, **J** solicita un remolque hasta la entrada.
+A pie, **R** tras morir vuelve al punto seguro con vida restaurada. Una caída
+al vacío activa ese retorno. Los enemigos derrotados permanecen derrotados; el
+tiempo de defensa y la salud parcial de enemigos vivos se reinician al reintentar.
 
-## Guardado y edición
+## Escenarios y economía
 
-- `Application.persistentDataPath/chapter-one.json` usa el guardado atómico v4. Incluye ubicación, visitas, ecos, cierre, suministros restantes, vetas abiertas, enemigos derrotados, combustible, integridad, salud, mejoras, mochila, baúl, Credits, existencias y recompensas. Las asignaciones de acceso de guardados anteriores se ignoran. El escudo es un estado transitorio que comienza lleno al abrir la escena.
-- Se guarda en llegadas, ecos, extracciones, derrotas, mejoras y al volver al menú, además del guardado periódico si hubo cambios. Continuar coloca la nave en la entrada de la última ubicación; si la piloto estaba fuera de combate, reaparece a los mandos. No se guarda la posición exacta ni el daño parcial de los enemigos que sigan vivos. Los puntos de retorno a pie son locales a la visita.
-- La ruta de vuelo A–B y el Developer Playground se abren por separado. Sus guardados anteriores no se importan a la campaña. Nueva partida pide confirmar antes de sustituir un guardado del capítulo.
-- Para editar el grafo usa `Capítulo I · Estado y navegación` en la escena. Cada `ChapterLocation` incluye su `Landing Deck`: el colisionador horizontal que habilita el atraque asistido. **Overborne → Capítulo I → Regenerar escena de campaña** reconstruye la escena y el arte derivado desde `Chapter/Editor/`. Conserva IDs estables al mover suministros o enemigos para mantener su estado en partidas existentes.
-- Los catálogos de `Gameplay/Content/Comercio/` se asignan al componente `Merchant` de cada NPC o terminal. Usa un ID único y estable por comerciante y una entrada por recurso. `Offered` habilita la compra con stock finito; `Accepted` acepta ventas al precio indicado, sin reponer la oferta. Activa `protectedNarrative` en los recursos de historia que el jugador no debe vender. Para cada servicio, configura un precio mayor que cero, un recurso como `Icon Source` y el volumen de atraque local en `Service Area`.
+| Nivel | Objetivo | Combustible al entrar desde el anterior |
+|---|---|---:|
+| 01 · Lo que queda | Taller, receptor y embarque | 0 |
+| 02 · Sin mirar atrás | Persecución y tutorial de vuelo | 4 |
+| 03 · Vesper | Comedor, puerto y radio | 6 |
+| 04 · Restos de Kael | Dique minero y registro; auxilio opcional | 9 |
+| 05 · Neral | Casas abandonadas y censo | 7 |
+| 06 · Eryon | Defender la evacuación cerca de Sera | 8 |
+| 07 · Ecos de K-17 | Interrogatorio y frecuencias | 8 |
+| 08 · Umbral de Nox | Cruzar el bloqueo orbital | 9 |
+| 09 · Ader | Abrir el túnel y preparar la nave | 7 |
+| 10 · La Ciudadela | Detención, archivo central y regreso al hangar | 6 |
+| 11 · Última trayectoria | Huida irreversible | 4 |
+| 12 · Donde empieza todo | Señal de rescate, taller y foto | 0 |
 
-## Validación y pendientes
+Balance provisional: 90 al iniciar, 68 en saltos directos, 22 disponibles para
+maniobras antes de servicios. Ayudar en Kael cuesta 8 y exige dejar al menos 38.
+El remolque de emergencia asegura un mínimo de 38 de tanque y 35 de casco; el
+salto más caro cuesta 19. No se exige comprar mejoras ni llevar objetos de misión.
+En Vesper hay 24 chatarra, 8 componentes y 7 minerales. Deposítalos en el baúl:
+la pistola T2 cuesta 10 chatarra y 4 minerales; refinar una unidad y reparar otra
+deja 13 chatarra, 8 componentes y 2 minerales. Hay ingeniería en Vesper, Kael
+y Ader; servicios de tanque y casco en Vesper y Ader. Las recompensas de enemigo
+aparecen en su punto de origen. El inventario conserva el sobrante en el mundo.
+Los palés del muelle se desbloquean al completar Kael, Neral, Eryon, K-17 y Ader.
+Consulta la [ruta de mejoras T2–T5](../../../../Overborne_Plan_Maestro/control/economia.md).
 
-- Recorrido de referencia: **Órbita → Vesper → Neral → Vesper → K-17 → Nox**. Variante: **Órbita → Kael → Eryon → Kael → K-17 → Nox**. Verifica salto, consumo, pausa, guardado y remolque; en Vesper prueba **E** para atracar y desembarcar, recoge recursos en la mochila y compra **Pistola T2** en **Comercio → Ingeniería → Bel**.
-- Pendientes de producción: calibración de la duración y dificultad con jugadores, pasada visual en distintas resoluciones y mezcla de música, ambientes y voces. Las transmisiones se presentan como texto; los sonidos funcionales provienen de los sistemas existentes.
+## Persistencia y desarrollo
+
+`Application.persistentDataPath/overborne-campaign.json` (v5) y `.bak`. Escritura
+temporal y sustitución atómica. Al continuar se valida la historia por orden y se
+recupera la última copia válida si la principal falla. El archivo `chapter-one.json`
+v4 de la antigua campaña de dos ecos se conserva por separado. El progreso no es
+equivalente. No se importa el inventario de A–B o Playground. Configuración en
+PlayerPrefs. Al completar la partida, **Continuar** muestra créditos.
+En Linux la ruta habitual es `~/.config/unity3d/DefaultCompany/Overborne/`.
+Si se avisó de corrupción y **Continuar** está habilitado, carga la copia válida.
+Si ambas copias fallan, conserva los archivos antes de elegir **Nueva partida**.
+
+- `ChapterSession` controla las pantallas y los saltos; `ChapterStory` valida y
+  ejecuta los hitos del grafo. `ChapterLocation` almacena etapas, diálogos,
+  encuentros y cambios visibles. Los textos `PERSONAJE|línea` admiten una pista
+  opcional por línea. La historia solo se registra tras completar u omitir el diálogo.
+- `Editor/ChapterBuilder.cs`, `CampaignLevels.cs`, `ChapterLevels.cs`, `ChapterKit.cs`
+  y `ChapterArt.cs` generan `Escenas/Overborne_ChapterI.unity`. Edita los
+  constructores antes de regenerar. Conserva los IDs de hitos, encuentros y suministros.
+  **Overborne → Campaña → Regenerar escena** sobrescribe la escena generada.
+- **Developer Playground → F1 → Campaña → Probar nivel**: elige 01–12.
+  Siembra los hitos anteriores y escribe en la caché temporal, separado del jugador.
+  El menú de producción y la escena de vuelo A–B usan sus entradas habituales.
+
+## Reproducción de pruebas
+
+Desde la raíz del repositorio, con el editor cerrado y sesión gráfica disponible:
+
+```bash
+UNITY="$HOME/Unity/Hub/Editor/6000.6.0f1/Editor/Unity"
+mkdir -p /tmp/opencode
+"$UNITY" -batchmode -projectPath "$PWD/game" -executeMethod ShipValidation.Run -logFile /tmp/opencode/ship.log
+"$UNITY" -batchmode -projectPath "$PWD/game" -executeMethod ChapterValidation.RunSlice -logFile /tmp/opencode/slice.log
+"$UNITY" -batchmode -projectPath "$PWD/game" -executeMethod ChapterValidation.RunEntries -logFile /tmp/opencode/entries.log
+"$UNITY" -batchmode -projectPath "$PWD/game" -executeMethod ChapterValidation.Run -logFile /tmp/opencode/route.log
+"$UNITY" -batchmode -projectPath "$PWD/game" -executeMethod ChapterValidation.Run -overborne-high -logFile /tmp/opencode/high.log
+"$UNITY" -batchmode -quit -projectPath "$PWD/game" -executeMethod ChapterValidation.BuildLinux -logFile /tmp/opencode/build.log
+```
+
+El build normal va a `game/Builds/Linux`. Para pruebas fuera del editor añade
+`-overborne-development` al build y especifica `OVERBORNE_BUILD_DIR` para separar
+el resultado. Ejecuta el binario de desarrollo con `-overborne-smoke` y, para T5,
+`-overborne-high`. La variable `OVERBORNE_QA_DIR` activa capturas RGB24 en ese recorrido.
+Los runners usan archivos aislados en `Application.temporaryCachePath`. El slice
+de Vesper genera dos zonas en memoria y prueba la recuperación de archivos corruptos.
+`RunEntries` abre los doce inicios desde el Playground y prueba el bloqueo de
+Nox con T2, T3 y T5. `Run` recorre la campaña con
+vuelo, disparos de nave, atraques, saltos y ocho encuentros terrestres. Cada
+encuentro usa proyectiles con la cadencia y el daño del nivel instalado. T1
+simula los desplazamientos con el controlador, omite los diálogos y usa
+botiquines recogidos en el mundo. La ruta de mejoras aproxima a Bel a los puntos
+de interés, avanza línea por línea, fuerza muertes y averías para comprobar los
+reintentos, y verifica compras, vistas 3D y revisitas. En ambas rutas, la prueba apunta por
+coordenadas, ejecuta pasos de movimiento en lote y acelera el tiempo. La duración
+del recorrido automático no es la de una partida humana.
+
+En el registro, `ChapterFight` resume cada encuentro, `ChapterFlight` indica
+impactos y consumo, `ChapterBench` y `ChapterMemory` guardan las métricas y
+`ChapterValidation: OK` confirma el final del recorrido. Consulta los
+[resultados y límites de las pruebas](../../../../Overborne_Plan_Maestro/control/matriz-pruebas.md).

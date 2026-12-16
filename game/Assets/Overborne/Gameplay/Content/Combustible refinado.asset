@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResourceDefinition
   id: fuel
   nombre: Combustible refinado
-  descripcion: Aporta 30 unidades al tanque. Usa F desde los mandos.
+  descripcion: Aporta hasta 30 unidades al tanque. En campaña, deposítalo en el baúl y usa el terminal del puerto.
   color: {r: 1, g: 0.8, b: 0.35, a: 1}
   icon: {fileID: 2800000, guid: e1b8c6b397c71a33381e83e2e5a34555, type: 3}
   width: 1

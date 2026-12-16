@@ -6,6 +6,12 @@ using UnityEngine.UIElements;
 [RequireComponent(typeof(UIDocument))]
 public sealed class GameplayPanels : MonoBehaviour
 {
+    // En 6000.6 el lector de escena y la UI pueden registrar estilos simultáneamente
+    // al arrancar el Player. Inicializar el documento en el hilo principal primero.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void PrepareDocument() =>
+        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(UIDocument).TypeHandle);
+
     readonly List<VisualElement> windows = new();
     VisualElement Root => GetComponent<UIDocument>().rootVisualElement;
     public static readonly Color Accent = new(.48f, .93f, 1);

@@ -58,6 +58,7 @@ internal static class EnemyAim
             if (CanReach(high)) break;
             low = high;
         }
+        if (low == high) return target.CombatCenter;
         for (int i = 0; i < 6 && high > low; i++)
         {
             float time = (low + high) * .5f;

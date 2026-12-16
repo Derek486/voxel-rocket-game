@@ -85,7 +85,8 @@ public sealed partial class GroundInventoryView
     {
         if (Popup is { } menu)
         {
-            string navigate = menu.Options.Count > 1 ? "WASD / ↑↓←→  Elegir    ·    " : "";
+            string navigate = menu.Maximum > 1 ? "A/D  Cantidad   ·   W/S  Elegir   ·   " :
+                menu.Options.Count > 1 ? "WASD / ↑↓←→  Elegir    ·    " : "";
             return navigate + "E / Enter  Confirmar    ·    Esc  Volver    ·    Tab  Cerrar";
         }
         if (moving != null)
@@ -302,6 +303,7 @@ public sealed partial class GroundInventoryView
         for (int i = 0; i < menu.Options.Count; i++)
         {
             var option = menu.Options[i];
+            if (i == 0 && menu.Maximum > 1) option = new Option($"‹  Cantidad  ×{menu.Amount}  ›", option.Choose);
             bool focused = i == menu.Index;
             var row = Row(popup);
             row.name = focused ? "opcion-en-foco" : "opcion-contextual";

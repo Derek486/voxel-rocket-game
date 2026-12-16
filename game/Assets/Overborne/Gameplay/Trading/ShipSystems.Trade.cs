@@ -9,6 +9,19 @@ public sealed partial class ShipSystems
     public int Credits => trade.Credits;
     public bool HasCreditReward(string id) => trade.Rewards.Contains(id);
 
+    internal static float ServiceUnits(TradeKind kind, ResourceDefinition item)
+    {
+        if (item == null) return 1;
+        return kind switch
+        {
+            TradeKind.Fuel when item.id == "ore" => 10,
+            TradeKind.Fuel => item.combustiblePorUnidad,
+            TradeKind.Repair when item.id == "scrap" => 5,
+            TradeKind.Repair => item.integrityPerUnit,
+            _ => 0
+        };
+    }
+
     internal int TradePrice(Merchant merchant, TradeKind kind, ResourceDefinition item)
     {
         if (kind is TradeKind.Fuel or TradeKind.Repair) return merchant.Catalog.GetService(kind)?.Price ?? 0;
@@ -22,9 +35,12 @@ public sealed partial class ShipSystems
     {
         if (kind == TradeKind.Buy) return trade.Remaining(merchant.Catalog.Id, merchant.Catalog.Find(item));
         if (kind == TradeKind.Sell) return backpack.Count(item);
-        if (!merchant.CanService(this)) return 0;
+        if (!merchant.CanService(this) || TradePrice(merchant, kind, item) <= 0) return 0;
         float missing = kind == TradeKind.Fuel ? Stats.MaxFuel - Flight.CombustibleActual : Stats.MaxIntegrity - Integrity;
-        return Mathf.Max(0, Mathf.CeilToInt(missing));
+        float units = ServiceUnits(kind, item);
+        if (units <= 0 || missing <= 0) return 0;
+        int limit = Mathf.CeilToInt(missing / units);
+        return item == null ? limit : Mathf.Min(limit, Cargo.Count(item));
     }
 
     internal bool TryTrade(CrewSession crew, Merchant merchant, TradeKind kind, ResourceDefinition item, int quantity, out string message)
@@ -60,7 +76,8 @@ public sealed partial class ShipSystems
             return false;
         }
 
-        long total = (long)price * quantity;
+        bool materials = service && item != null;
+        long total = materials ? 0 : (long)price * quantity;
         long balance = Credits + (kind == TradeKind.Sell ? total : -total);
         if (balance < 0 || balance > int.MaxValue)
         {
@@ -79,9 +96,20 @@ public sealed partial class ShipSystems
         next.Credits = (int)balance;
         if (kind == TradeKind.Buy) next.SetRemaining(merchant.Catalog.Id, item.id, available - quantity);
         float fuel = Flight.CombustibleActual, hull = Integrity;
-        if (kind == TradeKind.Fuel) fuel = Mathf.Min(Stats.MaxFuel, fuel + quantity);
-        if (kind == TradeKind.Repair) hull = Mathf.Min(Stats.MaxIntegrity, hull + quantity);
-        if (!CommitTrade(next, stagedBag, fuel, hull, service, out message)) return false;
+        Dictionary<ResourceDefinition, int> cargo = null;
+        if (materials)
+        {
+            cargo = new(Cargo.Items);
+            if ((cargo[item] -= quantity) == 0) cargo.Remove(item);
+        }
+        if (kind == TradeKind.Fuel) fuel = Mathf.Min(Stats.MaxFuel, fuel + quantity * ServiceUnits(kind, item));
+        if (kind == TradeKind.Repair) hull = Mathf.Min(Stats.MaxIntegrity, hull + quantity * ServiceUnits(kind, item));
+        if (!CommitTrade(next, stagedBag, fuel, hull, service, out message, cargo)) return false;
+        if (materials)
+        {
+            message = $"Servicio completado · −{quantity} {item.nombre} del baúl.";
+            return true;
+        }
         message = kind switch
         {
             TradeKind.Sell => $"Venta confirmada · +{total} CR",
@@ -103,7 +131,7 @@ public sealed partial class ShipSystems
         next.Credits += amount;
         next.Rewards.Add(id);
         if (!CommitTrade(next, null, Flight.CombustibleActual, Integrity, false, out message)) return false;
-        message = $"Credits recibidos · +{amount} CR";
+        message = $"Créditos recibidos · +{amount} CR";
         return true;
     }
 

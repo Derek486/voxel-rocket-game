@@ -37,6 +37,7 @@ public sealed partial class GroundInventoryView : IDisposable
         public readonly string Title;
         public readonly IReadOnlyList<Option> Options;
         public int Index;
+        public int Amount = 1, Maximum;
 
         public Menu(string title, IReadOnlyList<Option> options)
         {
@@ -181,6 +182,13 @@ public sealed partial class GroundInventoryView : IDisposable
     {
         if (Popup is { } menu)
         {
+            if (menu.Maximum > 1 && direction.x != 0)
+            {
+                menu.Index = 0;
+                menu.Amount = Mathf.Clamp(menu.Amount + direction.x, 1, menu.Maximum);
+                Render();
+                return;
+            }
             int count = menu.Options.Count;
             if (count < 2) return;
             int step = direction.x != 0 ? direction.x : direction.y;
@@ -288,9 +296,11 @@ public sealed partial class GroundInventoryView : IDisposable
 
     void OpenQuantity(string title, int amount, Action<int> apply)
     {
-        var options = new List<Option> { new("Una unidad", () => Finish(() => apply(1))) };
+        var options = new List<Option>();
+        var quantity = new Menu(title, options) { Maximum = amount };
+        options.Add(new("Una unidad", () => Finish(() => apply(quantity.Amount))));
         if (amount > 1) options.Add(new($"Pila completa ×{amount}", () => Finish(() => apply(amount))));
-        menus.Push(new Menu(title, options));
+        menus.Push(quantity);
     }
 
     void OpenCargoItem(CargoPile pile)
@@ -301,9 +311,9 @@ public sealed partial class GroundInventoryView : IDisposable
         {
             new("Recuperar", () => OpenQuantity("Recuperar", pile.Amount, amount => Retrieve(item, amount)))
         };
-        if (item.combustiblePorUnidad > 0)
+        if (!systems.Campaign && item.combustiblePorUnidad > 0)
             options.Add(new("Repostar nave", () => Finish(() => UseSupply(systems, item, false))));
-        if (item.integrityPerUnit > 0)
+        if (!systems.Campaign && item.integrityPerUnit > 0)
             options.Add(new("Reparar nave", () => Finish(() => UseSupply(systems, item, true))));
         menus.Push(new Menu(item.nombre, options));
     }
@@ -367,6 +377,7 @@ public sealed partial class GroundInventoryView : IDisposable
     {
         if (feedback == null) return;
         feedback.pitch = pitch;
+        feedback.volume = .13f * ChapterSound.EffectGain;
         feedback.Play();
     }
 

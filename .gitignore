@@ -1,5 +1,6 @@
 *.docx
 *.pdf
+*.zip
 
 # Cachés y salidas locales de Unity
 /game/[Ll]ibrary/

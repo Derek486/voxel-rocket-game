@@ -27,7 +27,7 @@ internal sealed class InventoryInput : IDisposable
         };
         confirm = Bind("Confirm", "e", "enter", "numpadEnter");
         back = Bind("Back", "escape");
-        if (closeScreen != null) close = Bind("Close", "tab");
+        if (closeScreen != null) close = Bind("Close", "tab", "i");
         if (rotateItem != null) rotate = Bind("Rotate", "r");
     }
 

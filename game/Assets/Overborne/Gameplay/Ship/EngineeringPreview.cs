@@ -19,9 +19,9 @@ public sealed class EngineeringPreview : IDisposable
     bool showingBel, backpackSide;
     int pistolTier, backpackTier;
     float shipYaw = 29, belYaw, belSpin;
+    double lastRender = double.NegativeInfinity;
 
     public RenderTexture Texture { get; }
-    internal bool Visible { set { if (camera != null) camera.enabled = value; } }
 
     public EngineeringPreview(ShipUpgradeCatalog catalog)
     {
@@ -136,6 +136,15 @@ public sealed class EngineeringPreview : IDisposable
 
     internal void Rotate(float dt)
     {
+        // La plataforma gira despacio. Reutilizar la textura entre cuadros, pero
+        // dibujar cada cambio de modelo en el acto. En EditMode se captura a mano.
+        if (Application.isPlaying)
+        {
+            double now = Time.unscaledTimeAsDouble;
+            // Un cambio de pestaña puede coincidir con el giro en el mismo Update.
+            if (dt == 0 || now - lastRender >= 1.0 / 30) lastRender = now;
+            camera.enabled = now == lastRender;
+        }
         if (showingBel)
         {
             belSpin = (belSpin + dt * 9) % 360;

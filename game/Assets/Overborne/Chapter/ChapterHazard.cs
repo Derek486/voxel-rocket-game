@@ -8,12 +8,30 @@ public sealed class ChapterHazard : MonoBehaviour
     [SerializeField] Renderer warning;
     [SerializeField] Light glow;
     float groundHitAt, shipHitAt;
-    bool Hot => !pulsing || Mathf.Repeat(Time.time, 4) > 2.15f;
+    const float ColdSeconds = 2.15f;
+    Vector3 fullSize;
+    float Phase => Mathf.Repeat(Time.time, 4);
+    bool Hot => !pulsing || Phase > ColdSeconds;
+
+    void Awake()
+    {
+        if (warning) fullSize = warning.transform.localScale;
+    }
 
     void Update()
     {
-        if (warning != null) warning.enabled = Hot;
-        if (glow != null) glow.intensity = Hot ? 3 : .45f;
+        // Una franja estrecha anticipa la descarga durante el último segundo seguro.
+        float charge = pulsing ? Mathf.Clamp01(Phase - ColdSeconds + 1) : 1;
+        if (warning)
+        {
+            warning.enabled = charge > 0;
+            float fill = Hot ? 1 : charge * .45f;
+            var size = fullSize;
+            if (size.y > size.x) size.y *= fill;
+            else size.z *= fill;
+            warning.transform.localScale = size;
+        }
+        if (glow) glow.intensity = Mathf.Lerp(.45f, 3, charge);
     }
 
     void OnTriggerStay(Collider other)

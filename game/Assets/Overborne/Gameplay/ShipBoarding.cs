@@ -13,7 +13,8 @@ public sealed class ShipBoarding : WorldInteraction
     public bool Parked => ship.Estado == NaveController.NavigationState.Grounded && ship.EnSuelo &&
                           ship.Body.linearVelocity.sqrMagnitude < .75f && ship.Body.angularVelocity.sqrMagnitude < .5f;
 
-    public override string Prompt(CrewSession crew) => Parked ? "Embarcar · tomar mandos" : "Nave sin aterrizaje seguro";
+    public override string Prompt(CrewSession crew) => crew.BoardingLocked || crew.Passenger ? null :
+        Parked ? "Embarcar · tomar mandos" : "Nave sin aterrizaje seguro";
     public override void Use(CrewSession crew) => crew.Board(this);
 
     public void AnimateBoarding()

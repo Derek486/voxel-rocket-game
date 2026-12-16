@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using static PlaygroundFactory;
 
@@ -16,6 +17,19 @@ internal sealed partial class ChapterBuilder
         Model(t, "Reflector fuera de servicio", "Satelite_Chatarra", new Vector3(-25, 12, 13), 3.1f);
         Supply(zone, "archivo", "fuel", 2, 0, 1);
         TradingStations.OrbitCache(t, steel, amber);
+        Flight(zone,"ascenso",new(4,13,0),"WASD · atraviesa el aro cian",
+            "VENN · RADIO|Suelta los mandos para estabilizarte. Mayús da impulso, pero consume más combustible. Espacio frena.",
+            "BEL|Veo una patrulla. Intentaré perderla.",
+            "VENN · RADIO|Apunta con el ratón. Clic izquierdo o G dispara. Si te alcanzan, evita el siguiente pulso para recargar el escudo.");
+        var pursuit = Flight(zone,"persecucion",new(36,8,0),"Cruza el último aro",
+            "VENN · RADIO|Ya casi… Sera sabrá…",
+            "RECEPTOR|Señal perdida.",
+            "BEL|Así que eso es la Tierra. Desde aquí ni siquiera se ven las alambradas.",
+            "O V E R B O R N E|Vesper al alcance. Abre la carta con M.");
+        Patrol(zone,pursuit,new(15,12,0),20,6);
+        Patrol(zone,pursuit,new(28,8,0),15,7);
+        Hazard(t,"Turbulencia",new(21,16,0),new(4,2,3),amber,false,6);
+        Model(t,"Restos de antena","Satelite_Chatarra",new(21,16,1),3);
     }
 
     void Vesper(ChapterLocation zone)
@@ -27,7 +41,7 @@ internal sealed partial class ChapterBuilder
         Deck(t, 36.9f, 52, 1.35f);
         Deck(t, 54, 70, 1.35f);
         Bulkheads(t, 4, 69, 8, 5.1f, trim, cyan);
-        Model(t, "Antena de aduanas", "Satelite_Chatarra", new Vector3(1.2f, -.3f, 17), 8.5f);
+        Model(t, "Antena de aduanas", "Satelite_Chatarra", new Vector3(5, 4.8f, 17), 8.5f);
         for (int i = 0; i < 5; i++)
         {
             float x = 9 + i * 12.1f;
@@ -49,7 +63,26 @@ internal sealed partial class ChapterBuilder
         Supply(zone, "circuitos", "electronics", 8, 44, 1.35f);
         Supply(zone, "calibración", "ore", 7, 56, 1.35f);
         Supply(zone, "consola", "basalt", 8, 63, 1.35f);
-        Relay(zone, 67, 1.35f, "VESPER · Para cruzar el Umbral, triangule dos ecos de la red exterior. El registro local está incompleto.");
+        Sign(t, "COMEDOR COMÚN     /     TURNO 3", 15, 2.9f, 2.5f, amber);
+        Civilian(t,"Comerciante",new(16.6f,0,-2.85f),trim);
+        Civilian(t,"Estibadora",new(13,0,-3),rust);
+        Sign(t, "BAÚL ←    /    INGENIERÍA", 3, 2.1f, 1.4f, amber);
+        Cube(t, "Mesa de reparto", new(15,.82f,-2), new(5,.15f,1.2f), ivory);
+        for (int i = 0; i < 6; i++)
+            Cube(t, "Ración para llevar", new(13 + i * .7f,1,-2), new(.45f,.2f,.35f), i % 2 == 0 ? amber : rust);
+        Relay(zone, 15.5f, 0, "comedor", "Hablar con el comerciante junto al comedor →",
+            "COMERCIANTE|¿Vas a sentarte? Acaban de traer otra olla.",
+            "BEL|¿Cuánto cuesta un plato?",
+            "COMERCIANTE|Los que pueden, aportan. Los que no, ayudan de otra manera.",
+            "BEL|¿Y el que no puede hacer ninguna de las dos cosas?",
+            "COMERCIANTE|Come igual.",
+            "COMERCIANTE|Tienes cara de llevar dos turnos sin dormir. Come. El repetidor está al fondo de la galería.");
+        Relay(zone, 67, 1.35f, "sera", "Conectar el receptor al final de la galería →",
+            "SERA · RADIO|¿Venn? Esa frecuencia llevaba años en silencio.",
+            "BEL|Me llamo Bel. Los Penitentes se llevaron a mi hermano. Es técnico de comunicaciones.",
+            "SERA · RADIO|Los transportes aún registran sus escalas en Kael. Te envío la ruta.",
+            "BEL|Gracias. No creí que alguien fuera a contestar.",
+            "SERA · RADIO|Déjalo encendido. En el muelle puedes depositar materiales en el baúl y mejorar tu equipo en Ingeniería.");
     }
 
     void Kael(ChapterLocation zone)
@@ -69,9 +102,10 @@ internal sealed partial class ChapterBuilder
         };
         for (int i = 0; i < positions.Length; i++)
         {
-            var rock = Model(t, "Fragmento del cinturón", "Asteroide_Mineral", positions[i], 3.2f + i % 4);
+            float size = 3.2f + i % 4;
+            var rock = Model(t, "Fragmento del cinturón", "Asteroide_Mineral", positions[i], size);
             rock.localRotation = Quaternion.Euler(13 * i, 24 * i, 32 * i);
-            if (i % 2 == 0) rock.gameObject.AddComponent<BoxCollider>().size = new Vector3(.65f,.65f,.63f);
+            if (i % 2 == 0) rock.gameObject.AddComponent<SphereCollider>().radius = size * .37f;
         }
         var deposit = Group(t, "Veta suspendida", new Vector3(-1, 8, 0));
         var body = Group(deposit, "Veta sin fracturar", Vector3.zero);
@@ -97,7 +131,23 @@ internal sealed partial class ChapterBuilder
         Supply(zone, "carga-abandonada", "electronics", 7, 42, 1.4f);
         Supply(zone, "almacén", "ore", 6, 53, 1.4f);
         Sign(t, "KAEL   /   REFUGIO MINERO 07", 57, 3.15f, 1.7f, amber);
-        Relay(zone, 60, 1.4f, "REGISTRO MINERO · La carga automática partió hacia Vesper. Los depósitos se pueden abrir con un pulso de casco.");
+        var sweep = Flight(zone,"dique",new(-13,5,0),"Vuelve sobre las luces del dique",
+            "TRANSPORTE · SOCORRO|Perdimos un depósito al cruzar el cinturón. ¿Alguien puede cedernos combustible?",
+            "BEL|Sera, si me detengo y el convoy sale…",
+            "SERA · RADIO|Si puedes hacer algo, hazlo. Si no, pasaré el aviso.");
+        Patrol(zone,sweep,new(-5,10,0),20,8);
+        Enemy(zone,"vigilante","Penitent_Watcher",24,.65f,EnemyRank.Unit);
+        Enemy(zone,"incensario","Penitent_Censer",40,1.4f,EnemyRank.Unit);
+        Enemy(zone,"flotante","Floating_Sentinel",53,1.4f,EnemyRank.Unit);
+        Beat(zone,"combate",ChapterAction.Clear,"Despeja el dique minero. La ayuda al transporte es opcional.");
+        var sos = Group(t, "Transporte a la deriva", Vector3.zero);
+        zone.distress = sos.gameObject;
+        Sign(sos,"SOS   /   TRANSPORTE 16",10,2.4f,1.3f,amber);
+        Model(sos,"Transporte averiado","Satelite_Chatarra",new(11,1.7f,4),4);
+        Relay(zone,9,0,"auxilio","Auxiliar al transporte · 8 de combustible (opcional)");
+        Relay(zone,60,1.4f,"registro","Consultar el registro de traslados →",
+            "REGISTRO|Convoy de prisioneros. Escala técnica: colonia de Neral.",
+            "BEL|Aquí está su código de receptor. Ren iba a bordo.");
     }
 
     void Neral(ChapterLocation zone)
@@ -116,7 +166,7 @@ internal sealed partial class ChapterBuilder
         }
         Arch(t, 76, 2.65f, amber, false);
         Arch(t, 88, 2.65f, amber, false);
-        Supply(zone, "casco-caído", "scrap", 14, 8, 0);
+        Supply(zone, "casco-caído", "scrap", 14, 11, 0);
         Supply(zone, "botiquín", "medkit", 2, 23, .65f);
         Supply(zone, "muestra", "basalt", 16, 37, 1.35f);
         Checkpoint(t, 51, 2);
@@ -127,7 +177,27 @@ internal sealed partial class ChapterBuilder
         Enemy(zone, "flagelante", "Penitent_Flagellant", 44, 1.35f, EnemyRank.Unit);
         Enemy(zone, "vigía-observatorio", "Penitent_Watcher", 62, 2, EnemyRank.Unit);
         Enemy(zone, "flotante", "Floating_Sentinel", 80, 2.65f, EnemyRank.Unit);
-        Relay(zone, 87, 2.65f, "ECO DE NERAL · En coordenadas de Nox, la orden «resguardar a los nuestros» sigue activa. ¿Quiénes eran los suyos?", true);
+        for (int i = 0; i < 3; i++)
+        {
+            float x = 7 + i*3.5f;
+            Cube(t,"Vivienda vacía",new(x,1.65f,1),new(3.3f,3.3f,1.2f),trim);
+            Cube(t,"Puerta abierta",new(x,1.07f,.35f),new(1.16f,2.14f,.15f),steel);
+            Cube(t,"Foto de familia",new(x+1,1.47f,.25f),new(.45f,.57f,.09f),ivory);
+        }
+        Cube(t,"Camión de juguete",new(7,.15f,-2.9f),new(.58f,.27f,.23f),rust);
+        Cube(t,"Cabina de juguete",new(7.16f,.35f,-2.9f),new(.23f,.25f,.23f),amber);
+        Supply(zone,"trastienda","electronics",5,16,0,-.7f);
+        Relay(zone,8,0,"recuerdo","Examinar las casas vacías →",
+            "ORDEN DE REUBICACIÓN|Abandonen las viviendas. Solo se permite lo que quepa en una mano.",
+            "BEL|Ese camión… Ren tenía uno igual.",
+            "RECUERDO · BEL|¡Era tu última ración! ¿Y mañana qué vas a comer?",
+            "RECUERDO · REN|Él no tiene suficiente para hoy.",
+            "RECUERDO · BEL|Toma la mitad de la mía. Y deja de mirarme así.");
+        Beat(zone, "combate", ChapterAction.Clear, "Despeja las terrazas de Neral.");
+        Relay(zone,87,2.65f,"traslado","Buscar a Ren entre los prisioneros →",
+            "CENSO|Ren · comunicaciones. Estado: vivo. Asignación forzosa: archivo de control.",
+            "BEL|¡Sera, está vivo! Tengo su número, pero la dirección está cortada.",
+            "SERA · RADIO|Ven a Eryon. Aquí tengo el resto del índice.");
     }
 
     void K17(ChapterLocation zone)
@@ -144,7 +214,7 @@ internal sealed partial class ChapterBuilder
             Cube(t, "Conducto de emergencia", new Vector3(7 + i * 9.7f, 2.4f + .4f * (i % 2), 2.05f),
                 new Vector3(10, .23f, .4f), i % 3 == 0 ? amber : rust);
         Crates(t, (12, 0), (22, .45f), (39, .45f), (54, 1.2f), (68, 1.2f), (84, 1.2f));
-        Sign(t, "K–17   //   EVACUACIÓN", 12, 3.15f, 2.65f, amber);
+        Sign(t, "K–17   //   INTERROGATORIOS", 12, 3.15f, 2.65f, violet);
         Sign(t, "ARCHIVO DE INCIDENTES   →", 69, 3.45f, 2.65f, amber);
         Hazard(t, "Cables en arco", new Vector3(30, .85f, -4), new Vector3(2.9f, .65f, 4.2f), amber, true, 20);
         Hazard(t, "Fuga de reactor", new Vector3(60, 1.6f, -4), new Vector3(2.15f, .55f, 4.3f), amber, true, 20);
@@ -158,9 +228,17 @@ internal sealed partial class ChapterBuilder
         Enemy(zone, "patrulla", "Penitent_Flagellant", 15, 0, EnemyRank.Unit);
         Enemy(zone, "incensario", "Penitent_Censer", 29, .45f, EnemyRank.Unit);
         Enemy(zone, "apoyo", "Penitent_Watcher", 31.5f, .45f, EnemyRank.Veteran, -2.5f);
-        Enemy(zone, "mártir", "Mechanical_Martyr", 58, 1.2f, EnemyRank.Unit);
+        Enemy(zone, "arconte", "Penitent_Archon", 72, 1.2f, EnemyRank.Elite);
         Enemy(zone, "flotante", "Floating_Sentinel", 79, 1.2f, EnemyRank.Veteran);
-        Relay(zone, 86, 1.2f, "ARCHIVO K-17 · No aprendieron nuestras órdenes. Las reconocieron. La autorización de Nox es anterior a la colonia.", true);
+        Relay(zone,8,0,"interrogatorio","Usar el módulo de Sera en el primer enlace →",
+            "ARCHIVO · INTERROGATORIO|Tu trabajo mantendrá el orden. Todo será más fácil.",
+            "REN · GRABACIÓN|¿Para quién?",
+            "ARCHIVO|Sujeto transferido al sector de detención de la Ciudadela.");
+        Beat(zone, "combate", ChapterAction.Clear, "Neutraliza la guardia de K-17.");
+        Relay(zone,86,1.2f,"frecuencias","Copiar las frecuencias del bloqueo →",
+            "BEL|Celda 14. Y aquí están las frecuencias de paso por Nox…",
+            "BEL|Sera, te estoy enviando algo más. Son los registros de los otros prisioneros. Hay direcciones completas.",
+            "SERA · RADIO|Recibido. Ya podemos empezar a buscarlos.");
     }
 
     void Eryon(ChapterLocation zone)
@@ -180,19 +258,34 @@ internal sealed partial class ChapterBuilder
         }
         Hazard(t, "Descarga de la geoda", new Vector3(15, .43f, -4), new Vector3(2, .64f, 4.2f), emerald, true, 22);
         Hazard(t, "Emisión del santuario", new Vector3(43, 1.66f, -3.1f), new Vector3(3.6f, .65f, 6), emerald, true, 22);
-        Hazard(t, "Emisión del archivo", new Vector3(77, 2.96f, -4.1f), new Vector3(4, .69f, 5.2f), emerald, true, 22);
+        Sign(t,"REFUGIO   /   CORREDOR CIVIL",76,5,1.8f,cyan);
         Supply(zone, "cartucho", "fuel", 2, 10, 0);
         Supply(zone, "geoda", "ore", 13, 24, .55f);
         Supply(zone, "enclave", "crystal", 5, 37, 1.25f);
         Checkpoint(t, 54.5f, 1.85f);
         Supply(zone, "restos", "scrap", 12, 59, 1.85f);
         Supply(zone, "veta-antigua", "crystal", 7, 81, 2.5f);
-        Enemy(zone, "custodio", "Floating_Sentinel", 29, .55f, EnemyRank.Unit);
-        Enemy(zone, "flagelante", "Penitent_Flagellant", 85, 2.5f, EnemyRank.Veteran);
-        Relay(zone, 89, 2.5f, "ARCHIVO ERYON · «Penitencia» no era un castigo. Era el nombre del pacto que mantenía cerrada la ruta de Nox.", true);
+        Supply(zone,"dispensario","medkit",3,64,1.85f);
+        Checkpoint(t,70,2.5f);
+        Civilian(t,"Sera",new(77,2.5f,-2.65f),trim);
+        for (int i = 0; i < 5; i++)
+            Change(zone,Civilian(t,"Refugiado",new(79 + i*1.8f,2.5f,-1),i % 2 == 0 ? rust : ivory).gameObject,"combate",false);
+        var meeting = Relay(zone,77,2.5f,"sera","Llegar al refugio de Sera →",
+            "SERA|Ren encontró los enlaces entre las cárceles y las fábricas de los invasores. Necesitamos los archivos que faltan.",
+            "BEL|Necesito a mi hermano.",
+            "SERA|Y te ayudaré a encontrarlo. Espera… ¡Están sobre el refugio!",
+            "BEL|Saca a las familias. Yo cubro la compuerta.");
+        Enemy(zone,"incursion","Penitent_Flagellant",85,2.5f,EnemyRank.Unit);
+        Enemy(zone,"segunda-linea","Penitent_Watcher",70,2.5f,EnemyRank.Veteran,-5,delay:6);
+        Enemy(zone,"flagelante","Penitent_Flagellant",86,2.5f,EnemyRank.Veteran,delay:13);
+        Defend(zone,meeting,"Protege la evacuación cerca de Sera",20,
+            "SERA|Último transporte fuera. Toma este módulo. Abre el relé K-17.",
+            "BEL|¿Por qué me ayudas? Ni siquiera me conocías.",
+            "SERA|Porque si nadie ayuda a nadie, ellos ya ganaron.");
+        Change(zone,Cube(t,"Restos del ataque",new(82,2.84f,-1),new(4,.68f,1.4f),ash),"combate",true);
     }
 
-    void Nox(ChapterLocation zone)
+    void Citadel(ChapterLocation zone)
     {
         var t = zone.transform;
         Dock(zone, -4, 0);
@@ -206,20 +299,58 @@ internal sealed partial class ChapterBuilder
         Rail(t, 68, 78, -8, 2.6f, trim);
         Rail(t, 86, 97, -8, 2.6f, trim);
         Model(t, "Borde del Umbral", "Portal_Ascenso", new Vector3(90, 2.5f, 3.4f), 5.7f);
-        Hazard(t, "Frente iónico de entrada", new Vector3(16, 6, .2f), new Vector3(5.6f, 3.2f, 3.8f), violet, true, 14);
+        Sign(t,"DETENCIÓN   /   14   →",28,3.7f,.5f,amber);
+        Sign(t,"ARCHIVO CENTRAL   →",71,5,.5f,violet);
+        Deck(t,16,33,.3f);
+        Cube(t,"Pasarela de mantenimiento",new(40,.98f,-7),new(18,.5f,1.75f),trim,true);
         Hazard(t, "Pulso del puente", new Vector3(39, 1.63f, -3.8f), new Vector3(2.1f, .55f, 4.1f), violet, true, 20);
         Supply(zone, "reserva", "fuel", 2, 4, 0);
         Supply(zone, "sellador", "repair", 1, 8, 0);
         Supply(zone, "enfermería", "medkit", 3, 26, .6f);
-        Enemy(zone, "vigía-del-dique", "Penitent_Watcher", 14, 0, EnemyRank.Veteran);
-        Enemy(zone, "flotante-del-puente", "Floating_Sentinel", 38, 1.25f, EnemyRank.Veteran);
-        Enemy(zone, "mártir-del-portal", "Mechanical_Martyr", 58, 1.95f, EnemyRank.Veteran);
+        Enemy(zone,"vigía-del-dique","Penitent_Watcher",14,0,EnemyRank.Veteran,beat:"ciudadela.acceso");
+        Enemy(zone,"flotante-del-puente","Floating_Sentinel",36,1.25f,EnemyRank.Veteran,beat:"ciudadela.acceso");
+        Beat(zone,"acceso",ChapterAction.Clear,"Entra por mantenimiento. Neutraliza a los dos guardias.");
+        var cell = Group(t,"Celda 14",new(44,1.25f,-2));
+        for (int i = -2; i <= 2; i++)
+            Cube(cell,"Barrote",new(i*.54f,1.5f,0),new(.13f,3,.15f),trim);
+        Change(zone,cell.gameObject,"ren",false);
+        var ren = Civilian(t,"Ren",new(44,1.25f,-2.8f),rust);
+        Change(zone,ren.gameObject,"ren",false);
+        Relay(zone,44,1.25f,"ren","Liberar a Ren en la celda 14 →",
+            "BEL|Ren…",
+            "REN|¿Bel?",
+            "BEL|Eres un idiota.",
+            "REN|Supongo que encontraste un reactor.",
+            "CELDA 14|Ren intenta levantarse. Bel lo sostiene. Durante un momento ninguno de los dos suelta al otro.",
+            "REN|El archivo central tiene las claves. Sin ellas no sabrán adónde llevan a los demás.",
+            "BEL|Bien. Vamos juntos.");
+        var atArchive = Civilian(t,"Ren",new(81,2.6f,-2.8f),rust);
+        AnimateCivilian(atArchive, ren.localPosition, new(46,1.25f,-2.6f), new(48.5f,1.95f,-2.6f),
+            new(61,1.95f,-2.6f), new(63,2.6f,-2.6f));
+        Change(zone,atArchive.gameObject,"ren",true,"celdas");
+        var hangar = Civilian(t,"Ren",new(1,0,-3),rust);
+        AnimateCivilian(hangar, atArchive.localPosition, new(63,2.6f,-2.6f), new(61,1.95f,-2.6f),
+            new(48.5f,1.95f,-2.6f), new(46,1.25f,-2.6f), new(42,1.25f,-1.1f),
+            new(31.3f,1.25f,-1.1f), new(29,.6f,-2.6f), new(19.2f,.6f,-2.6f), new(17,0,-2.6f));
+        Change(zone,hangar.gameObject,"celdas",true,"salida");
         Checkpoint(t, 66, 2.6f);
         Supply(zone, "última-guardia", "medkit", 2, 67.55f, 2.6f);
-        Enemy(zone, "flagelante-de-guardia", "Penitent_Flagellant", 77, 2.6f, EnemyRank.Veteran);
-        Enemy(zone, "incensario-de-guardia", "Penitent_Censer", 81.5f, 2.6f, EnemyRank.Unit, -2.5f);
-        Enemy(zone, "arconte", "Penitent_Archon", 86.2f, 2.6f, EnemyRank.Commander);
-        Relay(zone, 93, 2.6f, "", final: true);
+        var terminal = Relay(zone,81,2.6f,"archivo","Iniciar la descarga junto a Ren →",
+            "REN|Solo necesito un poco de tiempo. Voy a copiar también los nombres que borraron del índice.",
+            "BEL|Hazlo. Yo me encargo de la guardia.");
+        Enemy(zone,"arconte","Penitent_Archon",90,2.6f,EnemyRank.Commander);
+        Enemy(zone,"guardia","Penitent_Watcher",72,2.6f,EnemyRank.Veteran,-5.5f,delay:9);
+        Defend(zone,terminal,"Cubre a Ren durante la descarga",18,
+            "REN|Ya está. Tengo las claves. Bel, desde aquí puedo abrir las otras celdas.",
+            "BEL|Ábrelas. Que salgan por mantenimiento.");
+        for (int i = 0; i < 3; i++)
+            Change(zone,Civilian(t,"Prisionera",new(84+i*2,2.6f,-1),trim).gameObject,"celdas",false);
+        Relay(zone,85,2.6f,"celdas","Abrir todas las celdas →",
+            "CONTROL|Bloque de detención abierto. Ruta al hangar habilitada.",
+            "REN|Llevo el dispositivo. Te espero en la nave.");
+        Beat(zone,"salida",ChapterAction.Board,"Regresa al hangar con Ren y embarca ←",
+            "REN|Archivos a salvo. Estoy contigo.",
+            "BEL|Vamos a casa. Abre la carta y confirma la última trayectoria.");
     }
 
     void Supply(ChapterLocation zone, string id, string item, int amount, float x, float y, float z = Walkway, Transform parent = null)
@@ -254,7 +385,9 @@ internal sealed partial class ChapterBuilder
 
     void Checkpoint(Transform t, float x, float y)
     {
-        var checkpoint = Group(t, "Baliza de retorno", new Vector3(x, y + .05f, Walkway));
+        var zone = t.GetComponent<ChapterLocation>();
+        var checkpoint = Group(t, $"{zone.id}.baliza-{zone.beacons.Length + 1}", new Vector3(x, y + .05f, Walkway));
+        zone.beacons = zone.beacons.Append(checkpoint).ToArray();
         Trigger(checkpoint, new Vector3(1.25f, 2.3f, 8), Vector3.up * .6f);
         var action = checkpoint.gameObject.AddComponent<GroundCheckpoint>();
         Set(action, "arrival", checkpoint);
@@ -268,13 +401,23 @@ internal sealed partial class ChapterBuilder
     {
         var root = Group(t, name, point);
         Trigger(root, span);
-        var effect = Cube(root, "Plano luminoso", Vector3.zero, new Vector3(span.x, .09f, span.z), emission);
+        bool curtain = pulsing && span.y > span.x;
+        var effect = Cube(root, "Plano luminoso", Vector3.zero,
+            curtain ? new Vector3(.14f, span.y, span.z) : new Vector3(span.x, .09f, span.z), emission);
         var hazard = root.gameObject.AddComponent<ChapterHazard>();
         Set(hazard, "pulsing", pulsing);
         Set(hazard, "damage", damage);
         Set(hazard, "warning", effect.GetComponent<Renderer>());
         Set(hazard, "glow", LightAt(root, Vector3.up, emission.color, 3, 5));
         if (!pulsing) Dust(root, span, emission, 10);
+        else if (curtain)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Cube(root, "Emisor", new(0, side * span.y * .5f, 0), new(span.x, .38f, span.z), trim);
+                Cube(root, "Límite de campo", new(0, side * span.y * .5f, -span.z * .51f), new(span.x * .75f, .15f, .1f), emission);
+            }
+        }
         else
         {
             for (int side = -1; side <= 1; side += 2)
@@ -301,6 +444,10 @@ internal sealed partial class ChapterBuilder
     {
         float x = (a + b) * .5f, width = b - a;
         var floor = Cube(t, "Chapa de cubierta", new Vector3(x, y - .33f, -2.35f), new Vector3(width,.66f,12.1f), deck, true);
+        for (float seam = a + 3; seam < b; seam += 3)
+            Cube(t, "Junta de placas", new(seam, y + .006f, -2.35f), new(.045f,.012f,12.06f), steel);
+        if (a > 5) Cube(t, "Borde de salto", new(a+.09f,y+.016f,-3.9f),new(.18f,.03f,5),amber);
+        if (b > 5) Cube(t, "Borde de salto", new(b-.09f,y+.016f,-3.9f),new(.18f,.03f,5),amber);
         Cube(t, "Viga frontal", new Vector3(x,y - .46f,-8.44f), new Vector3(width,.36f,.25f), steel);
         Cube(t, "Costura de cubierta", new Vector3(x,y + .018f,-6.36f), new Vector3(width,.033f,.055f), trim);
         for (float rail = a + .65f; rail < b; rail += 2.65f)
@@ -312,6 +459,9 @@ internal sealed partial class ChapterBuilder
     {
         float x = (a + b) * .5f, width = b - a;
         Cube(t, "Terraza de roca", new Vector3(x,y - .67f,-2.95f), new Vector3(width,1.34f,11.5f), surface, true);
+        for (int side = -1; side <= 1; side += 2)
+            for (int n = 0; n < 3; n++)
+                Cube(t, "Marca de senda", new(x + side*(width*.5f-.22f), y+.018f, -3.3f-n*.72f), new(.22f,.04f,.42f), amber);
         Cube(t, "Manto quebrado", new Vector3(x - .3f,y - 2,-2.6f), new Vector3(width - 1.2f,2.1f,10.2f), basalt);
         for (int i = 0; i < Mathf.FloorToInt(width / 2.25f); i++)
             Cube(t, "Estrato fracturado", new Vector3(a + 1.5f + i * 2.25f,y - 1.15f - .38f * (i % 3),-8.72f + .3f * (i % 2)),
@@ -374,10 +524,22 @@ internal sealed partial class ChapterBuilder
     static Transform Model(Transform t, string name, string prefab, Vector3 p, float size)
     {
         var asset = Load<GameObject>($"Ambiente/Obstaculos/Prefabs/{prefab}.prefab");
-        var model = Instance(asset, t, name, p).transform;
-        model.localScale *= size / 2;
+        var pivot = Group(t, name, p);
+        var model = Instance(asset, pivot, prefab, Vector3.zero).transform;
+        // Los prefabs de la ruta de vuelo usan distintas escalas y orígenes de Blender.
+        var meshes = model.GetComponentsInChildren<MeshRenderer>();
+        if (meshes.Length == 0) throw new System.InvalidOperationException($"No hay mallas activas en {prefab}.");
+        Bounds bounds = meshes[0].bounds;
+        foreach (var mesh in meshes) bounds.Encapsulate(mesh.bounds);
+        float extent = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
+        if (!float.IsFinite(extent) || extent <= 0) throw new System.InvalidOperationException($"Escala inválida en {prefab}.");
+        float factor = size / extent;
+        Vector3 center = bounds.center;
+        if (size <= 1) center.y = bounds.min.y;
+        model.localPosition = -pivot.InverseTransformPoint(center) * factor;
+        model.localScale *= factor;
         foreach (var collider in model.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
         foreach (var obstacle in model.GetComponentsInChildren<RocketRouteObstacle>(true)) obstacle.enabled = false;
-        return model;
+        return pivot;
     }
 }

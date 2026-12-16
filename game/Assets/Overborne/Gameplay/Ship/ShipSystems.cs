@@ -7,7 +7,7 @@ using UnityEngine;
 [RequireComponent(typeof(NaveController), typeof(ResourceInventory))]
 public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
 {
-    const string MissingUpgradeMaterials = "Materiales insuficientes en la mochila.";
+    string MissingUpgradeMaterials => Campaign ? "Materiales insuficientes en el baúl." : "Materiales insuficientes en la mochila.";
 
     [SerializeField] ShipUpgradeCatalog catalog;
     [SerializeField] ShipVisualAssembler visuals;
@@ -42,7 +42,9 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
     public ResourceInventory Cargo { get; private set; }
     public CargoHatch Hatch { get; private set; }
     internal ChapterProgress Chapter { get; private set; }
-    internal bool HasSave => store.Exists;
+    internal bool Campaign => validateChapter != null;
+    internal bool HasSave { get; private set; }
+    internal bool HasFile => store.Exists;
     public event Action Changed;
 
     void Awake()
@@ -94,8 +96,11 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
 
     void LateUpdate()
     {
-        if (Integrity > 0 && Time.time >= shieldReadyAt)
+        if (Integrity > 0 && Shield < maxShield && Time.time >= shieldReadyAt && Time.deltaTime > 0)
+        {
             Shield = Mathf.MoveTowards(Shield, maxShield, shieldRecovery * Time.deltaTime);
+            if (chapterActive) MarkDirty();
+        }
         bool grounded = Flight.Estado is NaveController.NavigationState.Grounded or NaveController.NavigationState.Landing;
         visuals.Animate(Time.deltaTime, grounded, cargoOpen, Flight.Fuel01, Integrity01,
             Flight.EngineVisual, Flight.CorrectionVisual, Flight.Boost01, Flight.Estado == NaveController.NavigationState.Braking);
@@ -134,6 +139,7 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
     internal bool TryUseSupply(CrewSession crew, bool repair, out string message, ResourceDefinition fromHatch = null)
     {
         message = "Suministros no disponibles.";
+        if (Campaign) { message = "Usa los servicios del puerto con la nave aterrizada."; return false; }
         if (applying || crew == null || crew.InputBlocked) return false;
         bool allowed = fromHatch == null
             ? crew.CurrentShip == Boarding && crew.Mode == CrewSession.TravelMode.Pilot && crew.Actor.Alive &&
@@ -201,17 +207,30 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         return ValidateMaterials(next.Costs);
     }
 
-    string ValidateMaterials(ShipUpgradeCost[] costs) =>
-        backpack.StagePayment(costs) == null ? MissingUpgradeMaterials : null;
+    bool StageMaterials(ShipUpgradeCost[] costs, out Backpack bag, out Dictionary<ResourceDefinition, int> cargo)
+    {
+        cargo = null;
+        bag = backpack.StagePayment(Campaign ? Array.Empty<ShipUpgradeCost>() : costs);
+        if (!Campaign) return bag != null;
+        cargo = new(Cargo.Items);
+        foreach (var cost in costs)
+        {
+            if (cost.Amount <= 0 || !cargo.TryGetValue(cost.Resource, out int count) || count < cost.Amount) return false;
+            if (count == cost.Amount) cargo.Remove(cost.Resource);
+            else cargo[cost.Resource] = count - cost.Amount;
+        }
+        return true;
+    }
+
+    string ValidateMaterials(ShipUpgradeCost[] costs) => StageMaterials(costs, out _, out _) ? null : MissingUpgradeMaterials;
 
     public bool TryUpgrade(ShipUpgradeDefinition next, CrewSession crew, Merchant merchant, out string message)
     {
         message = ValidateUpgrade(next, crew, merchant);
         if (message != null) return false;
-        var stagedBag = backpack.StagePayment(next.Costs);
-        if (stagedBag == null) { message = MissingUpgradeMaterials; return false; }
+        if (!StageMaterials(next.Costs, out var stagedBag, out var cargo)) { message = MissingUpgradeMaterials; return false; }
         return TryApply(Levels.With(next.Category, next.Tier), Flight.CombustibleActual, Integrity, true,
-            out message, stagedBag);
+            out message, stagedBag, cargo);
     }
 
     public string ValidateWeaponUpgrade(CrewSession crew, Merchant merchant)
@@ -272,22 +291,22 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
     bool CommitCrewUpgrade(ShipUpgradeCost[] costs, out string message, Action install = null,
         int? backpackTier = null, int? weaponTier = null, int? survivalTier = null)
     {
-        var stagedBag = backpack.StagePayment(costs);
-        if (stagedBag == null) { message = MissingUpgradeMaterials; return false; }
+        if (!StageMaterials(costs, out var stagedBag, out var cargo)) { message = MissingUpgradeMaterials; return false; }
         if (backpackTier.HasValue) stagedBag.SetTier(backpackTier.Value);
         applying = true;
         try
         {
-            try { store.Write(Snapshot(Levels, Flight.CombustibleActual, Integrity, Cargo.Items, stagedBag, weaponTier, survivalTier)); }
+            try { store.Write(Snapshot(Levels, Flight.CombustibleActual, Integrity, cargo ?? Cargo.Items, stagedBag, weaponTier, survivalTier)); }
             catch (Exception error)
             {
                 message = $"No se pudo guardar la mejora: {error.Message}";
                 return false;
             }
             backpack.Replace(stagedBag);
+            if (cargo != null) Cargo.ReplaceContents(cargo);
             try { install?.Invoke(); }
             catch (Exception error) { Debug.LogException(error, this); }
-            try { backpack.NotifyChanged(); }
+            try { backpack.NotifyChanged(); if (cargo != null) Cargo.NotifyChanged(); }
             catch (Exception error) { Debug.LogException(error, this); }
             dirty = false;
             savedFuel = Flight.CombustibleActual;
@@ -297,12 +316,13 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         finally { applying = false; }
     }
 
-    bool TryApply(ShipUpgradeState state, float fuel, float integrity, bool persist, out string message, Backpack stagedBag = null)
+    bool TryApply(ShipUpgradeState state, float fuel, float integrity, bool persist, out string message,
+        Backpack stagedBag = null, Dictionary<ResourceDefinition, int> cargo = null)
     {
         applying = true;
         try
         {
-            Apply(state, fuel, integrity, null, persist, stagedBag);
+            Apply(state, fuel, integrity, cargo, persist, stagedBag);
             message = "Configuración aplicada";
             return true;
         }
@@ -348,6 +368,13 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         Hatch = hatch;
         Levels = state;
         Stats = stats;
+        if (Campaign)
+        {
+            maxShield = stats.ShieldCapacity;
+            shieldRecovery = stats.ShieldRecovery;
+            shieldDelay = stats.ShieldDelay;
+            Shield = !ready ? maxShield : Mathf.Min(Shield, maxShield);
+        }
         Integrity = integrity;
         Flight.ApplyShipStats(stats, fuel, staged.Count != 0);
         Cargo.SetCapacity(stats.CargoCapacity);
@@ -392,7 +419,8 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         var savedBackpack = stagedBag ?? backpack;
         var data = new ShipSaveData
         {
-            Version = Chapter == null ? 3 : 4, Chapter = Chapter, Trade = trade,
+            Version = Chapter == null ? 3 : 5, Chapter = Chapter, Trade = trade,
+            Shield = Shield, ShieldWait = Mathf.Max(0, shieldReadyAt - Time.time),
             ShipId = shipId, Levels = state, Fuel = fuel, Integrity = integrity,
             Backpack = savedBackpack?.Snapshot(savedBackpack.Tier),
             CrewCombat = weaponTier > 0 ? new CrewCombatSaveData
@@ -415,6 +443,7 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         try
         {
             store.Write(Snapshot(Levels, fuel, Integrity, Cargo.Items));
+            HasSave = true;
             Flight.SetFuel(fuel);
             dirty = false;
             savedFuel = Flight.CombustibleActual;
@@ -428,53 +457,31 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         }
     }
 
+    internal string InspectCampaignSave()
+    {
+        if (!store.Exists)
+            return File.Exists(Path.Combine(Application.persistentDataPath, "chapter-one.json"))
+                ? "Capítulo I (v4) conservado aparte. Inicia la nueva campaña desde la Tierra." : null;
+        try
+        {
+            store.ReadValid(PrepareLoad, out bool recovered);
+            HasSave = true;
+            return recovered ? "Partida dañada. Continuar recuperará la última copia válida." : null;
+        }
+        catch (Exception error)
+        {
+            HasSave = false;
+            return $"Guardado no disponible: {error.Message}";
+        }
+    }
+
     public bool Load(out string message)
     {
         if (applying || !store.Exists) { message = "No hay un guardado disponible"; return false; }
         try
         {
-            var data = store.Read();
-            if (data == null || data.Version is not (1 or 2 or 3 or 4) || data.ShipId != shipId || data.Levels == null ||
-                !data.Levels.Valid || !float.IsFinite(data.Fuel) || !float.IsFinite(data.Integrity) || data.Cargo == null)
-                throw new InvalidDataException("Guardado incompatible.");
-            if (validateChapter == null ? data.Version == 4 : data.Version != 4 || !validateChapter(data.Chapter))
-                throw new InvalidDataException("Progreso del capítulo incompatible.");
-            var contents = new Dictionary<ResourceDefinition, int>();
-            foreach (var stack in data.Cargo)
-            {
-                if (ResourceDefinition.IsRetiredId(stack.Resource)) continue;
-                var resource = Array.Find(catalog.Resources, item => item.id == stack.Resource);
-                if (resource == null || stack.Amount <= 0 || !contents.TryAdd(resource, stack.Amount))
-                    throw new InvalidDataException($"Pila desconocida o inválida: {stack.Resource}");
-            }
-            var loaded = backpack?.Read(data.Version == 1 ? null : data.Backpack, catalog.Resources);
-            var combat = data.Version >= 3 ? data.CrewCombat : null;
-            var loadedTrade = TradeSaveData.Read(data.Trade);
-            // Older saves had no survival level; their combat stats were the base values.
-            int survivalTier = combat is { SurvivalTier: not 0 } ? combat.SurvivalTier : 1;
-            var survival = crewWeapon?.Balance.Survival(survivalTier);
-            if (combat != null && (combat.WeaponTier is < 1 or > CombatBalance.MaxWeaponTier || combat.Health < 0 ||
-                survivalTier < 1 || (crewWeapon != null &&
-                (crewWeapon.Balance.Weapon(combat.WeaponTier) == null || survivalTier > 1 && survival == null))))
-                throw new InvalidDataException("Estadísticas de combate guardadas inválidas.");
-            applying = true;
-            try
-            {
-                crewSession?.CloseTrade();
-                Apply(data.Levels, data.Fuel, data.Integrity, contents, false, loaded, loadedTrade);
-                if (crewActor != null && crewWeapon != null)
-                {
-                    crewWeapon.SetTier(combat?.WeaponTier ?? 1);
-                    crewWeapon.ResetWeapon();
-                    crewActor.SetSurvivalTier(survivalTier, survival);
-                    crewActor.LoadHealth(combat?.Health ?? crewActor.MaxHealth);
-                    if (!crewActor.Alive) crewSession.CloseInventory();
-                }
-            }
-            finally { applying = false; }
-            Chapter = data.Version == 4 ? data.Chapter : null;
-            dirty = false;
-            savedFuel = Flight.CombustibleActual;
+            Action apply = Campaign ? store.ReadValid(PrepareLoad, out _) : PrepareLoad(store.Read());
+            apply();
             message = "Nave reconstruida desde el guardado";
             return true;
         }
@@ -485,12 +492,77 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         }
     }
 
+    Action PrepareLoad(ShipSaveData data)
+    {
+        if (data == null || data.Version is not (1 or 2 or 3 or 5) || data.ShipId != shipId || data.Levels == null ||
+            !data.Levels.Valid || !float.IsFinite(data.Fuel) || !float.IsFinite(data.Integrity) || data.Cargo == null)
+            throw new InvalidDataException("Guardado incompatible.");
+        if (Campaign != (data.Version == 5) || Campaign && (!validateChapter(data.Chapter) ||
+            data.CrewCombat == null || data.Backpack?.Pickups == null || data.Trade == null ||
+            !float.IsFinite(data.Shield) || !float.IsFinite(data.ShieldWait) || data.ShieldWait < 0 ||
+            data.Shield < 0 || data.Fuel < 0 || data.Integrity < 0))
+            throw new InvalidDataException("Progreso del capítulo incompatible.");
+        var contents = new Dictionary<ResourceDefinition, int>();
+        foreach (var stack in data.Cargo)
+        {
+            if (ResourceDefinition.IsRetiredId(stack.Resource)) continue;
+            var resource = Array.Find(catalog.Resources, item => item.id == stack.Resource);
+            if (resource == null || stack.Amount <= 0 || !contents.TryAdd(resource, stack.Amount))
+                throw new InvalidDataException($"Pila desconocida o inválida: {stack.Resource}");
+        }
+        var loaded = backpack?.Read(data.Version == 1 ? null : data.Backpack, catalog.Resources);
+        var combat = data.Version >= 3 ? data.CrewCombat : null;
+        var loadedTrade = TradeSaveData.Read(data.Trade);
+        // Older saves had no survival level; their combat stats were the base values.
+        int survivalTier = combat is { SurvivalTier: not 0 } ? combat.SurvivalTier : 1;
+        var survival = crewWeapon?.Balance.Survival(survivalTier);
+        if (combat != null && (combat.WeaponTier is < 1 or > CombatBalance.MaxWeaponTier || combat.Health < 0 ||
+            survivalTier < 1 || (crewWeapon != null &&
+            (crewWeapon.Balance.Weapon(combat.WeaponTier) == null || survivalTier > 1 && survival == null))))
+            throw new InvalidDataException("Estadísticas de combate guardadas inválidas.");
+        if (Campaign)
+        {
+            var stats = catalog.Calculate(data.Levels);
+            long slots = 0;
+            foreach (var pair in contents) slots += (pair.Value + (long)pair.Key.StackLimit - 1) / pair.Key.StackLimit;
+            if (slots > stats.CargoCapacity || data.Shield > stats.ShieldCapacity || data.Fuel > stats.MaxFuel ||
+                data.Integrity > stats.MaxIntegrity || data.ShieldWait > 6)
+                throw new InvalidDataException("Reservas de la nave fuera de límites.");
+        }
+        return () =>
+        {
+            applying = true;
+            try
+            {
+                crewSession?.CloseTrade();
+                Apply(data.Levels, data.Fuel, data.Integrity, contents, false, loaded, loadedTrade);
+                if (Campaign)
+                {
+                    Shield = data.Shield;
+                    shieldReadyAt = Time.time + data.ShieldWait;
+                }
+                if (crewActor != null && crewWeapon != null)
+                {
+                    crewWeapon.SetTier(combat?.WeaponTier ?? 1);
+                    crewWeapon.ResetWeapon();
+                    crewActor.SetSurvivalTier(survivalTier, survival);
+                    crewActor.LoadHealth(combat?.Health ?? crewActor.MaxHealth);
+                    if (!crewActor.Alive) crewSession.CloseInventory();
+                }
+            }
+            finally { applying = false; }
+            Chapter = Campaign ? data.Chapter : null;
+            dirty = false;
+            savedFuel = Flight.CombustibleActual;
+        };
+    }
+
     void MarkDirty() => dirty = true;
 
-    internal void BindChapter(Func<ChapterProgress, bool> validate)
+    internal void BindChapter(Func<ChapterProgress, bool> validate, string testPath = null)
     {
         validateChapter = validate;
-        store = new ShipSaveStore(Path.Combine(Application.persistentDataPath, "chapter-one.json"));
+        store = new ShipSaveStore(testPath ?? Path.Combine(Application.persistentDataPath, "overborne-campaign.json"));
     }
 
     internal void SetChapter(ChapterProgress progress)

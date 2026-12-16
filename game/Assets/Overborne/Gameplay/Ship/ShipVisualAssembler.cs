@@ -155,13 +155,13 @@ public sealed class ShipVisualAssembler : MonoBehaviour
     public void OpenRamp()
     {
         rampUntil = Time.time + 1.7f;
-        if (effects != null && effects.clip != null) effects.PlayOneShot(effects.clip);
+        if (effects != null && effects.clip != null) effects.PlayOneShot(effects.clip, ChapterSound.EffectGain);
     }
 
     public void Impact(Vector3 point, Vector3 normal, AudioClip sound)
     {
         damageFlash = 1;
         if (impact != null) Instantiate(impact, point, Quaternion.LookRotation(normal));
-        if (effects != null && sound != null) effects.PlayOneShot(sound);
+        if (effects != null && sound != null) effects.PlayOneShot(sound, ChapterSound.EffectGain);
     }
 }

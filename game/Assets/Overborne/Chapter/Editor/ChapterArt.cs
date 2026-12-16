@@ -116,9 +116,16 @@ internal sealed partial class ChapterBuilder
         }
         if (planet)
         {
-            Planet(farBoxes, id, glow, id == "diorama" ? new Vector3(10.1f, -5.4f, 58) : new Vector3(29, -9, 58), id == "diorama" ? 7.8f : 12);
+            Vector3 center = id switch
+            {
+                "diorama" => new(10.1f, -5.4f, 58),
+                "orbita" => new(31, -1.5f, 58),
+                "huida" => new(57, -14.5f, 58),
+                _ => new(29, -9, 58)
+            };
+            Planet(farBoxes, id, glow, center, id == "diorama" ? 7.8f : id == "huida" ? 18 : 12);
             Planet(farBoxes, $"{id}-luna", new Color(.54f,.46f,.65f),
-                id == "diorama" ? new Vector3(-11, -3.6f, 56) : new Vector3(56, -6, 56), 2.5f);
+                id == "diorama" ? new Vector3(-3.8f, -2.6f, 56) : new Vector3(56, -6, 56), 2.5f);
         }
         Batch(far, "Bandas de nebulosa y estrellas", $"{id}-firmamento", farBoxes);
 
@@ -126,10 +133,43 @@ internal sealed partial class ChapterBuilder
         for (int i = 0; i < 33; i++)
         {
             float x = i * width / 27 - width * .35f, y = Range(-7,-3), h = Range(1.3f,6.3f);
+            if (id is "orbita" or "huida") y -= 13;
             nearBoxes.Add((silhouette, new Vector3(x,y,24+i%3*4), new Vector3(Range(5,10),h,3.1f)));
             nearBoxes.Add((rim, new Vector3(x,y+h*.48f,22+i%3*4), new Vector3(Range(1.7f,4.8f),.22f,1f)));
             if (i % 7 == 0)
                 nearBoxes.Add((rim, new Vector3(x, y + h * .55f, 25 + i % 3 * 4), new Vector3(1.3f,h*1.8f,2.1f)));
+        }
+        if (id is "tierra" or "regreso" or "vesper" or "ciudadela" or "ader")
+        {
+            bool occupied = id is "ciudadela" or "ader";
+            bool dawn = id == "regreso";
+            var light = Unlit("Ventanas terrestres", new Color(.85f,.43f,.23f));
+            for (int i = 0; i < 38; i++)
+            {
+                float x = -38 + i * 3.5f, z = 15 + (i % 4) * 1.5f;
+                float top = occupied ? 3 + 4 * (i % 3) : Range(dawn ? -1 : 1, dawn ? 3 : 6);
+                float widthAtBase = occupied ? 2.35f : Range(1.7f,3.6f);
+                nearBoxes.Add((silhouette,new(x,top*.5f-4,z),new(widthAtBase,top+8,1)));
+                nearBoxes.Add((rim,new(x,top,z),new(widthAtBase+.15f,.15f,1.1f)));
+                if (occupied)
+                {
+                    nearBoxes.Add((rim,new(x,top-3,z-.58f),new(.19f,5,.1f)));
+                    nearBoxes.Add((rim,new(x,top+.7f,z),new(.7f,1.4f,.52f)));
+                    nearBoxes.Add((star,new(x,top+1.42f,z),new(.24f,.13f,.24f)));
+                }
+                else
+                {
+                    for (int j = 0; j < 7; j++)
+                        if (random.Next(3) > 0)
+                            nearBoxes.Add((j % 4 == 0 ? light : rim,
+                                new(x+(j%2-.5f)*.81f,top-.55f-j*.45f,z-.54f),new(.44f,.14f,.1f)));
+                    if (i % 3 == 0)
+                    {
+                        nearBoxes.Add((rim,new(x,top+.7f,z),new(.09f,1.4f,.15f)));
+                        nearBoxes.Add((light,new(x,top+1.42f,z),new(.17f,.14f,.14f)));
+                    }
+                }
+            }
         }
         Batch(middle, "Horizonte escalonado", $"{id}-horizonte", nearBoxes);
         if (id != "diorama") Dust(parent, new Vector3(width * .9f, 19, 13), dimStar, 11, new Vector3(width / 4, 6, 2));
@@ -152,30 +192,6 @@ internal sealed partial class ChapterBuilder
                 Material m = r > 44 && x - y < 0 ? edge : x - y + ((x + 2*y) % 4) < 3 ? light : dark;
                 boxes.Add((m, center + new Vector3(x * step, y * step, -z), new Vector3(step+.014f, step+.014f, 1.9f)));
             }
-    }
-
-    Texture2D BodyIcon(string id, int index)
-    {
-        const int size = 24;
-        var image = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = id, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-        var pixels = new Color[size * size];
-        bool station = index is 1 or 4;
-        for (int y = -11; y < 12; y++)
-            for (int x = -11; x < 12; x++)
-            {
-                int a = Mathf.Abs(x), b = Mathf.Abs(y), r = x*x+y*y;
-                bool hull = station ? a < 7 && b < 4 || a < 3 && b < 8 || a > 7 && a < 11 && b < 2 :
-                    index == 2 ? (x+4)*(x+4)+(y-2)*(y-2) < 20 || (x-5)*(x-5)+(y+3)*(y+3) < 15 :
-                    index == 6 ? r is >= 29 and < 66 : r < (index == 3 ? 43 : 68);
-                if (!hull) continue;
-                float brightness = x - y + (x + y) % 4 < 0 ? .88f : .49f;
-                if (station && (a < 2 || (a+b) % 5 == 1)) brightness = 1.25f;
-                pixels[x + 11 + (y + 11) * size] = Color.Lerp(new Color(.12f,.19f,.28f), Skies[index] * 1.55f, brightness);
-                pixels[x + 11 + (y + 11) * size].a = 1;
-            }
-        image.SetPixels(pixels);
-        image.Apply();
-        return Save(image, $"{ArtPath}/mapa-{id}.asset");
     }
 
     Material Unlit(string name, Color color)

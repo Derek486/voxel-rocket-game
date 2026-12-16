@@ -69,7 +69,6 @@ internal sealed class ShipUpgradeView
         crew.Inventory.Changed += Invalidate;
         preview = new EngineeringPreview(ship.Catalog);
         Render();
-        preview.Visible = true;
     }
 
     internal void Update()
@@ -116,7 +115,7 @@ internal sealed class ShipUpgradeView
         return true;
     }
 
-    void SelectTab(int index)
+    internal void SelectTab(int index)
     {
         if (tab == index || Confirming) return;
         tab = index;
@@ -321,7 +320,8 @@ internal sealed class ShipUpgradeView
             action.style.marginTop = 6;
             action.style.justifyContent = Justify.Center;
             Plate(action, allowed ? UpgradeFill : Ink, allowed ? Orange : Metal, 6, allowed ? 2 : 1);
-            string caption = Confirming ? $"[E] CONFIRMAR NIVEL {quotedLevel}" : $"[E] MEJORAR A NIVEL {Level + 1}";
+            string key = ship.Campaign ? "Enter" : "E";
+            string caption = Confirming ? $"[{key}] CONFIRMAR NIVEL {quotedLevel}" : $"[{key}] MEJORAR A NIVEL {Level + 1}";
             TextLine(action, caption, 16, allowed ? Orange : Muted, true);
             action.AddManipulator(new Clickable(Purchase));
             if (Confirming) TextLine(details, "Esc · Cancelar", 13, Muted).style.marginTop = 4;
@@ -342,7 +342,7 @@ internal sealed class ShipUpgradeView
             {
                 future.MoveNext();
                 string title = name == "Giro máximo" ? "Maniobrabilidad" : name;
-                bool lowerIsBetter = name == "Tiempo de autoalineación";
+                bool lowerIsBetter = name is "Tiempo de autoalineación" or "Demora";
                 Stat(parent, title, value, next == null ? null : future.Current.value, unit, lowerIsBetter);
             }
         }
@@ -398,12 +398,12 @@ internal sealed class ShipUpgradeView
     void DrawCosts(VisualElement parent, ShipUpgradeCost[] costs)
     {
         var header = Row(parent);
-        TextLine(header, "MATERIALES DE LA MOCHILA", 12, Cyan, true).style.flexGrow = 1;
+        TextLine(header, ship.Campaign ? "MATERIALES DEL BAÚL" : "MATERIALES DE LA MOCHILA", 12, Cyan, true).style.flexGrow = 1;
         TextLine(header, "DISP. / REQ.", 11, Muted, true);
         foreach (var cost in costs)
         {
             if (cost.Resource == null) continue;
-            int available = crew.Inventory.Count(cost.Resource);
+            int available = ship.Campaign ? ship.Cargo.Count(cost.Resource) : crew.Inventory.Count(cost.Resource);
             var row = Row(parent);
             row.style.height = 21;
             row.style.borderBottomWidth = 1;

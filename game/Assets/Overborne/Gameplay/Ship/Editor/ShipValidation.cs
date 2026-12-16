@@ -38,10 +38,15 @@ public static class ShipValidation
         Check(Object.FindObjectsByType<ResourcePickup>().Length >= 14, "Suministros reales en ambos extremos de la ruta");
         EditorSceneManager.OpenScene("Assets/Overborne/Escenas/Overborne_ChapterI.unity");
         var docks = Object.FindObjectsByType<ChapterLocation>(FindObjectsInactive.Include);
-        Check(docks.Length == 7 && docks.All(zone => zone.landingDeck != null && zone.landingDeck.transform.IsChildOf(zone.transform)),
+        Object.FindAnyObjectByType<ChapterSession>().ValidateGraph();
+        Check(docks.Length == 12 && docks.All(zone => zone.landingDeck != null && zone.landingDeck.transform.IsChildOf(zone.transform)),
             "Todas las ubicaciones del capítulo tienen cubierta de atraque");
         EditorSceneManager.OpenScene(PlaygroundBuilder.ScenePath);
         Check(Object.FindObjectsByType<PlaygroundStation>().Any(s => s.Title == "Nave modular"), "Estación modular incluida");
+        var slots = Object.FindObjectsByType<PlaygroundEnemySlot>(FindObjectsInactive.Include);
+        foreach (EnemyArchetype type in Enum.GetValues(typeof(EnemyArchetype)))
+            if (type != EnemyArchetype.Legacy)
+                Check(slots.Any(slot => slot.Archetype == type), $"Falta un puesto de prueba para {type}");
         SessionState.SetBool(Pending, true);
         EditorApplication.isPlaying = true;
     }
@@ -99,6 +104,7 @@ public static class ShipValidation
                 CheckHud(crew, false);
                 CheckContinuousFire(crew);
                 CheckPistolFeedback(crew);
+                CheckPatrol(crew);
                 EngineeringTransactions(crew);
                 Transactions();
                 InventoryTransactions();
@@ -202,8 +208,8 @@ public static class ShipValidation
                 Check((bool)visible.GetValue(crew) && weapon.Ready, "Apuntar muestra la mira sin disparar");
                 var firing = aiming.WithButton(MouseButton.Left);
                 Tick(firing);
-                Check(Mathf.Approximately(weapon.DebugCooldown, weapon.Stats.ShotInterval),
-                    "El disparo inicia el intervalo del nivel");
+                Check(Mathf.Approximately(weapon.DebugCooldown, weapon.Stats.ShotInterval) && weapon.LastMeleeUntil == 0,
+                    "El disparo inicia el intervalo del nivel sin mezclar el golpe");
                 float initialCooldown = (float)cooldown.GetValue(weapon);
                 Tick(firing);
                 Check((float)cooldown.GetValue(weapon) == initialCooldown, "El disparo sostenido respeta el intervalo");
@@ -214,9 +220,18 @@ public static class ShipValidation
                     "Seguir presionando dispara de nuevo y actualiza la posición de la mira");
                 crew.OpenPersonal();
                 Check(!(bool)visible.GetValue(crew), "Abrir mochila oculta la mira de inmediato");
+                weapon.ResetWeapon();
+                Tick(new MouseState { position = center });
+                Tick(firing);
+                Check(weapon.Ready && weapon.LastMeleeUntil == 0 && !(bool)visible.GetValue(crew),
+                    "La mochila bloquea los ataques aunque se pulsen ambos botones");
                 crew.CloseInventory();
                 Tick(new MouseState { position = center }.WithButton(MouseButton.Left));
-                Check(!(bool)visible.GetValue(crew), "Soltar el botón de apuntado oculta la mira");
+                Check(!(bool)visible.GetValue(crew) && weapon.LastMeleeUntil == 0 && weapon.Ready,
+                    "Soltar el apuntado sin soltar disparo no produce un golpe");
+                Tick(new MouseState { position = center });
+                Tick(new MouseState { position = center }.WithButton(MouseButton.Left));
+                Check(weapon.LastMeleeUntil > Time.time && weapon.Ready, "Un clic nuevo sin apuntar produce solo un golpe");
             }
             finally
             {
@@ -279,6 +294,11 @@ public static class ShipValidation
             Shoot(point);
             Check(enemy.Stunned && (float)marker.GetValue(crosshair) > Time.unscaledTime &&
                 !(bool)stun.GetValue(crosshair), "Golpear durante el aturdimiento no confirma otro aturdimiento");
+            enemy.Actor.Place(origin + new Vector3(0, 2, 5), Quaternion.identity);
+            Physics.SyncTransforms();
+            Check(AimState() == "Enemy", "El blanco elevado no se proyecta al suelo");
+            Shoot(target.bounds.center);
+            Check(!enemy.Actor.Alive, "El disparo ascendente alcanza al Vigía");
         }
         finally
         {
@@ -298,6 +318,78 @@ public static class ShipValidation
             for (int i = 0; bolt != null && bolt.gameObject.activeSelf && i < 100; i++)
                 bolt.SendMessage("FixedUpdate");
             Check(activeShots.Count == 0, "El proyectil termina su recorrido");
+        }
+    }
+
+    static void CheckPatrol(CrewSession crew)
+    {
+        Vector3 start = crew.transform.position, origin = start + 30 * Vector3.up;
+        Quaternion rotation = crew.transform.rotation;
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        floor.transform.position = origin - Vector3.up * .5f;
+        floor.transform.localScale = new Vector3(16, 1, 16);
+        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        wall.transform.position = origin + new Vector3(0, 1.5f, 2.5f);
+        wall.transform.localScale = new Vector3(8, 3, .25f);
+        var watcher = Spawn("Watcher", 0, EnemyRank.Unit);
+        var left = Spawn("Archon", -2, EnemyRank.Elite);
+        var right = Spawn("Archon", 2, EnemyRank.Commander);
+        try
+        {
+            crew.ReturnToFoot(origin, Quaternion.identity);
+            Physics.SyncTransforms();
+            watcher.SendMessage("Update");
+            Check(!watcher.DebugPreparing && !watcher.UnderCommand, "El Vigía no ve a través de una pared");
+            wall.SetActive(false);
+            Physics.SyncTransforms();
+            left.SendMessage("Update");
+            float ordered = watcher.Stats.Damage * 1.15f;
+            Check(Mathf.Approximately(watcher.EffectiveDamage, ordered), "El primer Arconte da la orden");
+            right.SendMessage("Update");
+            Check(Mathf.Approximately(watcher.EffectiveDamage, ordered), "Las dos auras no se suman");
+            left.gameObject.SetActive(false);
+            Check(Mathf.Approximately(watcher.EffectiveDamage, ordered), "La segunda orden sigue activa");
+            right.gameObject.SetActive(false);
+            Check(!watcher.UnderCommand && Mathf.Approximately(watcher.EffectiveDamage, watcher.Stats.Damage),
+                "La bonificación termina al perder el último Arconte");
+
+            watcher.SendMessage("Update");
+            Check(watcher.DebugPreparing, "El Vigía avisa al recuperar la visión");
+            PrivateField("strikingAt", typeof(GroundEnemy)).SetValue(watcher, Time.time);
+            watcher.SendMessage("Update");
+            var shot = Object.FindObjectsByType<GroundProjectile>().Single(p => p.transform.position.y > origin.y);
+            var launch = shot.transform.position;
+            var heading = shot.transform.forward;
+            int health = crew.Actor.Health;
+            for (int i = 0; i < 22 && shot.isActiveAndEnabled; i++)
+            {
+                crew.Actor.Move(Vector3.right, true, false, Vector3.forward, Time.fixedDeltaTime);
+                Physics.SyncTransforms();
+                shot.SendMessage("FixedUpdate");
+            }
+            Vector3 path = shot.transform.position - launch;
+            Check(crew.Actor.Health == health && path.magnitude > 5 && Vector3.Dot(heading, path.normalized) > .9999f,
+                $"Esquiva lateral: Bel {crew.transform.position-origin:F3}, vida {health}→{crew.Actor.Health}, " +
+                $"salida {launch-origin:F3}, rumbo {heading:F3}, recorrido {path:F3}, activo {shot.isActiveAndEnabled}");
+            Debug.Log("ShipValidation: seis tipos, cobertura, dos auras sin apilar, tiro elevado y esquiva lateral OK.");
+        }
+        finally
+        {
+            crew.ReturnToFoot(start, rotation);
+            Object.DestroyImmediate(watcher.gameObject);
+            Object.DestroyImmediate(left.gameObject);
+            Object.DestroyImmediate(right.gameObject);
+            Object.DestroyImmediate(wall);
+            Object.DestroyImmediate(floor);
+        }
+
+        GroundEnemy Spawn(string kind, float x, EnemyRank rank)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Overborne/Gameplay/Content/Penitent_{kind}.prefab");
+            var enemy = Object.Instantiate(prefab, origin + new Vector3(x, 0, 5), Quaternion.identity).GetComponent<GroundEnemy>();
+            enemy.SetTarget(crew);
+            Check(enemy.SetRank(rank), $"Rango no disponible: {kind}/{rank}");
+            return enemy;
         }
     }
 
@@ -607,6 +699,9 @@ public static class ShipValidation
                     crew.Actor.Velocity.y <= 0, "La navegación y la rotación no mueven ni hacen saltar a la piloto");
 
                 Press(Key.Tab);
+                Press(Key.H);
+                Check(crew.Actor.Health == crew.Actor.MaxHealth && bag.Count(medkit) == 2 && !crew.Actor.Healing,
+                    "A vida completa H no consume botiquines");
                 crew.Actor.TakeDamage(75);
                 Press(Key.H, Key.H);
                 Check(crew.Actor.Health == 60 && bag.Count(medkit) == 1 && crew.Actor.Healing &&
