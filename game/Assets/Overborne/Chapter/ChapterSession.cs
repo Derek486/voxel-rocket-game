@@ -490,14 +490,19 @@ public sealed partial class ChapterSession : MonoBehaviour
                     $"Controles · Curar   [{crew.HealKey}]", DisplayLabel, "Volver");
                 break;
             case Screen.Credits:
-                view.Menu("CRÉDITOS", "OVERBORNE · Proyecto TIF IDSE / UNSA\nArte voxel, diseño y programación · Equipo Overborne\nAudio de motor · freesound_community", choice, error, false, "Volver");
+                view.Menu("CRÉDITOS", "OVERBORNE · Proyecto TIF IDSE / UNSA\nIntroducción al software del entretenimiento · Equipo \n-Juan Sergio Zeballos Perez\n- Max Edu Ramirez Ccahuana\n- Juan José Condori Pinto\n- Alvaro Gustavo Suasaca Pacompia", choice, error, false, "Volver");
                 break;
             case Screen.Replace: view.Popup("¿Reemplazar la partida?", "El nuevo registro comenzará en el taller.", choice, error, false); break;
             case Screen.Quit: view.Popup("¿Salir de Overborne?", "", choice, error, false); break;
             case Screen.Leave: view.Popup("¿Volver al menú?", "Se guardará el estado actual.", choice, error, false); break;
             case Screen.End: view.Menu("CRÉDITOS",
                 "No siempre podremos cambiar el mundo. Pero siempre podemos hacer algo para mejorar la vida de alguien más.\n\n" +
-                "OVERBORNE · Proyecto TIF IDSE / UNSA\nIntroducción al software del entretenimiento · Equipo Overborne\nMotor · freesound_community",
+                "OVERBORNE · Proyecto TIF IDSE / UNSA\nIntroducción al software del entretenimiento · Equipo:\n\n"  +
+                "- Juan Sergio Zeballos Perez\n\n" +
+                "- Max Edu Ramirez Ccahuana\n\n" +
+                "- Juan José Condori Pinto\n\n" +
+                "- Alvaro Gustavo Suasaca Pacompia" +
+                "\nMotor · freesound_community",
                 choice, error, false, "Volver al menú principal"); break;
         }
     }
