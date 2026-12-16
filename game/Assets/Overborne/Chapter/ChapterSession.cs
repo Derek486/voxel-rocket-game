@@ -209,6 +209,11 @@ public sealed class ChapterSession : MonoBehaviour
     internal bool CanPlot(ChapterLocation location) => location != current && (!location.final || SignalsFound >= signalsRequired);
     internal bool HasRoute(ChapterLocation location) => CanPlot(location) && routes.Any(route => route.Connects(current, location));
 
+    internal void ResetCurrentLocation()
+    {
+        if (current != null) Enter(current);
+    }
+
     internal void Extract(string id)
     {
         Progress.Cleared.Add(id);
@@ -312,7 +317,8 @@ public sealed class ChapterSession : MonoBehaviour
             case Screen.Game: view.Clear(); break;
             case Screen.Chart: view.Chart(this, selected); break;
             case Screen.Title:
-                view.Menu("OVERBORNE", "01   /   MÁS ALLÁ DEL HORIZONTE", choice, error, !ship.HasSave,
+                bool isCh4Title = gameObject.scene.name == "Overborne_ChapterIV";
+                view.Menu("OVERBORNE", isCh4Title ? "04   /   EL FINAL — RESCATE Y SACRIFICIO" : "01   /   MÁS ALLÁ DEL HORIZONTE", choice, error, !ship.HasSave,
                     "Continuar", "Nueva partida", "Configuración", "Créditos", "Salir");
                 break;
             case Screen.Pause:
@@ -339,7 +345,10 @@ public sealed class ChapterSession : MonoBehaviour
                     (!aboard ? "\nVuelve a los mandos para trazar el salto." : docking ? "\nEspera a que termine el atraque." :
                     !enough ? "\nCombustible insuficiente." : ""), choice, error, !aboard || docking || !enough);
                 break;
-            case Screen.End: view.Menu("CONTINUARÁ", "OVERBORNE — CHAPTER I", choice, error, false, "Volver al menú principal"); break;
+            case Screen.End:
+                bool isCh4End = gameObject.scene.name == "Overborne_ChapterIV";
+                view.Menu(isCh4End ? "FIN DE LA TRAVESÍA" : "CONTINUARÁ", isCh4End ? "OVERBORNE — CAPÍTULO IV: EL FINAL\nRen ha escapado a salvo hacia la Tierra. Bel se ha sacrificado en el abismo estelar." : "OVERBORNE — CHAPTER I", choice, error, false, "Volver al menú principal");
+                break;
             default: view.Cinematic(screen, 0); break;
         }
     }

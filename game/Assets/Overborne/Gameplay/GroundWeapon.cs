@@ -28,6 +28,11 @@ public sealed class GroundWeapon : MonoBehaviour
     GroundActor actor;
     PistolVisual pistol;
     float readyAt, meleeReadyAt;
+    float fireRateMultiplier = 1f;
+    float damageMultiplier = 1f;
+
+    internal void ApplyFireRateBoost() => fireRateMultiplier = 2f;
+    internal void ApplyDamageBoost() => damageMultiplier = 1.5f;
 
     public CombatBalance Balance => balance;
     public int Tier { get; private set; } = 1;
@@ -63,7 +68,7 @@ public sealed class GroundWeapon : MonoBehaviour
         }
     }
 
-    internal bool SetTier(int tier)
+    public bool SetTier(int tier)
     {
         if (balance == null || balance.Weapon(tier) == null) return false;
         if (Tier == tier) return true;
@@ -83,8 +88,8 @@ public sealed class GroundWeapon : MonoBehaviour
         var (muzzle, direction) = PistolTrajectory(point);
         var upgrade = balance.Weapon(Tier);
         var stats = upgrade.Stats;
-        readyAt = Time.time + stats.ShotInterval;
-        var flight = new ProjectileDefinition(stats.Damage, stats.ProjectileSpeed,
+        readyAt = Time.time + stats.ShotInterval / fireRateMultiplier;
+        var flight = new ProjectileDefinition(stats.Damage * damageMultiplier, stats.ProjectileSpeed,
             balance.PlayerProjectileLifetime, actor.Faction, upgrade.Pulse, true);
         ShootFromMuzzle(muzzle, direction, flight);
         pistol?.Flash();

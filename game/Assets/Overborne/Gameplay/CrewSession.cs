@@ -429,10 +429,11 @@ public sealed class CrewSession : MonoBehaviour
 
     public void Respawn()
     {
-        var point = checkpoint != null ? checkpoint : spawn;
+        var point = spawn;
         actor.Heal();
         if (weapon != null) weapon.ResetWeapon();
         ReturnToFoot(point.position, point.rotation);
+        FindAnyObjectByType<ChapterSession>()?.ResetCurrentLocation();
     }
 
     public void ReturnToFoot(Vector3 position, Quaternion rotation)

@@ -29,7 +29,14 @@ public sealed class GroundActor : MonoBehaviour
     SurvivalUpgradeDefinition survival;
     public Vector3 Velocity { get; private set; }
     public int Health { get; private set; }
-    public int MaxHealth => maxHealth + (survival?.ExtraHealth ?? 0);
+    int bonusMaxHealth;
+    public int MaxHealth => maxHealth + (survival?.ExtraHealth ?? 0) + bonusMaxHealth;
+
+    internal void ApplyMaxHealthBoost(int amount)
+    {
+        bonusMaxHealth += amount;
+        RestoreHealth(amount);
+    }
     public float DamageReduction => Mathf.Clamp01(damageReduction + (survival?.ExtraResistance ?? 0));
     internal float HealingEfficiency => 1 + (survival?.ExtraHealing ?? 0);
     internal int SurvivalTier { get; private set; } = 1;
@@ -185,7 +192,7 @@ public sealed class GroundActor : MonoBehaviour
         RestoreHealth(Mathf.RoundToInt(amount * HealingEfficiency));
     }
 
-    internal void SetSurvivalTier(int tier, SurvivalUpgradeDefinition upgrade)
+    public void SetSurvivalTier(int tier, SurvivalUpgradeDefinition upgrade)
     {
         SurvivalTier = tier;
         survival = upgrade;

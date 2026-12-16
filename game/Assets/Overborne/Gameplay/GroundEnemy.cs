@@ -3,7 +3,7 @@ using UnityEngine;
 
 [RequireComponent(typeof(GroundActor), typeof(GroundWeapon))]
 [DefaultExecutionOrder(20)]
-public sealed class GroundEnemy : MonoBehaviour
+public sealed class GroundEnemy : MonoBehaviour, IShipDamageTarget
 {
     const float ResumeTelegraphDuration = .25f;
     static readonly EnemyRank[] UnitRank = { EnemyRank.Unit };
@@ -100,6 +100,12 @@ public sealed class GroundEnemy : MonoBehaviour
     void Start()
     {
         if (target == null) target = FindAnyObjectByType<CrewSession>();
+    }
+
+    public void ReceiveShipHit(float damage, Vector3 position, Vector3 normal)
+    {
+        if (!actor.Alive) return;
+        actor.TakeDamage(Mathf.RoundToInt(damage));
     }
 
     void OnEnable() => commander?.Enable();
@@ -213,6 +219,39 @@ public sealed class GroundEnemy : MonoBehaviour
         ClearOrders();
         ResetPoise();
         behaviour.ResetHealing();
+
+        var ship = FindAnyObjectByType<ShipSystems>();
+        if (ship != null)
+        {
+            int reward = Rank switch
+            {
+                EnemyRank.Unit => 150,
+                EnemyRank.Veteran => 250,
+                EnemyRank.Commander => 400,
+                EnemyRank.Elite => 600,
+                _ => 200
+            };
+            ship.AddCredits(reward);
+            ship.Flight?.RestaurarCombustible(25f);
+            ship.RestoreIntegrity(15f);
+        }
+
+        // Make dead enemy intangible to bullets and movement
+        foreach (var col in GetComponentsInChildren<Collider>())
+            col.enabled = false;
+
+        // Despawn renderers after a delay so ChapterSession registers death first
+        StartCoroutine(DespawnRoutine());
+    }
+
+    System.Collections.IEnumerator DespawnRoutine()
+    {
+        yield return new WaitForSeconds(3.5f);
+        if (gameObject != null)
+        {
+            foreach (var r in GetComponentsInChildren<Renderer>())
+                r.enabled = false;
+        }
     }
 
     void ResetPoise()
@@ -439,18 +478,23 @@ public sealed class GroundEnemy : MonoBehaviour
     {
         aim = default;
         seen = sight = false;
-        if (target == null || !target.CanExplore) return false;
-        Vector3 position = target.Actor.CombatCenter;
+        if (target == null) return false;
+        bool piloting = target.Mode == CrewSession.TravelMode.Pilot && Archetype == EnemyArchetype.Sentinel;
+        if (!target.CanExplore && !piloting) return false;
+
+        Vector3 position = piloting && target.CurrentShip?.Ship != null ?
+            target.CurrentShip.Ship.transform.position : target.Actor.CombatCenter;
+
         Vector3 offset = position - weapon.Origin;
-        bool withinLeash = (position - home).sqrMagnitude <= leash * leash;
-        bool close = offset.sqrMagnitude <= Stats.DetectionRange * Stats.DetectionRange;
+        bool withinLeash = (position - home).sqrMagnitude <= leash * leash || piloting;
+        bool close = offset.sqrMagnitude <= (piloting ? 250f : Stats.DetectionRange) * (piloting ? 250f : Stats.DetectionRange);
         bool ordered = CommanderBehaviour.TryGetOrder(this, target, out Vector3 shared);
-        if (withinLeash && (close || ordered))
+        if (withinLeash && (close || ordered || piloting))
         {
             sight = weapon.Trace(weapon.Origin, offset.normalized, 0, offset.magnitude + .15f, out var contact, actor.Faction) &&
-                contact.collider.GetComponentInParent<GroundActor>() == target.Actor;
+                (piloting || contact.collider.GetComponentInParent<GroundActor>() == target.Actor || contact.collider.GetComponentInParent<ShipSystems>() != null);
             seen = sight && close;
-            if (sight)
+            if (sight || piloting)
             {
                 aim = position;
                 return true;

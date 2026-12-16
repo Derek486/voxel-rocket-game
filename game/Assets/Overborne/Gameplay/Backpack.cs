@@ -196,7 +196,7 @@ public sealed class Backpack
         return total;
     }
 
-    internal void SetTier(int tier) => Tier = tier;
+    public void SetTier(int tier) => Tier = tier;
     internal void NotifyChanged() => Changed?.Invoke();
 
     public void Clear(bool resetTier = false)

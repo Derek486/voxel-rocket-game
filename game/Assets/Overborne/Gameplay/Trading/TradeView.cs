@@ -142,6 +142,9 @@ internal sealed class TradeView : IDisposable
         if (selling) return;
         AddService(TradeKind.Fuel, "Abastecer combustible", "Añade combustible directamente al tanque de la nave.");
         AddService(TradeKind.Repair, "Reparar integridad", "Restaura directamente la integridad estructural de la nave.");
+        AddService(TradeKind.BoosterFireRate, "Potenciador: Doble Cadencia", "Duplica permanentemente la velocidad de disparo.");
+        AddService(TradeKind.BoosterHealth, "Potenciador: Hiper-Salud", "Aumenta la salud máxima más allá del límite estándar (+50 HP).");
+        AddService(TradeKind.BoosterDamage, "Potenciador: Sobrecarga de Daño", "Multiplica el daño de ataque del personaje y la nave.");
     }
 
     void AddService(TradeKind kind, string title, string description)
@@ -159,7 +162,10 @@ internal sealed class TradeView : IDisposable
         TradeKind.Sell => "No tienes este objeto en la mochila.",
         _ when !merchant.CanService(Ship) => "La nave debe estar aterrizada en esta ubicación.",
         TradeKind.Fuel => "El tanque está lleno.",
-        _ => "La integridad está al máximo."
+        TradeKind.Repair => "La integridad está al máximo.",
+        TradeKind.BoosterFireRate => "Potenciador de cadencia disponible.",
+        TradeKind.BoosterHealth => "Potenciador de hiper-salud disponible.",
+        _ => "Potenciador de daño disponible."
     };
 
     void Navigate(Vector2Int direction)

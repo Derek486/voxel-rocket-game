@@ -28,7 +28,8 @@ public sealed class MerchantCatalog : ScriptableObject
     [SerializeField] string id, displayName;
     [SerializeField] bool engineering;
     [SerializeField] Product[] products = Array.Empty<Product>();
-    [SerializeField] Service fuel = new(), repair = new();
+    [SerializeField] Service fuel = new() { Price = 15 }, repair = new() { Price = 25 };
+    [SerializeField] Service boosterFireRate = new() { Price = 250 }, boosterHealth = new() { Price = 350 }, boosterDamage = new() { Price = 450 };
 
     public string Id => id;
     public string DisplayName => displayName;
@@ -41,8 +42,11 @@ public sealed class MerchantCatalog : ScriptableObject
     {
         TradeKind.Fuel => fuel,
         TradeKind.Repair => repair,
+        TradeKind.BoosterFireRate => boosterFireRate != null && boosterFireRate.Price > 0 ? boosterFireRate : (boosterFireRate = new Service { Price = 250 }),
+        TradeKind.BoosterHealth => boosterHealth != null && boosterHealth.Price > 0 ? boosterHealth : (boosterHealth = new Service { Price = 350 }),
+        TradeKind.BoosterDamage => boosterDamage != null && boosterDamage.Price > 0 ? boosterDamage : (boosterDamage = new Service { Price = 450 }),
         _ => null
     };
 }
 
-internal enum TradeKind { Buy, Sell, Fuel, Repair }
+internal enum TradeKind { Buy, Sell, Fuel, Repair, BoosterFireRate, BoosterHealth, BoosterDamage }

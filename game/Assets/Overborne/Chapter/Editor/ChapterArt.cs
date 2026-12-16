@@ -157,7 +157,7 @@ internal sealed partial class ChapterBuilder
     Texture2D BodyIcon(string id, int index)
     {
         const int size = 24;
-        var image = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = id, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        var image = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = $"mapa-{id}", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         var pixels = new Color[size * size];
         bool station = index is 1 or 4;
         for (int y = -11; y < 12; y++)

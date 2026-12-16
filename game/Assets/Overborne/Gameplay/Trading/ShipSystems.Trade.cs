@@ -11,7 +11,8 @@ public sealed partial class ShipSystems
 
     internal int TradePrice(Merchant merchant, TradeKind kind, ResourceDefinition item)
     {
-        if (kind is TradeKind.Fuel or TradeKind.Repair) return merchant.Catalog.GetService(kind)?.Price ?? 0;
+        if (kind is TradeKind.Fuel or TradeKind.Repair or TradeKind.BoosterFireRate or TradeKind.BoosterHealth or TradeKind.BoosterDamage)
+            return merchant.Catalog.GetService(kind)?.Price ?? 0;
         var product = merchant.Catalog.Find(item);
         if (product?.IsValid != true || Array.IndexOf(Catalog.Resources, item) < 0) return 0;
         return kind == TradeKind.Buy && product.Offered ? product.BuyPrice :
@@ -22,6 +23,12 @@ public sealed partial class ShipSystems
     {
         if (kind == TradeKind.Buy) return trade.Remaining(merchant.Catalog.Id, merchant.Catalog.Find(item));
         if (kind == TradeKind.Sell) return backpack.Count(item);
+        if (kind is TradeKind.BoosterFireRate or TradeKind.BoosterHealth or TradeKind.BoosterDamage)
+        {
+            if (Chapter?.Location != null && Chapter.Location != "alpha") return 0;
+            string key = "booster:" + kind.ToString();
+            return trade.Rewards.Contains(key) ? 0 : 1;
+        }
         if (!merchant.CanService(this)) return 0;
         float missing = kind == TradeKind.Fuel ? Stats.MaxFuel - Flight.CombustibleActual : Stats.MaxIntegrity - Integrity;
         return Mathf.Max(0, Mathf.CeilToInt(missing));
@@ -41,6 +48,44 @@ public sealed partial class ShipSystems
             return false;
         }
 
+        if (kind is TradeKind.BoosterFireRate or TradeKind.BoosterHealth or TradeKind.BoosterDamage)
+        {
+            if (Chapter?.Location != null && Chapter.Location != "alpha")
+            {
+                message = "Los potenciadores solo están disponibles en Estación Alfa.";
+                return false;
+            }
+            string key = "booster:" + kind.ToString();
+            if (trade.Rewards.Contains(key))
+            {
+                message = "Este potenciador ya fue adquirido (Agotado).";
+                return false;
+            }
+            long total = (long)price * quantity;
+            long balance = Credits - total;
+            if (balance < 0)
+            {
+                message = "Créditos insuficientes.";
+                return false;
+            }
+            var next = trade.Copy();
+            next.Credits = (int)balance;
+            next.Rewards.Add(key);
+            if (!CommitTrade(next, null, Flight.CombustibleActual, Integrity, false, out message)) return false;
+
+            if (kind == TradeKind.BoosterFireRate) crew?.GetComponentInChildren<GroundWeapon>()?.ApplyFireRateBoost();
+            if (kind == TradeKind.BoosterHealth) crew?.GetComponentInChildren<GroundActor>()?.ApplyMaxHealthBoost(50);
+            if (kind == TradeKind.BoosterDamage) crew?.GetComponentInChildren<GroundWeapon>()?.ApplyDamageBoost();
+
+            message = kind switch
+            {
+                TradeKind.BoosterFireRate => "Potenciador de Cadencia (2x) adquirido",
+                TradeKind.BoosterHealth => "Potenciador de Hiper-Salud (+50) adquirido",
+                _ => "Potenciador de Daño (1.5x) adquirido"
+            };
+            return true;
+        }
+
         bool service = kind is TradeKind.Fuel or TradeKind.Repair;
         if (service && !merchant.CanService(this))
         {
@@ -55,16 +100,16 @@ public sealed partial class ShipSystems
                 TradeKind.Buy => available == 0 ? "Producto agotado." : "Existencias insuficientes.",
                 TradeKind.Sell => "No tienes esa cantidad en la mochila.",
                 TradeKind.Fuel => "La cantidad supera lo que admite el tanque.",
-                _ => "La cantidad supera la reparación necesaria."
+                _ => "La cantidad supera el límite permitido."
             };
             return false;
         }
 
-        long total = (long)price * quantity;
-        long balance = Credits + (kind == TradeKind.Sell ? total : -total);
-        if (balance < 0 || balance > int.MaxValue)
+        long totalTrade = (long)price * quantity;
+        long balanceTrade = Credits + (kind == TradeKind.Sell ? totalTrade : -totalTrade);
+        if (balanceTrade < 0 || balanceTrade > int.MaxValue)
         {
-            message = balance < 0 ? "Créditos insuficientes." : "El saldo supera el máximo admitido.";
+            message = balanceTrade < 0 ? "Créditos insuficientes." : "El saldo supera el máximo admitido.";
             return false;
         }
         var stagedBag = service ? null : backpack.StageTrade(item, quantity, kind == TradeKind.Sell);
@@ -75,19 +120,19 @@ public sealed partial class ShipSystems
             return false;
         }
 
-        var next = trade.Copy();
-        next.Credits = (int)balance;
-        if (kind == TradeKind.Buy) next.SetRemaining(merchant.Catalog.Id, item.id, available - quantity);
+        var nextTrade = trade.Copy();
+        nextTrade.Credits = (int)balanceTrade;
+        if (kind == TradeKind.Buy) nextTrade.SetRemaining(merchant.Catalog.Id, item.id, available - quantity);
         float fuel = Flight.CombustibleActual, hull = Integrity;
         if (kind == TradeKind.Fuel) fuel = Mathf.Min(Stats.MaxFuel, fuel + quantity);
         if (kind == TradeKind.Repair) hull = Mathf.Min(Stats.MaxIntegrity, hull + quantity);
-        if (!CommitTrade(next, stagedBag, fuel, hull, service, out message)) return false;
+        if (!CommitTrade(nextTrade, stagedBag, fuel, hull, service, out message)) return false;
         message = kind switch
         {
-            TradeKind.Sell => $"Venta confirmada · +{total} CR",
-            TradeKind.Fuel => $"Combustible · {fuel:0.##}/{Stats.MaxFuel:0.##} · −{total} CR",
-            TradeKind.Repair => $"Integridad · {hull:0.##}/{Stats.MaxIntegrity:0.##} · −{total} CR",
-            _ => $"Compra confirmada · −{total} CR"
+            TradeKind.Sell => $"Venta confirmada · +{totalTrade} CR",
+            TradeKind.Fuel => $"Combustible · {fuel:0.##}/{Stats.MaxFuel:0.##} · −{totalTrade} CR",
+            TradeKind.Repair => $"Integridad · {hull:0.##}/{Stats.MaxIntegrity:0.##} · −{totalTrade} CR",
+            _ => $"Compra confirmada · −{totalTrade} CR"
         };
         return true;
     }
@@ -105,6 +150,13 @@ public sealed partial class ShipSystems
         if (!CommitTrade(next, null, Flight.CombustibleActual, Integrity, false, out message)) return false;
         message = $"Credits recibidos · +{amount} CR";
         return true;
+    }
+
+    public void AddCredits(int amount)
+    {
+        var next = trade.Copy();
+        next.Credits = Mathf.Min(int.MaxValue, next.Credits + amount);
+        CommitTrade(next, null, Flight.CombustibleActual, Integrity, false, out _);
     }
 
     bool CommitTrade(TradeSaveData next, Backpack stagedBag, float fuel, float hull, bool service, out string message,

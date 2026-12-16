@@ -6,6 +6,10 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Overborne/Escenas/Overborne_ChapterIV.unity
+    guid: d153bb8daa3bc2742b4e535ff80fbd24
+  - enabled: 1
     path: Assets/Overborne/Escenas/Overborne_ChapterI.unity
     guid: 61c727130147313c195c3b24f2292fac
-  m_configObjects: {}
+  m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}

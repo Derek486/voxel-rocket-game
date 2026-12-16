@@ -60,12 +60,28 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
 
     void Start()
     {
+        if (gameObject.scene.name == "Overborne_ChapterIV")
+        {
+            var maxState = new ShipUpgradeState();
+            foreach (var cat in ShipUpgradeCatalog.Categories)
+                maxState = maxState.With(cat, ShipUpgradeCatalog.MaxTier);
+            Levels = maxState;
+        }
         var baseStats = catalog.Calculate(Levels);
         Apply(Levels, baseStats.MaxFuel, baseStats.MaxIntegrity, null, false);
         if (autoSave && store.Exists && !Load(out string reason)) Debug.LogWarning(reason, this);
         Cargo.Changed += MarkDirty;
         savedFuel = Flight.CombustibleActual;
         ready = true;
+    }
+
+    public void MaxOut()
+    {
+        var maxState = new ShipUpgradeState();
+        foreach (var cat in ShipUpgradeCatalog.Categories)
+            maxState = maxState.With(cat, ShipUpgradeCatalog.MaxTier);
+        var stats = catalog.Calculate(maxState);
+        Apply(maxState, stats.MaxFuel, stats.MaxIntegrity, null, true);
     }
 
     internal void BindBackpack(Backpack inventory)
@@ -79,7 +95,15 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         crewSession = crew;
         crewActor = crew.Actor;
         crewWeapon = crew.Weapon;
-        crewActor.SetSurvivalTier(1, crewWeapon.Balance.Survival(1));
+        bool isCh4 = gameObject.scene.name == "Overborne_ChapterIV";
+        int sTier = isCh4 ? 3 : 1;
+        int wTier = isCh4 ? 5 : 1;
+        int bTier = isCh4 ? 3 : 1;
+
+        crewActor.SetSurvivalTier(sTier, crewWeapon.Balance.Survival(sTier));
+        crewWeapon.SetTier(wTier);
+        crew.Inventory.SetTier(bTier);
+
         CaptureCombat();
         crewActor.HealthChanged += CaptureCombat;
         crewWeapon.TierChanged += CaptureCombat;
@@ -189,6 +213,25 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         return merchant.CanService(this) ? null : "Aterriza en el atraque de esta instalación.";
     }
 
+    internal int UpgradeCost(int tier) => tier * 150;
+
+    internal string ValidateCreditCost(int tier) => Credits >= UpgradeCost(tier) ? null : "Créditos insuficientes.";
+
+    internal bool TryDeductCredits(int tier, out string message)
+    {
+        int cost = UpgradeCost(tier);
+        if (Credits < cost)
+        {
+            message = "Créditos insuficientes.";
+            return false;
+        }
+        var next = trade.Copy();
+        next.Credits -= cost;
+        if (!CommitTrade(next, null, Flight.CombustibleActual, Integrity, false, out message)) return false;
+        message = $"Mejora adquirida · −{cost} CR";
+        return true;
+    }
+
     public string ValidateUpgrade(ShipUpgradeDefinition next, CrewSession crew, Merchant merchant)
     {
         if (next == null) return "Nivel máximo";
@@ -198,29 +241,26 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         if (next != catalog.Find(next.Category, next.Tier) || next.Tier != Levels[next.Category] + 1 ||
             next.RequiredTier != Levels[next.Category]) return "El componente instalado no coincide con el requisito.";
         if (!IsUnlocked(next)) return $"Falta desbloqueo: {next.Unlock}";
-        return ValidateMaterials(next.Costs);
+        return ValidateCreditCost(next.Tier);
     }
-
-    string ValidateMaterials(ShipUpgradeCost[] costs) =>
-        backpack.StagePayment(costs) == null ? MissingUpgradeMaterials : null;
 
     public bool TryUpgrade(ShipUpgradeDefinition next, CrewSession crew, Merchant merchant, out string message)
     {
         message = ValidateUpgrade(next, crew, merchant);
         if (message != null) return false;
-        var stagedBag = backpack.StagePayment(next.Costs);
-        if (stagedBag == null) { message = MissingUpgradeMaterials; return false; }
+        if (!TryDeductCredits(next.Tier, out message)) return false;
         return TryApply(Levels.With(next.Category, next.Tier), Flight.CombustibleActual, Integrity, true,
-            out message, stagedBag);
+            out message, null);
     }
 
     public string ValidateWeaponUpgrade(CrewSession crew, Merchant merchant)
     {
         string reason = ValidateUpgradeStation(crew, merchant);
         if (reason != null) return reason;
-        var next = crewWeapon.Balance.Weapon(crewWeapon.Tier + 1);
+        int tier = crewWeapon.Tier + 1;
+        var next = crewWeapon.Balance.Weapon(tier);
         if (next == null) return "Nivel máximo";
-        return ValidateMaterials(next.Costs);
+        return ValidateCreditCost(tier);
     }
 
     public bool TryUpgradeWeapon(CrewSession crew, Merchant merchant, out string message)
@@ -228,19 +268,20 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         message = ValidateWeaponUpgrade(crew, merchant);
         if (message != null) return false;
         int tier = crewWeapon.Tier + 1;
-        var next = crewWeapon.Balance.Weapon(tier);
-        return CommitCrewUpgrade(next.Costs, out message, () => crewWeapon.SetTier(tier), weaponTier: tier);
+        if (!TryDeductCredits(tier, out message)) return false;
+        return CommitCrewUpgrade(out message, () => crewWeapon.SetTier(tier), weaponTier: tier);
     }
 
     public string ValidateBackpackUpgrade(CrewSession crew, Merchant merchant)
     {
         string reason = ValidateUpgradeStation(crew, merchant);
         if (reason != null) return reason;
-        var upgrade = backpack.Catalog.Get(backpack.Tier + 1);
+        int tier = backpack.Tier + 1;
+        var upgrade = backpack.Catalog.Get(tier);
         if (upgrade == null) return "Nivel máximo";
         if (upgrade.Columns < backpack.Layout.Columns || upgrade.Rows < backpack.Layout.Rows)
             return "La mejora no conserva las dimensiones de la mochila.";
-        return ValidateMaterials(upgrade.Costs);
+        return ValidateCreditCost(tier);
     }
 
     public bool TryUpgradeBackpack(CrewSession crew, Merchant merchant, out string message)
@@ -248,16 +289,17 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         message = ValidateBackpackUpgrade(crew, merchant);
         if (message != null) return false;
         int tier = backpack.Tier + 1;
-        var upgrade = backpack.Catalog.Get(tier);
-        return CommitCrewUpgrade(upgrade.Costs, out message, backpackTier: tier);
+        if (!TryDeductCredits(tier, out message)) return false;
+        return CommitCrewUpgrade(out message, backpackTier: tier);
     }
 
     internal string ValidateSurvivalUpgrade(CrewSession crew, Merchant merchant)
     {
         string reason = ValidateUpgradeStation(crew, merchant);
         if (reason != null) return reason;
-        var next = crewWeapon.Balance.Survival(crewActor.SurvivalTier + 1);
-        return next == null ? "Nivel máximo" : ValidateMaterials(next.Costs);
+        int tier = crewActor.SurvivalTier + 1;
+        var next = crewWeapon.Balance.Survival(tier);
+        return next == null ? "Nivel máximo" : ValidateCreditCost(tier);
     }
 
     internal bool TryUpgradeSurvival(CrewSession crew, Merchant merchant, out string message)
@@ -266,25 +308,23 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         if (message != null) return false;
         int tier = crewActor.SurvivalTier + 1;
         var next = crewWeapon.Balance.Survival(tier);
-        return CommitCrewUpgrade(next.Costs, out message, () => crewActor.SetSurvivalTier(tier, next), survivalTier: tier);
+        if (!TryDeductCredits(tier, out message)) return false;
+        return CommitCrewUpgrade(out message, () => crewActor.SetSurvivalTier(tier, next), survivalTier: tier);
     }
 
-    bool CommitCrewUpgrade(ShipUpgradeCost[] costs, out string message, Action install = null,
+    bool CommitCrewUpgrade(out string message, Action install = null,
         int? backpackTier = null, int? weaponTier = null, int? survivalTier = null)
     {
-        var stagedBag = backpack.StagePayment(costs);
-        if (stagedBag == null) { message = MissingUpgradeMaterials; return false; }
-        if (backpackTier.HasValue) stagedBag.SetTier(backpackTier.Value);
         applying = true;
         try
         {
-            try { store.Write(Snapshot(Levels, Flight.CombustibleActual, Integrity, Cargo.Items, stagedBag, weaponTier, survivalTier)); }
+            try { store.Write(Snapshot(Levels, Flight.CombustibleActual, Integrity, Cargo.Items, null, weaponTier, survivalTier)); }
             catch (Exception error)
             {
                 message = $"No se pudo guardar la mejora: {error.Message}";
                 return false;
             }
-            backpack.Replace(stagedBag);
+            if (backpackTier.HasValue) backpack.SetTier(backpackTier.Value);
             try { install?.Invoke(); }
             catch (Exception error) { Debug.LogException(error, this); }
             try { backpack.NotifyChanged(); }
@@ -502,6 +542,13 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
     internal void SetChapterAutosave(bool active) => chapterActive = active;
 
     internal void SetChapterStartingHull(float integrity) => Integrity = Mathf.Clamp(integrity, 0, Stats.MaxIntegrity);
+
+    public void RestoreIntegrity(float amount)
+    {
+        Integrity = Mathf.Min(Stats.MaxIntegrity, Integrity + amount);
+        MarkDirty();
+        Changed?.Invoke();
+    }
 
     internal void RecoverForChapter(float fuel, float integrity)
     {
