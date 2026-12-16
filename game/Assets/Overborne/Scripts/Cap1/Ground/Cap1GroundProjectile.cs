@@ -63,6 +63,15 @@ public sealed class Cap1GroundProjectile : MonoBehaviour
                 Destroy(gameObject);
                 return;
             }
+
+            var boss = other.GetComponentInParent<Cap1BossController>();
+            if (boss != null)
+            {
+                Cap1FlightVfx.SpawnSparkBurst(transform.position, sparkColor, 7);
+                boss.TakeDamage(damage);
+                Destroy(gameObject);
+                return;
+            }
         }
         else
         {

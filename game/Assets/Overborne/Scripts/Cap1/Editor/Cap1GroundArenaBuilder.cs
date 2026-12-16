@@ -220,15 +220,121 @@ public static class Cap1GroundArenaBuilder
         }
 
         // 5. Barrera de láseres bloqueando el acceso a la Sala de Tesoros (Z = 18)
+        treasureGate = BuildLaserGate(layoutRoot.transform, new Vector3(0f, 0f, 18.0f), wallMat, gateBarMat, gateStatusMat);
+    }
+
+    public static void BuildBossArena(
+        Material floorRoomMat,
+        Material floorCorridorMat,
+        Material wallMat,
+        Material trimMat,
+        Material pipeMat,
+        Material crateMat,
+        Material gateLaserMat,
+        Material gateStatusMat,
+        Material pedestalGlowMat,
+        out Cap1TreasureGate treasureGate)
+    {
+        var layoutRoot = new GameObject("BossArena_3Rooms");
+
+        // Sala 1 (Llegada): X [-10..10], Z [-34..-18]
+        CreateFloorRect(layoutRoot.transform, "Floor_Sala1_Llegada", -10f, 10f, -34f, -18f, floorRoomMat);
+        // Pasillo 1->2: X [-4..4], Z [-18..-12]
+        CreateFloorRect(layoutRoot.transform, "Floor_Pasillo_1_2", -4f, 4f, -18f, -12f, floorCorridorMat);
+        // Sala 2 (Gran Arena del Jefe): X [-19..19], Z [-12..18]
+        CreateFloorRect(layoutRoot.transform, "Floor_Sala2_Jefe", -19f, 19f, -12f, 18f, floorRoomMat);
+        // Pasillo 2->3: X [-4..4], Z [18..24]
+        CreateFloorRect(layoutRoot.transform, "Floor_Pasillo_2_3", -4f, 4f, 18f, 24f, floorCorridorMat);
+        // Sala 3 (Cámara del Motor Mejorado): X [-11..11], Z [24..38]
+        CreateFloorRect(layoutRoot.transform, "Floor_Sala3_Motor", -11f, 11f, 24f, 38f, floorRoomMat);
+
+        var wallsRoot = new GameObject("WallsAndDecor");
+        wallsRoot.transform.SetParent(layoutRoot.transform, false);
+
+        BuildRoomWalls(wallsRoot.transform, "Sala1", -10f, 10f, -34f, -18f,
+            openSouth: null, openNorth: (-4f, 4f), openWest: null, openEast: null,
+            wallMat, trimMat, pipeMat);
+
+        BuildWallSegment(wallsRoot.transform, "P12_W", new Vector3(-4.5f, 0f, -18f), new Vector3(-4.5f, 0f, -12f), false, wallMat, trimMat, pipeMat);
+        BuildWallSegment(wallsRoot.transform, "P12_E", new Vector3(4.5f, 0f, -18f), new Vector3(4.5f, 0f, -12f), false, wallMat, trimMat, pipeMat);
+
+        BuildRoomWalls(wallsRoot.transform, "Sala2", -19f, 19f, -12f, 18f,
+            openSouth: (-4f, 4f), openNorth: (-4f, 4f), openWest: null, openEast: null,
+            wallMat, trimMat, pipeMat);
+
+        BuildWallSegment(wallsRoot.transform, "P23_W", new Vector3(-4.5f, 0f, 18f), new Vector3(-4.5f, 0f, 24f), false, wallMat, trimMat, pipeMat);
+        BuildWallSegment(wallsRoot.transform, "P23_E", new Vector3(4.5f, 0f, 18f), new Vector3(4.5f, 0f, 24f), false, wallMat, trimMat, pipeMat);
+
+        BuildRoomWalls(wallsRoot.transform, "Sala3", -11f, 11f, 24f, 38f,
+            openSouth: (-4f, 4f), openNorth: null, openWest: null, openEast: null,
+            wallMat, trimMat, pipeMat);
+
+        // 4 Pilares sólidos tácticos en Sala 2 (bloquean rayo láser, línea de visión y provocan stun en embestida)
+        var propsRoot = new GameObject("ArenaCoverPillars");
+        propsRoot.transform.SetParent(layoutRoot.transform, false);
+        Vector3[] pillarCoords =
+        {
+            new(-8.5f, 0f, -3.5f),
+            new(8.5f, 0f, -3.5f),
+            new(-8.5f, 0f, 9.5f),
+            new(8.5f, 0f, 9.5f)
+        };
+        for (int i = 0; i < pillarCoords.Length; i++)
+        {
+            var pillar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pillar.name = $"CoverPillar_{i + 1}";
+            pillar.transform.SetParent(propsRoot.transform, false);
+            pillar.transform.position = pillarCoords[i] + Vector3.up * 1.65f;
+            pillar.transform.localScale = new Vector3(2.4f, 3.2f, 2.4f);
+            if (wallMat != null) pillar.GetComponent<MeshRenderer>().sharedMaterial = wallMat;
+
+            var cap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cap.name = "Trim";
+            cap.transform.SetParent(pillar.transform, false);
+            cap.transform.localPosition = new Vector3(0f, 0.52f, 0f);
+            cap.transform.localScale = new Vector3(1.12f, 0.08f, 1.12f);
+            Object.DestroyImmediate(cap.GetComponent<Collider>());
+            if (trimMat != null) cap.GetComponent<MeshRenderer>().sharedMaterial = trimMat;
+        }
+
+        CreateStackedCrates(propsRoot.transform, new Vector3(-16.5f, 0f, -9.5f), crateMat, trimMat);
+        CreateStackedCrates(propsRoot.transform, new Vector3(15.5f, 0f, -9.5f), crateMat, trimMat);
+        CreateStackedCrates(propsRoot.transform, new Vector3(-16.5f, 0f, 15.5f), crateMat, trimMat);
+        CreateStackedCrates(propsRoot.transform, new Vector3(15.5f, 0f, 15.5f), crateMat, trimMat);
+
+        // Pedestal del Motor Mejorado en Sala 3 (Z = 31)
+        var pedestal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        pedestal.name = "EnginePedestal";
+        pedestal.transform.SetParent(propsRoot.transform, false);
+        pedestal.transform.position = new Vector3(0f, 0.45f, 31f);
+        pedestal.transform.localScale = new Vector3(2.6f, 0.45f, 2.6f);
+        if (wallMat != null) pedestal.GetComponent<MeshRenderer>().sharedMaterial = wallMat;
+
+        var pedRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        pedRing.name = "PedestalGlow";
+        pedRing.transform.SetParent(pedestal.transform, false);
+        pedRing.transform.localPosition = new Vector3(0f, 0.96f, 0f);
+        pedRing.transform.localScale = new Vector3(0.85f, 0.12f, 0.85f);
+        Object.DestroyImmediate(pedRing.GetComponent<Collider>());
+        if (pedestalGlowMat != null) pedRing.GetComponent<MeshRenderer>().sharedMaterial = pedestalGlowMat;
+
+        PlaceObstacleProp(propsRoot.transform, "Assets/Overborne/Ambiente/Obstaculos/Prefabs/Cristales_Voxel.prefab", new Vector3(-8.5f, 0.38f, 34f), 0.70f);
+        PlaceObstacleProp(propsRoot.transform, "Assets/Overborne/Ambiente/Obstaculos/Prefabs/Cristales_Voxel.prefab", new Vector3(8.5f, 0.38f, 34f), 0.70f);
+
+        // Barrera láser bloqueando Sala 3 (Z = 20)
+        treasureGate = BuildLaserGate(layoutRoot.transform, new Vector3(0f, 0f, 20.0f), wallMat, gateLaserMat, gateStatusMat);
+    }
+
+    static Cap1TreasureGate BuildLaserGate(Transform parent, Vector3 pos, Material wallMat, Material laserMat, Material statusMat)
+    {
         var gateGo = new GameObject("TreasureRoomGate");
-        gateGo.transform.SetParent(layoutRoot.transform, false);
-        gateGo.transform.position = new Vector3(0f, 0f, 18.0f);
+        gateGo.transform.SetParent(parent, false);
+        gateGo.transform.position = pos;
 
         var gateBlocker = gateGo.AddComponent<BoxCollider>();
         gateBlocker.center = new Vector3(0f, 1.6f, 0f);
         gateBlocker.size = new Vector3(8.0f, 3.2f, 0.8f);
 
-        // Postes emisores laterales en los marcos de la puerta
         for (int side = -1; side <= 1; side += 2)
         {
             var post = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -240,7 +346,6 @@ public static class Cap1GroundArenaBuilder
             if (wallMat != null) post.GetComponent<MeshRenderer>().sharedMaterial = wallMat;
         }
 
-        // Haces de láser horizontales y verticales
         var lasersRoot = new GameObject("LaserBeams");
         lasersRoot.transform.SetParent(gateGo.transform, false);
 
@@ -253,7 +358,7 @@ public static class Cap1GroundArenaBuilder
             hBeam.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             hBeam.transform.localScale = new Vector3(0.14f, 3.85f, 0.14f);
             Object.DestroyImmediate(hBeam.GetComponent<Collider>());
-            if (gateBarMat != null) hBeam.GetComponent<MeshRenderer>().sharedMaterial = gateBarMat;
+            if (laserMat != null) hBeam.GetComponent<MeshRenderer>().sharedMaterial = laserMat;
         }
 
         for (int b = -2; b <= 2; b++)
@@ -264,7 +369,7 @@ public static class Cap1GroundArenaBuilder
             vBeam.transform.localPosition = new Vector3(b * 1.45f, 1.6f, 0f);
             vBeam.transform.localScale = new Vector3(0.11f, 1.5f, 0.11f);
             Object.DestroyImmediate(vBeam.GetComponent<Collider>());
-            if (gateBarMat != null) vBeam.GetComponent<MeshRenderer>().sharedMaterial = gateBarMat;
+            if (laserMat != null) vBeam.GetComponent<MeshRenderer>().sharedMaterial = laserMat;
         }
 
         var statusBar = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -274,10 +379,11 @@ public static class Cap1GroundArenaBuilder
         statusBar.transform.localScale = new Vector3(7.9f, 0.22f, 0.42f);
         Object.DestroyImmediate(statusBar.GetComponent<Collider>());
         var statusRenderer = statusBar.GetComponent<MeshRenderer>();
-        if (gateStatusMat != null) statusRenderer.sharedMaterial = gateStatusMat;
+        if (statusMat != null) statusRenderer.sharedMaterial = statusMat;
 
-        treasureGate = gateGo.AddComponent<Cap1TreasureGate>();
-        treasureGate.Configure(gateBlocker, statusRenderer, lasersRoot);
+        var gate = gateGo.AddComponent<Cap1TreasureGate>();
+        gate.Configure(gateBlocker, statusRenderer, lasersRoot);
+        return gate;
     }
 
     public static void BuildSafeZoneRoom(

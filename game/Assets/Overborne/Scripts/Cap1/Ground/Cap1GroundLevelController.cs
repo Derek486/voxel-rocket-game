@@ -18,6 +18,8 @@ public sealed class Cap1GroundLevelController : MonoBehaviour
     [SerializeField] Cap1GroundPlayerController player;
     [SerializeField] Cap1GroundExtractionPoint extractionPoint;
     [SerializeField] Cap1WaveSpawner waveSpawner;
+    [SerializeField] Cap1BossController bossController;
+    [SerializeField] Cap1UpgradedEnginePickup enginePickup;
     [SerializeField] Transform cameraTransform;
     [SerializeField] Vector3 cameraOffset = new(0f, 15.5f, -11.5f);
 
@@ -78,6 +80,8 @@ public sealed class Cap1GroundLevelController : MonoBehaviour
         if (player == null) player = FindAnyObjectByType<Cap1GroundPlayerController>();
         if (extractionPoint == null) extractionPoint = FindAnyObjectByType<Cap1GroundExtractionPoint>();
         if (waveSpawner == null) waveSpawner = FindAnyObjectByType<Cap1WaveSpawner>();
+        if (bossController == null) bossController = FindAnyObjectByType<Cap1BossController>();
+        if (enginePickup == null) enginePickup = FindAnyObjectByType<Cap1UpgradedEnginePickup>();
         if (cameraTransform == null && Camera.main != null) cameraTransform = Camera.main.transform;
 
         if (player != null)
@@ -92,10 +96,20 @@ public sealed class Cap1GroundLevelController : MonoBehaviour
             waveSpawner.OnWaveStateChanged += RefreshHud;
             waveSpawner.OnWaveBanner += ShowToast;
         }
+        if (bossController != null)
+        {
+            bossController.OnBossHealthChanged += RefreshHud;
+            bossController.OnBossDefeated += RefreshHud;
+            bossController.OnBossBanner += ShowToast;
+        }
+        if (enginePickup != null)
+            enginePickup.OnEngineCollected += RefreshHud;
 
         Cap1GroundPickup.OnAnyPickupCollected += ShowToast;
+        Cap1UpgradedEnginePickup.OnAnyEngineToast += ShowToast;
         Session.OnStateChanged += RefreshHud;
         Session.OnGameOver += HandleGameOver;
+        Session.OnChapterCompleted += HandleChapterCompleted;
 
         BuildHud();
         RefreshHud();
@@ -115,14 +129,24 @@ public sealed class Cap1GroundLevelController : MonoBehaviour
             waveSpawner.OnWaveStateChanged -= RefreshHud;
             waveSpawner.OnWaveBanner -= ShowToast;
         }
+        if (bossController != null)
+        {
+            bossController.OnBossHealthChanged -= RefreshHud;
+            bossController.OnBossDefeated -= RefreshHud;
+            bossController.OnBossBanner -= ShowToast;
+        }
+        if (enginePickup != null)
+            enginePickup.OnEngineCollected -= RefreshHud;
 
         Cap1GroundPickup.OnAnyPickupCollected -= ShowToast;
+        Cap1UpgradedEnginePickup.OnAnyEngineToast -= ShowToast;
 
         if (Cap1RunManager.Instance != null)
         {
             var s = Cap1RunManager.Instance.Session;
             s.OnStateChanged -= RefreshHud;
             s.OnGameOver -= HandleGameOver;
+            s.OnChapterCompleted -= HandleChapterCompleted;
         }
     }
 
@@ -275,7 +299,23 @@ public sealed class Cap1GroundLevelController : MonoBehaviour
         resourcesLabel.text = $"C:{scrap} T:{tech} X:{crystal}";
         resourcesLabel.style.color = Ink;
 
-        if (waveSpawner != null)
+        if (bossController != null)
+        {
+            if (bossController.CurrentHp <= 0f)
+            {
+                bool gotEngine = enginePickup == null || enginePickup.IsCollected;
+                objectiveLabel.text = gotEngine
+                    ? "Motor Mejorado equipado · Vuelve a tu nave [E]"
+                    : "Jefe derrotado · Recoge el Motor Mejorado en la cámara norte";
+                objectiveLabel.style.color = gotEngine ? Green : Amber;
+            }
+            else
+            {
+                objectiveLabel.text = $"JEFE: MÁRTIR DE ÓRBITA · {bossController.CurrentHp:0}/{bossController.MaxHp:0} HP";
+                objectiveLabel.style.color = Red;
+            }
+        }
+        else if (waveSpawner != null)
         {
             objectiveLabel.text = waveSpawner.AllWavesCleared
                 ? "Sala de Tesoros abierta · Recoge tu botín y extrae [E]"
@@ -310,13 +350,21 @@ public sealed class Cap1GroundLevelController : MonoBehaviour
         bool unlocked = extractionPoint == null || extractionPoint.IsUnlocked;
         interactPrompt.text = unlocked
             ? "Pulsa [E] para volver a la nave y extraer"
-            : "Derrota todas las oleadas para desbloquear la extracción";
+            : (bossController != null
+                ? "Derrota al Jefe y recoge el Motor Mejorado para despegar"
+                : "Derrota todas las oleadas para desbloquear la extracción");
         interactPrompt.style.color = unlocked ? Green : Red;
         interactPrompt.style.display = DisplayStyle.Flex;
     }
 
     void HandleExtracted()
     {
+        if (Session.IsChapterCompleted)
+        {
+            HandleChapterCompleted();
+            return;
+        }
+
         if (showingModal) return;
         showingModal = true;
         if (player != null) player.SetControlsEnabled(false);
@@ -343,6 +391,47 @@ public sealed class Cap1GroundLevelController : MonoBehaviour
 
         card.Add(MakeButton("Volver al Mapa de Órbitas", Cyan, new Color(0.03f, 0.05f, 0.09f, 1f), () =>
         {
+            RunManager.ReturnToHubScene();
+        }));
+
+        overlayHost.Add(card);
+    }
+
+    void HandleChapterCompleted()
+    {
+        if (showingModal) return;
+        showingModal = true;
+        if (player != null) player.SetControlsEnabled(false);
+        if (interactPrompt != null) interactPrompt.style.display = DisplayStyle.None;
+
+        overlayHost.Clear();
+        overlayHost.pickingMode = PickingMode.Position;
+
+        var card = MakeModalCard(Green);
+        card.Add(MakeLabel("MOTOR MEJORADO EQUIPADO · CAPÍTULO I", 12, Green, true));
+        var title = MakeLabel("¡ÓRBITA SUPERADA!", 32, Ink, true);
+        title.style.marginTop = 4;
+        title.style.marginBottom = 10;
+        card.Add(title);
+
+        var desc = MakeLabel(
+            "Bel derrotó al Mártir de Órbita e instaló el Motor Mejorado en el Carguero Modular.\n" +
+            "La nave está lista para saltar hacia órbitas más lejanas (Capítulo II).",
+            15, Muted, false);
+        desc.style.whiteSpace = WhiteSpace.Normal;
+        desc.style.unityTextAlign = TextAnchor.MiddleCenter;
+        desc.style.marginBottom = 18;
+        card.Add(desc);
+
+        var summary = MakeLabel(
+            $"Nodos completados: {Session.CompletedNodesCount}  ·  Créditos finales: {Session.Credits} CR",
+            13, Amber, true);
+        summary.style.marginBottom = 22;
+        card.Add(summary);
+
+        card.Add(MakeButton("Iniciar Nueva Run (Taller de Bel)", Cyan, new Color(0.03f, 0.05f, 0.09f, 1f), () =>
+        {
+            RunManager.StartNewRun(fallbackMapGraph);
             RunManager.ReturnToHubScene();
         }));
 

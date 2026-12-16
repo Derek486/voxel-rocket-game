@@ -23,6 +23,7 @@ public static class Cap1EditorSetup
     const string WavesScenePath = ScenesFolder + "/Overborne_Cap1_Waves.unity";
     const string MerchantScenePath = ScenesFolder + "/Overborne_Cap1_Merchant.unity";
     const string WorkshopScenePath = ScenesFolder + "/Overborne_Cap1_Workshop.unity";
+    const string BossScenePath = ScenesFolder + "/Overborne_Cap1_Boss.unity";
     const string MapGraphPath = ContentFolder + "/Cap1_MapGraph.asset";
     const string WaveSetPath = ContentFolder + "/Cap1_WaveSet_Ruinas.asset";
     const string PanelSettingsPath = ContentFolder + "/Cap1PanelSettings.asset";
@@ -33,7 +34,7 @@ public static class Cap1EditorSetup
         BuildAllCap1Scenes();
     }
 
-    [MenuItem("Overborne/Cap1/Crear Escenas y Grafo (Fase 1 a 4)")]
+    [MenuItem("Overborne/Cap1/Crear Escenas y Grafo (Todas las Fases)")]
     public static void BuildAllCap1Scenes()
     {
         EnsureFolder("Assets/Overborne/Escenas", "Cap1");
@@ -56,13 +57,16 @@ public static class Cap1EditorSetup
         CreateOrUpdateWavesScene(mapGraph, waveSet, panelSettings);
         CreateOrUpdateSafeScene(mapGraph, panelSettings, isMerchant: true, MerchantScenePath);
         CreateOrUpdateSafeScene(mapGraph, panelSettings, isMerchant: false, WorkshopScenePath);
+        CreateOrUpdateBossScene(mapGraph, panelSettings);
         CreateOrUpdateHubScene(mapGraph, panelSettings);
-        EnsureBuildSettingsScenes(HubScenePath, FlightScenePath, ScavengeScenePath, WavesScenePath, MerchantScenePath, WorkshopScenePath);
+        EnsureBuildSettingsScenes(
+            HubScenePath, FlightScenePath, ScavengeScenePath, WavesScenePath,
+            MerchantScenePath, WorkshopScenePath, BossScenePath);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        Debug.Log("[Cap1] Escenas y grafo actualizados (Fases 1 a 4).");
+        Debug.Log("[Cap1] Escenas y grafo actualizados (Fases 1 a 5).");
     }
 
     static PanelSettings EnsurePanelSettings()
@@ -117,7 +121,7 @@ public static class Cap1EditorSetup
 
         var orbitaLimite = CreateOrUpdateNode("cap1_orbita_limite", "Órbita Límite", Cap1NodeType.FinalBoss,
             "Nodo final del Capítulo I. Derrota al jefe para recuperar el motor mejorado y escapar.",
-            5, new Vector2(0.50f, 1.00f));
+            5, new Vector2(0.50f, 1.00f), "Overborne_Cap1_Boss");
 
         // Conexiones de abajo hacia arriba (DAG)
         tallerBel.SetNextNodesForBuilder(chatarreria, ruinas, mercader);
@@ -864,6 +868,158 @@ public static class Cap1EditorSetup
         EditorSceneManager.SaveScene(scene, scenePath);
     }
 
+    static void CreateOrUpdateBossScene(Cap1MapGraph mapGraph, PanelSettings panelSettings)
+    {
+        Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        var lightGo = new GameObject("Directional Light");
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Directional;
+        light.intensity = 1.35f;
+        light.color = new Color(0.96f, 0.92f, 0.94f);
+        lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+
+        Vector3 playerStart = new(0f, 0.15f, -22.5f);
+        var camGo = new GameObject("Main Camera");
+        camGo.tag = "MainCamera";
+        camGo.transform.position = playerStart + new Vector3(0f, 15.5f, -11.5f);
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.055f, 0.03f, 0.055f, 1f);
+
+        var playerProjMat = EnsureLaserMaterial("Cap1_PlayerLaser.mat", new Color(0.24f, 0.85f, 1f));
+        var enemyProjMat = EnsureLaserMaterial("Cap1_EnemyBolt.mat", new Color(1f, 0.35f, 0.25f));
+        var floorRoomMat = EnsureSolidMaterial("Cap1_FloorRoom.mat", new Color(0.10f, 0.13f, 0.18f));
+        var floorCorridorMat = EnsureSolidMaterial("Cap1_FloorCorridor.mat", new Color(0.14f, 0.18f, 0.24f));
+        var wallMat = EnsureSolidMaterial("Cap1_Wall.mat", new Color(0.17f, 0.21f, 0.28f));
+        var trimMat = EnsureSolidMaterial("Cap1_WallTrim.mat", new Color(0.22f, 0.42f, 0.56f));
+        var pipeMat = EnsureSolidMaterial("Cap1_WallPipe.mat", new Color(0.32f, 0.36f, 0.42f));
+        var crateMat = EnsureSolidMaterial("Cap1_Crate.mat", new Color(0.45f, 0.34f, 0.22f));
+        var gateLaserMat = EnsureLaserMaterial("Cap1_GateLaser.mat", new Color(1f, 0.18f, 0.22f));
+        var gateStatusMat = EnsureLaserMaterial("Cap1_GateStatus.mat", new Color(0.95f, 0.22f, 0.24f));
+        var pedestalGlowMat = EnsureLaserMaterial("Cap1_EnginePedestalGlow.mat", new Color(0.24f, 0.90f, 1f));
+
+        Cap1GroundArenaBuilder.BuildBossArena(
+            floorRoomMat, floorCorridorMat, wallMat, trimMat, pipeMat, crateMat,
+            gateLaserMat, gateStatusMat, pedestalGlowMat, out var treasureGate);
+
+        // Nave aterrizada + Extracción [E] (bloqueada hasta obtener el Motor Mejorado)
+        var shipPark = new GameObject("ParkedShip_Extraction");
+        shipPark.transform.position = new Vector3(-4.5f, 0.3f, -29.0f);
+        var shipVisualPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Overborne/Gameplay/Content/Nave/Exterior.prefab");
+        if (shipVisualPrefab != null)
+        {
+            var shipVis = (GameObject)PrefabUtility.InstantiatePrefab(shipVisualPrefab);
+            shipVis.transform.SetParent(shipPark.transform, false);
+            shipVis.transform.localPosition = new Vector3(0f, 1.15f, 0f);
+            shipVis.transform.localRotation = Quaternion.Euler(0f, 40f, 0f);
+            shipVis.transform.localScale = Vector3.one * 0.50f;
+            StripVisualOnly(shipVis);
+        }
+
+        var beaconRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        beaconRing.name = "ExtractionBeaconPad";
+        beaconRing.transform.SetParent(shipPark.transform, false);
+        beaconRing.transform.localPosition = new Vector3(4.2f, -0.14f, 3.2f);
+        beaconRing.transform.localScale = new Vector3(3.6f, 0.08f, 3.6f);
+        Object.DestroyImmediate(beaconRing.GetComponent<Collider>());
+        var padMat = EnsureLaserMaterial("Cap1_ExtractionPad.mat", new Color(0.24f, 0.90f, 0.58f));
+        var padRenderer = beaconRing.GetComponent<MeshRenderer>();
+        padRenderer.sharedMaterial = padMat;
+
+        var extractGo = new GameObject("Cap1_ExtractionTrigger");
+        extractGo.transform.SetParent(shipPark.transform, false);
+        extractGo.transform.localPosition = new Vector3(4.2f, 1.1f, 3.2f);
+        var exCol = extractGo.AddComponent<BoxCollider>();
+        exCol.isTrigger = true;
+        exCol.size = new Vector3(4.2f, 3f, 4.2f);
+        var extraction = extractGo.AddComponent<Cap1GroundExtractionPoint>();
+        var exSo = new SerializedObject(extraction);
+        exSo.FindProperty("unlocked").boolValue = false;
+        exSo.FindProperty("indicatorRenderer").objectReferenceValue = padRenderer;
+        exSo.ApplyModifiedPropertiesWithoutUndo();
+
+        // Bel
+        var belPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Overborne/Gameplay/Content/Exploradora.prefab");
+        GameObject belGo = belPrefab != null
+            ? (GameObject)PrefabUtility.InstantiatePrefab(belPrefab)
+            : GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        belGo.name = "Cap1_Bel";
+        belGo.transform.position = playerStart;
+        StripGroundComponents(belGo);
+
+        var cc = belGo.GetComponent<CharacterController>();
+        if (cc == null)
+        {
+            cc = belGo.AddComponent<CharacterController>();
+            cc.height = 1.85f;
+            cc.radius = 0.42f;
+            cc.center = new Vector3(0f, 0.92f, 0f);
+        }
+        var player = belGo.AddComponent<Cap1GroundPlayerController>();
+        player.ConfigureVisuals(playerProjMat);
+
+        // Botiquines de emergencia en Sala 2
+        var medkitDef = AssetDatabase.LoadAssetAtPath<ResourceDefinition>("Assets/Overborne/Gameplay/Content/Botiquín de campo.asset");
+        var pickupsRoot = new GameObject("BossArenaPickups");
+        SpawnPickup(pickupsRoot.transform, new Vector3(-15.5f, 0.95f, 3.0f), medkitDef, false, 0f, 1, new Color(0.28f, 0.90f, 0.55f));
+        SpawnPickup(pickupsRoot.transform, new Vector3(15.5f, 0.95f, 3.0f), medkitDef, false, 0f, 1, new Color(0.28f, 0.90f, 0.55f));
+
+        // Jefe Final (Mechanical_Martyr escalado 1.8x)
+        var martyrPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Overborne/Gameplay/Content/Mechanical_Martyr.prefab");
+        var sentinelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Overborne/Gameplay/Content/Floating_Sentinel.prefab");
+        GameObject bossGo = martyrPrefab != null
+            ? (GameObject)PrefabUtility.InstantiatePrefab(martyrPrefab)
+            : GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        bossGo.name = "Cap1_Boss_Martyr";
+        bossGo.transform.position = new Vector3(0f, 0.15f, 6.0f);
+        bossGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        bossGo.transform.localScale = Vector3.one * 1.8f;
+        StripGroundComponents(bossGo);
+
+        var bossCc = bossGo.GetComponent<CharacterController>();
+        if (bossCc == null)
+            bossCc = bossGo.AddComponent<CharacterController>();
+        bossCc.height = 2.1f;
+        bossCc.radius = 0.65f;
+        bossCc.center = new Vector3(0f, 1.05f, 0f);
+
+        var bossCtrl = bossGo.AddComponent<Cap1BossController>();
+        bossCtrl.Configure(treasureGate, sentinelPrefab, enemyProjMat);
+        EditorUtility.SetDirty(bossCtrl);
+
+        // Motor Mejorado en Sala 3 (Propulsion/T5.prefab)
+        var engineGo = new GameObject("UpgradedEngine_Pickup");
+        engineGo.transform.position = new Vector3(0f, 1.85f, 31f);
+        var enginePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Overborne/Gameplay/Content/Nave/Propulsion/T5.prefab");
+        if (enginePrefab != null)
+        {
+            var engVis = (GameObject)PrefabUtility.InstantiatePrefab(enginePrefab);
+            engVis.transform.SetParent(engineGo.transform, false);
+            engVis.transform.localPosition = Vector3.zero;
+            engVis.transform.localScale = Vector3.one * 0.72f;
+            StripVisualOnly(engVis);
+        }
+        else
+        {
+            var fallback = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fallback.transform.SetParent(engineGo.transform, false);
+            Object.DestroyImmediate(fallback.GetComponent<Collider>());
+            fallback.GetComponent<MeshRenderer>().sharedMaterial = pedestalGlowMat;
+        }
+        var engCol = engineGo.AddComponent<SphereCollider>();
+        engCol.isTrigger = true;
+        engCol.radius = 1.6f;
+        var enginePickup = engineGo.AddComponent<Cap1UpgradedEnginePickup>();
+        enginePickup.Configure(extraction);
+        EditorUtility.SetDirty(enginePickup);
+
+        // HUD
+        AttachGroundHud(mapGraph, panelSettings, player, extraction, null, camGo.transform, bossCtrl, enginePickup);
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene, BossScenePath);
+    }
+
     static Material EnsureSolidMaterial(string fileName, Color color)
     {
         string path = $"{ContentFolder}/{fileName}";
@@ -883,7 +1039,9 @@ public static class Cap1EditorSetup
         Cap1GroundPlayerController player,
         Cap1GroundExtractionPoint extraction,
         Cap1WaveSpawner spawner,
-        Transform camTransform)
+        Transform camTransform,
+        Cap1BossController boss = null,
+        Cap1UpgradedEnginePickup enginePickup = null)
     {
         var hudGo = new GameObject("Cap1GroundHUD");
         var uiDoc = hudGo.AddComponent<UIDocument>();
@@ -894,8 +1052,11 @@ public static class Cap1EditorSetup
         so.FindProperty("player").objectReferenceValue = player;
         so.FindProperty("extractionPoint").objectReferenceValue = extraction;
         so.FindProperty("waveSpawner").objectReferenceValue = spawner;
+        so.FindProperty("bossController").objectReferenceValue = boss;
+        so.FindProperty("enginePickup").objectReferenceValue = enginePickup;
         so.FindProperty("cameraTransform").objectReferenceValue = camTransform;
         so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(ctrl);
     }
 
     static void SpawnPickup(Transform parent, Vector3 pos, ResourceDefinition def, bool isFuel, float fuelAmt, int qty, Color color)

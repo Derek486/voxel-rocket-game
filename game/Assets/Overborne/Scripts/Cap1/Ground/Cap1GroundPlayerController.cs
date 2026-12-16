@@ -198,7 +198,12 @@ public sealed class Cap1GroundPlayerController : MonoBehaviour
                 Vector3 push = (enemy.transform.position - transform.position);
                 push.y = 0f;
                 enemy.TakeDamage(baseMeleeDamage * damageMultiplier, push.normalized * 6f);
+                continue;
             }
+
+            var boss = hits[i].GetComponentInParent<Cap1BossController>();
+            if (boss != null)
+                boss.TakeDamage(baseMeleeDamage * damageMultiplier);
         }
     }
 
