@@ -270,8 +270,8 @@ public sealed class Cap1GroundLevelController : MonoBehaviour
         medkitLabel.style.color = medkits > 0 ? Green : Muted;
 
         int scrap = Session.GetResourceCount("scrap") + Session.GetResourceCount("Chatarra");
-        int tech = Session.GetResourceCount("tech_component") + Session.GetResourceCount("Componente tecnológico");
-        int crystal = Session.GetResourceCount("alien_crystal") + Session.GetResourceCount("Cristal alienígena");
+        int tech = Session.GetResourceCount("electronics") + Session.GetResourceCount("Componente tecnológico");
+        int crystal = Session.GetResourceCount("crystal") + Session.GetResourceCount("Cristal alienígena");
         resourcesLabel.text = $"C:{scrap} T:{tech} X:{crystal}";
         resourcesLabel.style.color = Ink;
 

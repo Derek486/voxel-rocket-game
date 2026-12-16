@@ -20,5 +20,5 @@ MonoBehaviour:
   normalizedPosition: {x: 0.25, y: 0.6}
   nextNodes:
   - {fileID: 11400000, guid: 1887a808948344f60aec5776c3b588ad, type: 2}
-  sceneName: 
+  sceneName: Overborne_Cap1_Workshop
   levelPrefab: {fileID: 0}

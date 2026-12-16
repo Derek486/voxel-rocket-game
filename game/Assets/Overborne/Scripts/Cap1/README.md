@@ -9,7 +9,7 @@
 Todo el desarrollo del Capítulo I está **estrictamente aislado** en subcarpetas `Cap1/` dentro de `game/Assets/Overborne/`, sin modificar scripts, escenas ni prefabs previos del proyecto:
 
 - `game/Assets/Overborne/Scripts/Cap1/` — Lógica de sesión, grafo, UI, vuelo, niveles a pie y builders de editor.
-- `game/Assets/Overborne/Escenas/Cap1/` — Escenas del Capítulo I (`Overborne_Cap1_Hub.unity`, `Overborne_Cap1_Flight.unity`, `Overborne_Cap1_Scavenge.unity`, `Overborne_Cap1_Waves.unity`).
+- `game/Assets/Overborne/Escenas/Cap1/` — Escenas del Capítulo I (`Overborne_Cap1_Hub.unity`, `Overborne_Cap1_Flight.unity`, `Overborne_Cap1_Scavenge.unity`, `Overborne_Cap1_Waves.unity`, `Overborne_Cap1_Merchant.unity`, `Overborne_Cap1_Workshop.unity`).
 - `game/Assets/Overborne/Gameplay/Content/Cap1/` — `Cap1_MapGraph.asset`, nodos en `Nodos/`, `Cap1_WaveSet_Ruinas.asset`, `Cap1PanelSettings.asset` y materiales.
 
 ---
@@ -21,7 +21,7 @@ Todo el desarrollo del Capítulo I está **estrictamente aislado** en subcarpeta
 | **Fase 1: Núcleo de sesión y Mapa de Nodos** | **Completada** | `Cap1SessionState` en memoria, grafo DAG abajo → arriba, UI Toolkit de mapa, Taller de Bel, Game Over y reinicio de run. |
 | **Fase 2: Nivel de Nave (Vuelo A → B)** | **Completada** | Vuelo 2.5D libre 360° con Carguero Modular (`Exterior.prefab`), disparo 360° con ratón, consumo de combustible, obstáculos con colisión entre sí y deriva inversamente proporcional al tamaño, `Floating_Sentinel` táctico, partículas voxel y llegada al Punto B. |
 | **Fase 3: Niveles a Pie (Recolección y Oleadas)** | **Completada** | Combate a pie con Bel (`Exploradora.prefab`), 6 variantes de Androides Penitenciales, nivel de Recolección en circuito circular de 5 salas y nivel de Oleadas de 3 salas con teletransportadores, fade-in de opacidad y puerta láser hacia Sala de Tesoros. |
-| **Fase 4: Nivel Seguro (Mercader y Taller)** | Pendiente | — |
+| **Fase 4: Nivel Seguro (Mercader y Taller)** | **Completada** | Zonas seguras a pie sin combate: NPC Comerciante (`[Vigilante] Comerciante`) con compra/venta por CR, y Estación de Taller (`[Arconte] Técnico de Taller`) para reparación, repostaje, curación y mejoras conectadas a `Cap1SessionState.Upgrades`. |
 | **Fase 5: Nodo Final (Jefe y Cierre Cap. I)** | Pendiente | — |
 
 ---
@@ -65,16 +65,23 @@ Todo el desarrollo del Capítulo I está **estrictamente aislado** en subcarpeta
 - **`Cap1GroundExtractionPoint.cs`**: Zona de retorno junto a la nave aterrizada (`E` para extraer y volver al mapa).
 - **`Cap1GroundLevelController.cs`**: Cámara de seguimiento en ángulo, HUD minimalista en esquinas, notificaciones de botín/oleadas y modales de extracción / Game Over.
 
+### `Trading/` (Fase 4)
+- **`Cap1SafeStationInteractable.cs`**: Estación interactuable (`[E]`) con etiqueta flotante 3D sobre el NPC o terminal y orientación hacia Bel.
+- **`Cap1SafeZoneController.cs`**: Controla las escenas seguras (`Mercader` y `Taller`), HUD minimalista e interfaces de compra/venta por `CR`, reparación, repostaje, curación y mejoras de estadísticas conectadas a `Cap1SessionState.Upgrades`.
+
 ### `Editor/`
 - **`Cap1GroundArenaBuilder.cs`**: Construye:
   - El **complejo circular de 5 salas y pasillos** para Recolección (con tuberías, columnas, cajas apiladas y cero solapamiento de suelo).
   - La **arena de 3 salas** para Oleadas (Sala 1 llegada de nave, Sala 2 combate con 6 teletransportadores, Sala 3 tesoros tras barrera láser).
-- **`Cap1EditorSetup.cs`**: Menú **`Overborne > Cap1 > Crear Escenas y Grafo (Fase 1, 2 y 3)`**.
-  - Crea/actualiza los 11 nodos (`Taller de Bel` → `Órbita Límite`), `Cap1_MapGraph.asset`, `Cap1_WaveSet_Ruinas.asset`, `Cap1PanelSettings.asset` y las 4 escenas registradas en `EditorBuildSettings`:
+  - La **sala segura** (`BuildSafeZoneRoom`) para Mercader y Taller con mostrador comercial / mesa holográfica.
+- **`Cap1EditorSetup.cs`**: Menú **`Overborne > Cap1 > Crear Escenas y Grafo (Fase 1 a 4)`**.
+  - Crea/actualiza los 11 nodos (`Taller de Bel` → `Órbita Límite`), `Cap1_MapGraph.asset`, `Cap1_WaveSet_Ruinas.asset`, `Cap1PanelSettings.asset` y las 6 escenas registradas en `EditorBuildSettings`:
     - `Overborne_Cap1_Hub.unity`
     - `Overborne_Cap1_Flight.unity` (`Patrulla`, `Vigilancia`)
     - `Overborne_Cap1_Scavenge.unity` (`Chatarrería`, `Restos`, `Depósito`)
     - `Overborne_Cap1_Waves.unity` (`Ruinas`, `Búnker`)
+    - `Overborne_Cap1_Merchant.unity` (`Mercader`)
+    - `Overborne_Cap1_Workshop.unity` (`Taller`)
 
 ---
 
@@ -82,15 +89,15 @@ Todo el desarrollo del Capítulo I está **estrictamente aislado** en subcarpeta
 
 1. Abrir el proyecto `game/` en Unity (`6000.6.12f1`).
 2. Si es necesario regenerar escenas o assets, ejecutar en el menú:
-   **`Overborne > Cap1 > Crear Escenas y Grafo (Fase 1, 2 y 3)`**.
+   **`Overborne > Cap1 > Crear Escenas y Grafo (Fase 1 a 4)`**.
 3. Abrir `Assets/Overborne/Escenas/Cap1/Overborne_Cap1_Hub.unity` y presionar **Play**.
-4. Navegar el mapa de abajo hacia arriba según el tipo de nodo (`Patrulla`/`Vigilancia` → Vuelo, `Chatarrería`/`Restos`/`Depósito` → Recolección, `Ruinas`/`Búnker` → Oleadas).
+4. Navegar el mapa de abajo hacia arriba según el tipo de nodo (`Patrulla`/`Vigilancia` → Vuelo, `Chatarrería`/`Restos`/`Depósito` → Recolección, `Ruinas`/`Búnker` → Oleadas, `Mercader`/`Taller` → Zonas Seguras).
 
 ---
 
-## 5. Contratos para continuar con las Fases 4–5
+## 5. Contratos para continuar con la Fase 5
 
-Para conectar las escenas restantes (Mercader, Taller y Jefe Final):
+Para conectar el nodo final (Jefe Final y Cierre del Capítulo I):
 1. En la escena nueva, leer `Cap1RunManager.Instance?.Session` (o crear un `Cap1RunManager` con `fallbackMapGraph` si se inicia en Play directo).
 2. Usar la API de `Cap1SessionState`:
    - `AddFuel(amount)`, `RepairShip(amount)`, `RechargeShield(amount)`, `HealBel(amount)`.

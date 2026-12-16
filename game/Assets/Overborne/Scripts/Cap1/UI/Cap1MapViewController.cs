@@ -283,6 +283,17 @@ public sealed class Cap1MapViewController : MonoBehaviour
         btnRow.style.justifyContent = Justify.FlexEnd;
         panel.Add(btnRow);
 
+        var visitWorkshopBtn = MakeButton("Entrar al Taller", LockedBorder, Ink, () =>
+        {
+            RunManager.LoadSceneByName("Overborne_Cap1_Workshop");
+        });
+        visitWorkshopBtn.style.marginRight = 10;
+        visitWorkshopBtn.style.paddingLeft = 16;
+        visitWorkshopBtn.style.paddingRight = 16;
+        visitWorkshopBtn.style.paddingTop = 12;
+        visitWorkshopBtn.style.paddingBottom = 12;
+        btnRow.Add(visitWorkshopBtn);
+
         var openMapBtn = MakeButton("Abrir Mapa de Ruta  ↑", Cyan, BgDark, () =>
         {
             currentScreen = ScreenMode.Map;

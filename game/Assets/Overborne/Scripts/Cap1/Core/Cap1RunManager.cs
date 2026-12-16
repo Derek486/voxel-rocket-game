@@ -65,8 +65,15 @@ public sealed class Cap1RunManager : MonoBehaviour
 
     public void ReturnToHubScene()
     {
-        if (!string.IsNullOrWhiteSpace(hubSceneName) && Application.CanStreamedLevelBeLoaded(hubSceneName))
-            SceneManager.LoadScene(hubSceneName);
+        LoadSceneByName(hubSceneName);
+    }
+
+    public bool LoadSceneByName(string sceneName)
+    {
+        if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
+            return false;
+        SceneManager.LoadScene(sceneName);
+        return true;
     }
 
 #if UNITY_EDITOR

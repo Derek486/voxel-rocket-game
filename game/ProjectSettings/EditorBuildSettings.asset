@@ -20,4 +20,10 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Overborne/Escenas/Cap1/Overborne_Cap1_Waves.unity
     guid: 85d5c05694f903ab397452e00a2a1ab8
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Cap1/Overborne_Cap1_Merchant.unity
+    guid: 64865128e45f14378956ad2edb25e31e
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Cap1/Overborne_Cap1_Workshop.unity
+    guid: 0092cce69df05e672baeb8105cd04501
   m_configObjects: {}

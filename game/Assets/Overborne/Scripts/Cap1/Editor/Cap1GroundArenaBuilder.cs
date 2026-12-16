@@ -280,6 +280,71 @@ public static class Cap1GroundArenaBuilder
         treasureGate.Configure(gateBlocker, statusRenderer, lasersRoot);
     }
 
+    public static void BuildSafeZoneRoom(
+        bool isMerchant,
+        Material floorRoomMat,
+        Material wallMat,
+        Material trimMat,
+        Material pipeMat,
+        Material crateMat,
+        Material accentMat)
+    {
+        var root = new GameObject(isMerchant ? "SafeZone_Merchant" : "SafeZone_Workshop");
+
+        // Sala única acogedora 26 x 24 (X [-13..13], Z [-12..12])
+        CreateFloorRect(root.transform, "Floor_SafeRoom", -13f, 13f, -12f, 12f, floorRoomMat);
+
+        var wallsRoot = new GameObject("WallsAndDecor");
+        wallsRoot.transform.SetParent(root.transform, false);
+        BuildRoomWalls(wallsRoot.transform, "Safe", -13f, 13f, -12f, 12f,
+            null, null, null, null, wallMat, trimMat, pipeMat);
+
+        var propsRoot = new GameObject("Props");
+        propsRoot.transform.SetParent(root.transform, false);
+        CreateStackedCrates(propsRoot.transform, new Vector3(-10.5f, 0f, 9.5f), crateMat, trimMat);
+        CreateStackedCrates(propsRoot.transform, new Vector3(10.0f, 0f, -9.5f), crateMat, trimMat);
+
+        if (isMerchant)
+        {
+            var counter = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            counter.name = "TradeCounter";
+            counter.transform.SetParent(propsRoot.transform, false);
+            counter.transform.position = new Vector3(5.5f, 0.58f, 3.2f);
+            counter.transform.localScale = new Vector3(4.2f, 1.12f, 1.0f);
+            if (wallMat != null) counter.GetComponent<MeshRenderer>().sharedMaterial = wallMat;
+
+            var counterStrip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            counterStrip.name = "CounterGlow";
+            counterStrip.transform.SetParent(counter.transform, false);
+            counterStrip.transform.localPosition = new Vector3(0f, 0.52f, 0f);
+            counterStrip.transform.localScale = new Vector3(1.02f, 0.12f, 1.04f);
+            Object.DestroyImmediate(counterStrip.GetComponent<Collider>());
+            if (accentMat != null) counterStrip.GetComponent<MeshRenderer>().sharedMaterial = accentMat;
+
+            PlaceObstacleProp(propsRoot.transform, "Assets/Overborne/Ambiente/Obstaculos/Prefabs/Satelite_Chatarra.prefab", new Vector3(10f, 0.45f, 9f), 0.55f);
+        }
+        else
+        {
+            var bench = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            bench.name = "WorkshopBench";
+            bench.transform.SetParent(propsRoot.transform, false);
+            bench.transform.position = new Vector3(5.5f, 0.55f, 5.5f);
+            bench.transform.localScale = new Vector3(3.6f, 1.05f, 1.5f);
+            if (wallMat != null) bench.GetComponent<MeshRenderer>().sharedMaterial = wallMat;
+
+            var holo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            holo.name = "WorkshopHolo";
+            holo.transform.SetParent(bench.transform, false);
+            holo.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+            holo.transform.localRotation = Quaternion.Euler(20f, 35f, 15f);
+            holo.transform.localScale = new Vector3(0.32f, 0.55f, 0.32f);
+            Object.DestroyImmediate(holo.GetComponent<Collider>());
+            if (accentMat != null) holo.GetComponent<MeshRenderer>().sharedMaterial = accentMat;
+
+            PlaceObstacleProp(propsRoot.transform, "Assets/Overborne/Ambiente/Obstaculos/Prefabs/Columna_Fragmentada.prefab", new Vector3(10f, 0.35f, 9f), 0.65f);
+        }
+    }
+
     static void CreateFloorRect(Transform parent, string name, float minX, float maxX, float minZ, float maxZ, Material mat)
     {
         var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);

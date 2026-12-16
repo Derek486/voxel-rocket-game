@@ -28,6 +28,8 @@ public sealed class Cap1GroundPlayerController : MonoBehaviour
     [SerializeField] float invulnDuration = 0.45f;
     [SerializeField] float medkitHealAmount = 35f;
 
+    [SerializeField] bool weaponsEnabled = true;
+
     CharacterController controller;
     Animation legacyAnim;
     float verticalVelocity;
@@ -54,6 +56,11 @@ public sealed class Cap1GroundPlayerController : MonoBehaviour
     public void SetControlsEnabled(bool enabled)
     {
         controlsEnabled = enabled;
+    }
+
+    public void SetWeaponsEnabled(bool enabled)
+    {
+        weaponsEnabled = enabled;
     }
 
     void Update()
@@ -97,14 +104,14 @@ public sealed class Cap1GroundPlayerController : MonoBehaviour
         }
 
         // Disparo
-        if (fire && fireTimer <= 0f)
+        if (weaponsEnabled && fire && fireTimer <= 0f)
         {
             FirePistol(session.Upgrades.WeaponDamageMultiplier);
             fireTimer = fireCooldown;
         }
 
         // Golpe melee
-        if (melee && meleeTimer <= 0f)
+        if (weaponsEnabled && melee && meleeTimer <= 0f)
         {
             PerformMelee(session.Upgrades.WeaponDamageMultiplier);
             meleeTimer = meleeCooldown;

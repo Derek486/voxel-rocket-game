@@ -21,6 +21,8 @@ public static class Cap1EditorSetup
     const string FlightScenePath = ScenesFolder + "/Overborne_Cap1_Flight.unity";
     const string ScavengeScenePath = ScenesFolder + "/Overborne_Cap1_Scavenge.unity";
     const string WavesScenePath = ScenesFolder + "/Overborne_Cap1_Waves.unity";
+    const string MerchantScenePath = ScenesFolder + "/Overborne_Cap1_Merchant.unity";
+    const string WorkshopScenePath = ScenesFolder + "/Overborne_Cap1_Workshop.unity";
     const string MapGraphPath = ContentFolder + "/Cap1_MapGraph.asset";
     const string WaveSetPath = ContentFolder + "/Cap1_WaveSet_Ruinas.asset";
     const string PanelSettingsPath = ContentFolder + "/Cap1PanelSettings.asset";
@@ -31,7 +33,7 @@ public static class Cap1EditorSetup
         BuildAllCap1Scenes();
     }
 
-    [MenuItem("Overborne/Cap1/Crear Escenas y Grafo (Fase 1, 2 y 3)")]
+    [MenuItem("Overborne/Cap1/Crear Escenas y Grafo (Fase 1 a 4)")]
     public static void BuildAllCap1Scenes()
     {
         EnsureFolder("Assets/Overborne/Escenas", "Cap1");
@@ -52,13 +54,15 @@ public static class Cap1EditorSetup
         CreateOrUpdateFlightScene(mapGraph, panelSettings);
         CreateOrUpdateScavengeScene(mapGraph, panelSettings);
         CreateOrUpdateWavesScene(mapGraph, waveSet, panelSettings);
+        CreateOrUpdateSafeScene(mapGraph, panelSettings, isMerchant: true, MerchantScenePath);
+        CreateOrUpdateSafeScene(mapGraph, panelSettings, isMerchant: false, WorkshopScenePath);
         CreateOrUpdateHubScene(mapGraph, panelSettings);
-        EnsureBuildSettingsScenes(HubScenePath, FlightScenePath, ScavengeScenePath, WavesScenePath);
+        EnsureBuildSettingsScenes(HubScenePath, FlightScenePath, ScavengeScenePath, WavesScenePath, MerchantScenePath, WorkshopScenePath);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        Debug.Log("[Cap1] Escenas y grafo actualizados (Fases 1, 2 y 3).");
+        Debug.Log("[Cap1] Escenas y grafo actualizados (Fases 1 a 4).");
     }
 
     static PanelSettings EnsurePanelSettings()
@@ -88,7 +92,7 @@ public static class Cap1EditorSetup
             1, new Vector2(0.50f, 0.20f), "Overborne_Cap1_Waves");
         var mercader = CreateOrUpdateNode("cap1_mercader", "Mercader", Cap1NodeType.SafeMerchant,
             "Puesto comercial seguro. Compra y vende recursos, botiquines y combustible con CR.",
-            1, new Vector2(0.82f, 0.20f));
+            1, new Vector2(0.82f, 0.20f), "Overborne_Cap1_Merchant");
 
         var restos = CreateOrUpdateNode("cap1_restos", "Restos", Cap1NodeType.GroundScavenge,
             "Campo de escombros orbitales con componentes tecnológicos y reservas de combustible.",
@@ -99,7 +103,7 @@ public static class Cap1EditorSetup
 
         var taller = CreateOrUpdateNode("cap1_taller", "Taller", Cap1NodeType.SafeWorkshop,
             "Estación de mantenimiento segura. Repara la nave, reposta e instala mejoras.",
-            3, new Vector2(0.25f, 0.60f));
+            3, new Vector2(0.25f, 0.60f), "Overborne_Cap1_Workshop");
         var deposito = CreateOrUpdateNode("cap1_deposito", "Depósito", Cap1NodeType.GroundScavenge,
             "Antiguo depósito de combustible. Ideal para recargar el tanque antes del tramo final.",
             3, new Vector2(0.75f, 0.60f), "Overborne_Cap1_Scavenge");
@@ -728,6 +732,136 @@ public static class Cap1EditorSetup
 
         player = belGo.AddComponent<Cap1GroundPlayerController>();
         player.ConfigureVisuals(playerProjMat);
+    }
+
+    static void CreateOrUpdateSafeScene(Cap1MapGraph mapGraph, PanelSettings panelSettings, bool isMerchant, string scenePath)
+    {
+        Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        var lightGo = new GameObject("Directional Light");
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Directional;
+        light.intensity = 1.3f;
+        light.color = new Color(0.96f, 0.96f, 1f);
+        lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+
+        var camGo = new GameObject("Main Camera");
+        camGo.tag = "MainCamera";
+        camGo.transform.position = new Vector3(-2f, 13.5f, -15.5f);
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = isMerchant ? new Color(0.05f, 0.055f, 0.08f, 1f) : new Color(0.035f, 0.055f, 0.085f, 1f);
+
+        var playerProjMat = EnsureLaserMaterial("Cap1_PlayerLaser.mat", new Color(0.24f, 0.85f, 1f));
+        var floorRoomMat = EnsureSolidMaterial("Cap1_FloorRoom.mat", new Color(0.10f, 0.13f, 0.18f));
+        var wallMat = EnsureSolidMaterial("Cap1_Wall.mat", new Color(0.17f, 0.21f, 0.28f));
+        var trimMat = EnsureSolidMaterial("Cap1_WallTrim.mat", new Color(0.22f, 0.42f, 0.56f));
+        var pipeMat = EnsureSolidMaterial("Cap1_WallPipe.mat", new Color(0.32f, 0.36f, 0.42f));
+        var crateMat = EnsureSolidMaterial("Cap1_Crate.mat", new Color(0.45f, 0.34f, 0.22f));
+        var accentMat = EnsureLaserMaterial(
+            isMerchant ? "Cap1_MerchantAccent.mat" : "Cap1_WorkshopAccent.mat",
+            isMerchant ? new Color(0.98f, 0.72f, 0.25f) : new Color(0.24f, 0.85f, 1f));
+
+        Cap1GroundArenaBuilder.BuildSafeZoneRoom(isMerchant, floorRoomMat, wallMat, trimMat, pipeMat, crateMat, accentMat);
+
+        // Nave aterrizada + Extracción [E]
+        var shipPark = new GameObject("ParkedShip_Extraction");
+        shipPark.transform.position = new Vector3(-7.5f, 0.3f, -6.5f);
+        var shipVisualPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Overborne/Gameplay/Content/Nave/Exterior.prefab");
+        if (shipVisualPrefab != null)
+        {
+            var shipVis = (GameObject)PrefabUtility.InstantiatePrefab(shipVisualPrefab);
+            shipVis.transform.SetParent(shipPark.transform, false);
+            shipVis.transform.localPosition = new Vector3(0f, 1.15f, 0f);
+            shipVis.transform.localRotation = Quaternion.Euler(0f, 40f, 0f);
+            shipVis.transform.localScale = Vector3.one * 0.50f;
+            StripVisualOnly(shipVis);
+        }
+
+        var beaconRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        beaconRing.name = "ExtractionBeaconPad";
+        beaconRing.transform.SetParent(shipPark.transform, false);
+        beaconRing.transform.localPosition = new Vector3(4.0f, -0.14f, 2.5f);
+        beaconRing.transform.localScale = new Vector3(3.4f, 0.08f, 3.4f);
+        Object.DestroyImmediate(beaconRing.GetComponent<Collider>());
+        var padMat = EnsureLaserMaterial("Cap1_ExtractionPad.mat", new Color(0.24f, 0.90f, 0.58f));
+        var padRenderer = beaconRing.GetComponent<MeshRenderer>();
+        padRenderer.sharedMaterial = padMat;
+
+        var extractGo = new GameObject("Cap1_ExtractionTrigger");
+        extractGo.transform.SetParent(shipPark.transform, false);
+        extractGo.transform.localPosition = new Vector3(4.0f, 1.1f, 2.5f);
+        var exCol = extractGo.AddComponent<BoxCollider>();
+        exCol.isTrigger = true;
+        exCol.size = new Vector3(4.0f, 3f, 4.0f);
+        var extraction = extractGo.AddComponent<Cap1GroundExtractionPoint>();
+        var exSo = new SerializedObject(extraction);
+        exSo.FindProperty("unlocked").boolValue = true;
+        exSo.FindProperty("indicatorRenderer").objectReferenceValue = padRenderer;
+        exSo.ApplyModifiedPropertiesWithoutUndo();
+
+        // Bel
+        var belPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Overborne/Gameplay/Content/Exploradora.prefab");
+        GameObject belGo = belPrefab != null
+            ? (GameObject)PrefabUtility.InstantiatePrefab(belPrefab)
+            : GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        belGo.name = "Cap1_Bel";
+        belGo.transform.position = new Vector3(-2.0f, 0.15f, -4.5f);
+        StripGroundComponents(belGo);
+
+        var cc = belGo.GetComponent<CharacterController>();
+        if (cc == null)
+        {
+            cc = belGo.AddComponent<CharacterController>();
+            cc.height = 1.85f;
+            cc.radius = 0.42f;
+            cc.center = new Vector3(0f, 0.92f, 0f);
+        }
+        var player = belGo.AddComponent<Cap1GroundPlayerController>();
+        player.ConfigureVisuals(playerProjMat);
+        player.SetWeaponsEnabled(false);
+
+        // NPC Comerciante o Técnico de Taller
+        string npcAssetPath = isMerchant
+            ? "Assets/Overborne/Gameplay/Content/Penitent_Watcher.prefab"
+            : "Assets/Overborne/Gameplay/Content/Penitent_Archon.prefab";
+        var npcPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(npcAssetPath);
+        GameObject npcGo = npcPrefab != null
+            ? (GameObject)PrefabUtility.InstantiatePrefab(npcPrefab)
+            : GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        npcGo.name = isMerchant ? "NPC_Vigilante_Comerciante" : "Station_Taller_Bel";
+        npcGo.transform.position = isMerchant ? new Vector3(5.5f, 0.15f, 5.2f) : new Vector3(5.5f, 0.15f, 3.5f);
+        npcGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        StripGroundComponents(npcGo);
+
+        var npcCol = npcGo.AddComponent<SphereCollider>();
+        npcCol.isTrigger = true;
+        npcCol.radius = 3.2f;
+
+        var station = npcGo.AddComponent<Cap1SafeStationInteractable>();
+        station.Configure(
+            isMerchant ? Cap1StationKind.MerchantNpc : Cap1StationKind.WorkshopTerminal,
+            isMerchant ? "[Vigilante] Comerciante" : "[Arconte] Técnico de Taller",
+            2.65f,
+            true);
+        EditorUtility.SetDirty(station);
+
+        // Controlador UI de Zona Segura
+        var hudGo = new GameObject("Cap1SafeZoneHUD");
+        var uiDoc = hudGo.AddComponent<UIDocument>();
+        uiDoc.panelSettings = panelSettings;
+        var ctrl = hudGo.AddComponent<Cap1SafeZoneController>();
+        var so = new SerializedObject(ctrl);
+        so.FindProperty("fallbackMapGraph").objectReferenceValue = mapGraph;
+        so.FindProperty("player").objectReferenceValue = player;
+        so.FindProperty("extractionPoint").objectReferenceValue = extraction;
+        so.FindProperty("station").objectReferenceValue = station;
+        so.FindProperty("cameraTransform").objectReferenceValue = camGo.transform;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(ctrl);
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene, scenePath);
     }
 
     static Material EnsureSolidMaterial(string fileName, Color color)
