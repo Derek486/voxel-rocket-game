@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Vesper
   m_EditorClassIdentifier: Assembly-CSharp::MerchantCatalog
   id: vesper-logistica
-  displayName: Terminal Vesper · Logística
+  displayName: Tienda
   engineering: 1
   products:
   - Item: {fileID: 11400000, guid: a326d748027515720a14d9e60243873d, type: 2}
