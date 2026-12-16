@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba3b205000f5c98c9a8402b91fa90ff9, type: 3}
+  m_Name: 04_cap1_bunker
+  m_EditorClassIdentifier: Assembly-CSharp::Cap1NodeDefinition
+  nodeId: cap1_bunker
+  displayName: "B\xFAnker"
+  nodeType: 3
+  description: "Fortificaci\xF3n orbital defendida por m\xFAltiples oleadas penitenciales."
+  tier: 4
+  normalizedPosition: {x: 0.32, y: 0.8}
+  nextNodes:
+  - {fileID: 11400000, guid: 747b324f1c4299d8daa3a57ee19b554b, type: 2}
+  sceneName: 
+  levelPrefab: {fileID: 0}

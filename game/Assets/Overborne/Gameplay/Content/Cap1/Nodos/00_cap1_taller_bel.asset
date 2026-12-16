@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba3b205000f5c98c9a8402b91fa90ff9, type: 3}
+  m_Name: 00_cap1_taller_bel
+  m_EditorClassIdentifier: Assembly-CSharp::Cap1NodeDefinition
+  nodeId: cap1_taller_bel
+  displayName: Taller de Bel
+  nodeType: 0
+  description: "Zona segura inicial. Prepara la nave y elige tu primera ruta hacia las \xF3rbitas bajas."
+  tier: 0
+  normalizedPosition: {x: 0.5, y: 0}
+  nextNodes:
+  - {fileID: 11400000, guid: fbc70f5fce5be917aa6ae1fca749a7c3, type: 2}
+  - {fileID: 11400000, guid: 668adfa8c4a9c28d39480b9b91422697, type: 2}
+  - {fileID: 11400000, guid: d27f447698e3c3f36a1daeec4ee37938, type: 2}
+  sceneName: 
+  levelPrefab: {fileID: 0}

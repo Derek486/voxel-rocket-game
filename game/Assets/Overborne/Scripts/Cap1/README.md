@@ -1,0 +1,82 @@
+# Capítulo I (`Cap1`) — Guía Técnica y Estado de Implementación
+
+> **Rama**: `feat/cap1-max`
+
+---
+
+## 1. Regla de aislamiento
+
+Todo el desarrollo del Capítulo I está **estrictamente aislado** en subcarpetas `Cap1/` dentro de `game/Assets/Overborne/`, sin modificar scripts, escenas ni prefabs previos del proyecto:
+
+- `game/Assets/Overborne/Scripts/Cap1/` — Lógica de sesión, grafo, UI, vuelo y builder de editor.
+- `game/Assets/Overborne/Escenas/Cap1/` — Escenas del Capítulo I (`Overborne_Cap1_Hub.unity`, `Overborne_Cap1_Flight.unity`).
+- `game/Assets/Overborne/Gameplay/Content/Cap1/` — `Cap1_MapGraph.asset`, nodos en `Nodos/`, `Cap1PanelSettings.asset` y materiales.
+
+---
+
+## 2. Estado de las Fases
+
+| Fase | Estado | Resumen |
+| --- | --- | --- |
+| **Fase 1: Núcleo de sesión y Mapa de Nodos** | **Completada** | `Cap1SessionState` en memoria, grafo DAG abajo → arriba, UI Toolkit de mapa, Taller de Bel, Game Over y reinicio de run. |
+| **Fase 2: Nivel de Nave (Vuelo A → B)** | **Completada** | Vuelo 2.5D libre 360° con Carguero Modular (`Exterior.prefab`), disparo 360° con ratón, consumo de combustible, obstáculos con colisión entre sí y deriva inversamente proporcional al tamaño, `Floating_Sentinel` táctico, partículas voxel y llegada al Punto B. |
+| **Fase 3: Niveles a Pie (Recolección y Oleadas)** | Pendiente | — |
+| **Fase 4: Nivel Seguro (Mercader y Taller)** | Pendiente | — |
+| **Fase 5: Nodo Final (Jefe y Cierre Cap. I)** | Pendiente | — |
+
+---
+
+## 3. Arquitectura de Scripts (`game/Assets/Overborne/Scripts/Cap1/`)
+
+### `Core/`
+- **`Cap1Upgrades.cs`**: Niveles de mejora (`FuelTankLevel`, `HullArmorLevel`, `ThrusterEfficiencyLevel`, `BelVitalityLevel`, `WeaponDamageLevel`) y sus multiplicadores/bonos.
+- **`Cap1SessionState.cs`**: Estado completo de la *run* en memoria (sin guardado en disco):
+  - Combustible (`Fuel` / `MaxFuel`), Nave (`ShipIntegrity`, `ShipShield`), Bel (`BelHealth`), Créditos (`Credits`), Inventario (`Dictionary<string, int>` compatible con `ResourceDefinition`), nodos visitados/completados y `Upgrades`.
+  - Reglas DAG: `CanTravelTo(nodeId)` exige que el nodo actual esté completado, que el destino esté en `NextNodes` y que no haya sido visitado (sin retroceso).
+  - Derrota automática: `ConsumeFuel`, `DamageShip` y `DamageBel` disparan `OnGameOver` al llegar a `<= 0`.
+- **`Cap1RunManager.cs`**: Singleton `DontDestroyOnLoad` que conserva `Session` entre escenas. Expone `StartNewRun()`, `TryLoadCurrentNodeScene()` y `ReturnToHubScene()`.
+
+### `Map/`
+- **`Cap1NodeDefinition.cs`**: `ScriptableObject` con `NodeId`, `DisplayName`, `NodeType` (`StoryStart`, `ShipFlight`, `GroundScavenge`, `GroundCombatWaves`, `SafeMerchant`, `SafeWorkshop`, `FinalBoss`), `Tier`, `NormalizedPosition`, `NextNodes`, `SceneName` y `LevelPrefab`.
+- **`Cap1MapGraph.cs`**: `ScriptableObject` que contiene `StartNode`, `FinalNode` y la lista de nodos del grafo.
+
+### `UI/`
+- **`Cap1MapViewController.cs`**: Controlador UI Toolkit (`UIDocument`) en `Overborne_Cap1_Hub.unity`.
+  - Pantallas: **Taller de Bel** (entrada), **Mapa de Nodos** (dibuja aristas con `Painter2D` y nodos posicionados de abajo hacia arriba), **Vista/Simulador de Nodo** (para nodos aún sin escena propia en Fases 3–5), **Game Over** y **Capítulo I Completado**.
+
+### `Flight/` (Fase 2)
+- **`Cap1ShipFlightController.cs`**: Movimiento libre 2D (`WASD`/Flechas + `Shift` turbo), límites dinámicos contra bordes visibles de cámara, apuntado 360° al cursor, disparo (`Clic` / `Espacio`), consumo continuo de combustible y daño por colisión.
+- **`Cap1ShipProjectile.cs`**: Proyectil cinemático (`Rigidbody` + `SphereCollider` trigger) para jugador y centinelas; genera chispas al impactar.
+- **`Cap1FlightObstacle.cs`**: Reutiliza prefabs de `Ambiente/Obstaculos/Prefabs/`. Gira aleatoriamente, se desplaza con velocidad inversamente proporcional a su escala, rebota contra bordes y contra otros obstáculos, y suelta cubos de escombros al destruirse.
+- **`Cap1FlightSentinel.cs`**: Adaptación de `Floating_Sentinel.prefab` para vuelo: patrulla por waypoints aleatorios, esquiva obstáculos con `Physics.OverlapSphere`, reproduce clips legacy `Animation` existentes y dispara ráfagas irregulares.
+- **`Cap1FlightGoalBeacon.cs`**: Trigger en Punto B (`Portal_Ascenso.prefab`) que llama `Session.CompleteCurrentNode()`.
+- **`Cap1FlightLevelController.cs`**: Cámara de seguimiento horizontal, HUD minimalista en esquinas (progreso A → B, `COMB`, `NAVE`, `CR`) y modales de victoria / Game Over.
+- **`Cap1FlightVfx.cs`**: Generador ligero de cubos voxel intangibles (escombros/humo al destruir y chispas del color del disparo).
+
+### `Editor/`
+- **`Cap1EditorSetup.cs`**: Menú **`Overborne > Cap1 > Crear Escenas y Grafo (Fase 1 y 2)`**.
+  - Crea/actualiza los 11 `Cap1NodeDefinition` (desde `Taller de Bel` hasta `Órbita Límite`), `Cap1_MapGraph.asset`, `Cap1PanelSettings.asset`, las escenas `Overborne_Cap1_Hub.unity` y `Overborne_Cap1_Flight.unity` (con fondo de 320 estrellas) y las registra en `EditorBuildSettings`.
+
+---
+
+## 4. Cómo ejecutar y probar en Unity
+
+1. Abrir el proyecto `game/` en Unity (`6000.6.12f1`).
+2. Si es necesario regenerar escenas o assets, ejecutar en el menú:
+   **`Overborne > Cap1 > Crear Escenas y Grafo (Fase 1 y 2)`**.
+3. Abrir `Assets/Overborne/Escenas/Cap1/Overborne_Cap1_Hub.unity` y presionar **Play**.
+4. Navegar el mapa de abajo hacia arriba; los nodos **`Patrulla`** y **`Vigilancia`** cargan `Overborne_Cap1_Flight.unity`.
+
+---
+
+## 5. Contratos para continuar con las Fases 3–5
+
+Para conectar una nueva escena de nivel (Recolección, Oleadas, Mercader, Taller o Jefe Final):
+1. En la escena nueva, leer `Cap1RunManager.Instance?.Session` (o crear un `Cap1RunManager` con `fallbackMapGraph` si se inicia en Play directo).
+2. Usar la API de `Cap1SessionState`:
+   - `AddFuel(amount)` (para pickups de combustible instantáneos en Fase 3).
+   - `AddResource(ResourceDefinition, amount)` / `TryConsumeResource(...)`.
+   - `AddCredits(amount)` / `TrySpendCredits(amount)`.
+   - `DamageBel(amount)` / `HealBel(amount)` (dispara Game Over si `BelHealth <= 0`).
+   - `CompleteCurrentNode()` al ganar el nivel, seguido de `Cap1RunManager.Instance.ReturnToHubScene()`.
+3. Asignar el nombre de la nueva escena al campo `sceneName` de los nodos correspondientes en `Cap1EditorSetup.cs` y registrarla en `EnsureBuildSettingsScenes(...)`.
