@@ -1,5 +1,7 @@
 # Overborne — OpenCode agent pack
 
+[Jugar Overborne: instalación, controles y campaña](plan/README.md) · [Plan maestro](plan/Overborne_Plan_Maestro/README.md)
+
 12 subagentes + skill de orquestación, sin dependencias externas.
 
 ## Instalación (Arch Linux)

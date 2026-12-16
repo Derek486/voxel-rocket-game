@@ -5,13 +5,13 @@
 ## Objetivo y tareas
 **Escenario:** Escape orbital.
 
-Combate espacial final jugable y llegada a trayectoria terrestre. Tras éxito, evento narrativo inevitable daña estabilizador, separado de stats/fracaso; no quitar agencia durante desafío previo. Cinemática cabina: una cápsula unipersonal, Bel mantiene control manual para separación segura, Ren lleva archivos. Usar diálogos clave del guion, mano en ventana, último contacto, desintegración atmosférica inequívoca sin gore. No interior explorable. Skip preserva muerte de Bel y transición a Ren.
+Combate espacial final. El estabilizador se avería tras superar el combate; el fallo de guion es independiente del casco. Pilota hasta alinear el corredor de la cápsula, pulsa E cuando Ren esté listo y continúa a los mandos hasta la reentrada. La cápsula lleva a Ren y los archivos. Representa la pérdida del Outcast con efectos en juego y radio; inicia el descenso bajo control de Ren.
 
 Construye escena con plantilla, objetivos, spawns, encuentros, ambientación, transiciones, checkpoint, flags y diálogos del guion. Reutiliza assets y sistemas; registra placeholders y presupuestos de contenido. Prueba desde entrada real y Playground.
 
 ## Criterios de aceptación
-- Ren escapa, Bel muere de forma inequívoca; ningún upgrade altera desenlace. Fallo previo reintenta combate, no obliga repetir cinemática completa.
-- Pruebas de muerte/reinicio (si aplica), carga, transición, entrada directa de desarrollo y revisita según mapa.
+- Expulsión exige una acción del jugador. Tras ella, Bel conserva control hasta el último corredor. Ninguna mejora evita el final.
+- Pruebas de avería, recarga posterior a la expulsión, transición a Ren y entrada de desarrollo.
 - No objetivos huérfanos, referencias rotas ni recursos obligatorios inaccesibles.
 
 ## Entrega

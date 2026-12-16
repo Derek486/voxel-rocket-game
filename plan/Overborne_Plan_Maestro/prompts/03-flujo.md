@@ -3,7 +3,7 @@
 **Dependencias:** 01–02.
 
 ## Objetivo y tareas
-Completa menú principal (Continuar, Nueva partida, Configuración, Créditos, Salir), pausa, carga y transición escena/nodo. Mantén estética industrial y teclado. Nueva partida requiere confirmación si sobrescribe. Ajustes básicos volumen, resolución/pantalla y sensibilidad si aplica; guardar preferencias por separado. Separa cámara de vuelo XY, exploración 3D y previews; devuelve control solo al terminar transición. Implementa abordaje/desembarque exterior sin interior explorable. Usa puntos de spawn seguros, fundidos discretos y carga asíncrona de escena cuando el sistema existente lo soporte.
+Conserva el menú, pausa, confirmación y ajustes persistentes. Conecta vuelo XY y exploración 3D mediante embarque y desembarque exterior. Al cruzar una salida se carga el paisaje siguiente de forma asíncrona, se conserva el estado de nave y piloto, y el pilotaje continúa en la aproximación. No introducir pantallas de selección de destino ni cortes narrativos.
 
 ## Criterios de aceptación
 - Flujo menú→tierra→vuelo→aterrizaje→menú y continuar sin referencias obsoletas.

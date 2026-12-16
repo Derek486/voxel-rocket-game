@@ -5,13 +5,13 @@
 ## Objetivo y tareas
 **Escenario:** Refugio de resistencia.
 
-Encuentro presencial con Sera, explicación de archivos y civiles. Ataque alienígena con Flagellants y rangos superiores. Defensa canónica por fases para evacuación; progreso visible, reintento desde checkpoint previo, civiles representados sin IA compleja. Tras evacuar, Sera entrega módulo de acceso a K-17. Mostrar ayuda comunitaria, no falsa elección de abandonar si guion exige quedarse.
+Encuentro presencial con Sera y defensa terrestre por fases. Después, embarca y protege los transportes despejando su corredor orbital. Los civiles usan recorridos seguros sin IA compleja. Sera entrega el módulo de K-17 al completar la evacuación.
 
 Construye escena con plantilla, objetivos, spawns, encuentros, ambientación, transiciones, checkpoint, flags y diálogos del guion. Reutiliza assets y sistemas; registra placeholders y presupuestos de contenido. Prueba desde entrada real y Playground.
 
 ## Criterios de aceptación
-- Evacuación completada, módulo recibido una sola vez, K-17 desbloqueado. Revisitado refleja daños/evacuación.
-- Pruebas de muerte/reinicio (si aplica), carga, transición, entrada directa de desarrollo y revisita según mapa.
+- Defensa en tierra y escolta espacial completadas. Patrullas neutralizadas, transportes cruzan y K-17 queda accesible.
+- Pruebas de muerte/reinicio, carga, conexión y entrada de desarrollo.
 - No objetivos huérfanos, referencias rotas ni recursos obligatorios inaccesibles.
 
 ## Entrega

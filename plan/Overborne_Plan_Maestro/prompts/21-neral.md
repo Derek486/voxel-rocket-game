@@ -11,7 +11,7 @@ Construye escena con plantilla, objetivos, spawns, encuentros, ambientación, tr
 
 ## Criterios de aceptación
 - Confirmación de Ren vivo y Eryon desbloqueado; recuerdo coherente con flags al recargar.
-- Pruebas de muerte/reinicio (si aplica), carga, transición, entrada directa de desarrollo y revisita según mapa.
+- Pruebas de muerte/reinicio, carga, transición y entrada de desarrollo.
 - No objetivos huérfanos, referencias rotas ni recursos obligatorios inaccesibles.
 
 ## Entrega

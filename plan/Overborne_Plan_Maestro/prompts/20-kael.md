@@ -10,8 +10,8 @@ Ruta entre restos de naves, combate espacial y aterrizaje en instalación de con
 Construye escena con plantilla, objetivos, spawns, encuentros, ambientación, transiciones, checkpoint, flags y diálogos del guion. Reutiliza assets y sistemas; registra placeholders y presupuestos de contenido. Prueba desde entrada real y Playground.
 
 ## Criterios de aceptación
-- Registro de Neral persistente; ayuda opcional nunca bloquea ni duplica recompensas; retorno seguro.
-- Pruebas de muerte/reinicio (si aplica), carga, transición, entrada directa de desarrollo y revisita según mapa.
+- Registro de Neral persistente; ayuda opcional nunca bloquea ni duplica recompensas; salida física segura.
+- Pruebas de fallo, carga, aproximación, transición y entrada de desarrollo.
 - No objetivos huérfanos, referencias rotas ni recursos obligatorios inaccesibles.
 
 ## Entrega

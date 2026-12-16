@@ -7,7 +7,7 @@ internal sealed class ChapterSound : IDisposable
     internal static float EffectGain { get; private set; } = 1;
     internal float Music { get; private set; }
     internal float Voice { get; private set; }
-    readonly AudioSource bed, first, second, speech, launch;
+    readonly AudioSource bed, first, second, speech, airlock;
     readonly AudioClip bell, hum, pressure;
     readonly int[] theme = { 0, 7, 12, 9, 7, 4, 2, 7 };
     readonly int[] reprise = { 12, 7, 9, 4, 2, 7, 0, 0 };
@@ -25,7 +25,7 @@ internal sealed class ChapterSound : IDisposable
         first = Source();
         second = Source();
         speech = Source();
-        launch = Source();
+        airlock = Source();
         bed = Source();
         bed.loop = true;
         bed.clip = hum;
@@ -58,15 +58,6 @@ internal sealed class ChapterSound : IDisposable
         return clip;
     }
 
-    internal void Launch(AudioClip engine)
-    {
-        launch.clip = engine;
-        launch.volume = EffectGain * .3f;
-        launch.Play();
-    }
-
-    internal void StopLaunch() => launch.Stop();
-
     static AudioClip Synthesize(bool ambient)
     {
         const int rate = 16000;
@@ -88,13 +79,13 @@ internal sealed class ChapterSound : IDisposable
     internal void Line(ChapterBeat beat, int index)
     {
         speech.Stop();
-        if (beat?.id == "huida.separacion" && index == 10)
-        {
-            launch.volume = EffectGain * .62f;
-            launch.PlayOneShot(pressure);
-        }
         if (beat?.voices == null || index >= beat.voices.Length || !beat.voices[index]) return;
         speech.PlayOneShot(beat.voices[index], Voice);
+    }
+
+    internal void Depressurize()
+    {
+        airlock.PlayOneShot(pressure, EffectGain * .62f);
     }
 
     internal void Tick(string location, bool silence, bool quiet)

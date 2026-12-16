@@ -1,13 +1,13 @@
-# Prompt 29 — Integración de arte, VFX y cinemáticas
+# Prompt 29 — Dirección artística y efectos en juego
 
 **Dependencias:** 17–28.
 
 ## Objetivo y tareas
-Revisar kit voxel: proporciones de Bel/Ren, nave industrial modular, Penitentes, Tierra, estaciones humanas y arquitectura alienígena. Densidad voxel consistente, flat shading, siluetas legibles; humanos cian/ámbar, alienígenas púrpura/magenta sin depender solo del color. Optimizar materiales, animaciones y prefabs; integrar cinemáticas de captura, despegue, recuerdo, rescate, separación y epílogo usando Timeline o equivalente. Priorizar cámara y pausas emocionales, no generar modelos alternativos que cambien identidad. Registrar assets faltantes y licencias.
+Reutiliza modelos y proporciones voxel. Evoluciona desde terreno natural, concreto y acero oxidado hasta órbita modular, arquitectura híbrida y Ciudadela monumental púrpura. Mezcla nubes y cielo por altura. Orienta mediante composición, iluminación y geometría; elimina etiquetas, indicadores flotantes y carteles de instrucciones. Aplica animaciones y efectos en la cámara de juego.
 
 ## Criterios de aceptación
 - Sin placeholders críticos en camino principal o lista explícita de bloqueos.
-- Cinemáticas reproducibles/skip, encuadres sin clipping, continuidad de nave y hermanos.
+- Nave y personajes legibles durante las acciones; continuidad ambiental entre superficie y espacio.
 - Licencias y procedencia documentadas; no assets externos sin permiso.
 
 ## Entrega

@@ -14,22 +14,35 @@ internal sealed class ChapterView : IDisposable
         "10001 01010 10000 10100 10001 10001 10100 10011 10000",
         "01111 00100 11111 10011 11110 11111 10011 10001 11111"
     };
-    readonly VisualElement overlay;
-    int lastCaption = -1;
+    readonly VisualElement overlay, radio;
+    bool radioVisible;
+    ChapterBeat radioBeat;
+    int radioLine;
 
     internal ChapterView(GameplayPanels panels)
     {
-        overlay = new VisualElement { name = "Chapter I", pickingMode = PickingMode.Ignore };
+        overlay = new VisualElement { name = "Campaña", pickingMode = PickingMode.Ignore };
         overlay.style.position = Position.Absolute;
         overlay.style.top = overlay.style.right = overlay.style.bottom = overlay.style.left = 0;
         panels.AddOverlay(overlay);
+        radio = new VisualElement { name = "Radio de campaña", pickingMode = PickingMode.Ignore };
+        radio.style.position = Position.Absolute;
+        radio.style.bottom = radio.style.right = 14;
+        radio.style.width = Length.Percent(47);
+        radio.style.maxWidth = 620;
+        radio.style.paddingLeft = radio.style.paddingRight = 14;
+        radio.style.paddingTop = radio.style.paddingBottom = 7;
+        radio.style.backgroundColor = Panel;
+        radio.style.borderLeftColor = Cyan;
+        radio.style.borderLeftWidth = 2;
+        radio.style.display = DisplayStyle.None;
+        panels.AddOverlay(radio);
     }
 
     internal void Clear()
     {
         overlay.Clear();
         overlay.style.backgroundColor = Color.clear;
-        lastCaption = -1;
     }
 
     internal void Menu(string title, string subtitle, int choice, string error, bool firstDisabled, params string[] options)
@@ -96,7 +109,7 @@ internal sealed class ChapterView : IDisposable
         }
     }
 
-    internal void Chart(ChapterSession chapter, ChapterLocation selected)
+    internal void Chart(ChapterSession chapter)
     {
         Clear();
         overlay.style.backgroundColor = new Color(.02f, .043f, .088f);
@@ -104,12 +117,11 @@ internal sealed class ChapterView : IDisposable
         overlay.style.justifyContent = Justify.FlexStart;
         var sky = Block(overlay);
         sky.style.flexGrow = 1;
-        sky.generateVisualContent += context => PaintChart(context, chapter, selected);
+        sky.generateVisualContent += context => PaintChart(context, chapter);
+        var next = chapter.NextLocation;
         foreach (var node in chapter.Locations)
         {
-            if (!chapter.Visible(node)) continue;
-            bool here = node == chapter.Current, active = node == selected, visited = chapter.Visited(node);
-            bool reachable = chapter.HasRoute(node);
+            bool here = node == chapter.Current, upcoming = node == next, visited = chapter.Visited(node);
             var marker = Block(sky);
             marker.style.position = Position.Absolute;
             marker.style.left = Length.Percent(node.chartPosition.x * 100);
@@ -118,28 +130,29 @@ internal sealed class ChapterView : IDisposable
             marker.style.alignItems = Align.Center;
             marker.style.width = 154;
 
-            var name = Label(marker, node.title, 14, here ? Color.white : active || reachable ? Cyan : visited ? Ink : Dim, here || active);
+            var name = Label(marker, node.title, 14, here ? Color.white : upcoming ? Cyan : visited ? Ink : Dim, here || upcoming);
             name.style.backgroundColor = new Color(.025f, .048f, .094f, .94f);
             name.style.paddingLeft = name.style.paddingRight = 6;
-            name.style.borderBottomWidth = active || here ? 2 : 0;
-            name.style.borderBottomColor = active ? Cyan : Color.white;
-            var tag = Label(marker, here ? "ACTUAL" : visited ? "VISITADA" : "", 10, here ? Color.white : Dim, true);
+            name.style.borderBottomWidth = here || upcoming ? 2 : 0;
+            name.style.borderBottomColor = upcoming ? Cyan : Color.white;
+            var tag = Label(marker, here ? "UBICACIÓN ACTUAL" : upcoming ? "SIGUIENTE" : visited ? "RECORRIDA" : "",
+                10, here ? Color.white : upcoming ? Cyan : Dim, true);
             tag.style.height = 18;
-            tag.style.backgroundColor = here || visited ? Panel : Color.clear;
+            tag.style.backgroundColor = here || upcoming || visited ? Panel : Color.clear;
         }
-        var heading = Label(overlay, "C A R T A   E S T E L A R", 18, Ink, true);
+        var heading = Label(overlay, "M A P A   D E   R U T A", 18, Ink, true);
         heading.style.position = Position.Absolute;
         heading.style.top = 22;
         heading.style.left = 24;
-        var briefing = Label(overlay, $"{selected.title}   /   {chapter.ChartBriefing(selected)}", 15, Ink);
+        var briefing = Label(overlay, $"Aquí: {chapter.Current.title}", 15, Ink);
         briefing.style.position = Position.Absolute;
         briefing.style.left = Length.Percent(6);
         briefing.style.bottom = 39;
         briefing.style.maxWidth = Length.Percent(88);
-        Footer("WASD / FLECHAS   SELECCIONAR       E / ENTER   CONFIRMAR       ESC   VOLVER");
+        Footer("SOLO CONSULTA        M / ESC   VOLVER");
     }
 
-    static void PaintChart(MeshGenerationContext context, ChapterSession chapter, ChapterLocation selected)
+    static void PaintChart(MeshGenerationContext context, ChapterSession chapter)
     {
         var size = context.visualElement.contentRect.size;
         var painter = context.painter2D;
@@ -155,21 +168,22 @@ internal sealed class ChapterView : IDisposable
             var p = new Vector2(size.x * (.065f + i * .026f), size.y * (.73f - i * .018f + (float)random.NextDouble() * .13f));
             Quad(painter, p, new Vector2(34 + i % 4 * 9, 18 + i % 3 * 6), new Color(.24f, .28f, .55f, .095f));
         }
-        foreach (var route in chapter.Routes)
+        for (int i = 1; i < chapter.Locations.Count; i++)
         {
-            if (!chapter.Visible(route.From) || !chapter.Visible(route.To)) continue;
-            ChapterLocation other = route.From == chapter.Current ? route.To : route.To == chapter.Current ? route.From : null;
-            bool available = other != null && chapter.CanPlot(other);
-            painter.strokeColor = available ? new Color(.29f, .76f, .86f, .9f) : new Color(.23f, .31f, .4f, .66f);
-            painter.lineWidth = available && selected == other ? 2.3f : 1.2f;
-            var a = Vector2.Scale(route.From.chartPosition, size);
-            var b = Vector2.Scale(route.To.chartPosition, size);
+            var from = chapter.Locations[i - 1];
+            var to = chapter.Locations[i];
+            bool upcoming = from == chapter.Current;
+            bool traversed = chapter.Visited(to);
+            painter.strokeColor = upcoming ? Cyan : traversed ? new Color(.36f, .54f, .64f) : new Color(.23f, .31f, .4f, .66f);
+            painter.lineWidth = upcoming ? 2.3f : 1.2f;
+            var a = Vector2.Scale(from.chartPosition, size);
+            var b = Vector2.Scale(to.chartPosition, size);
             int pieces = Mathf.Max(1, Mathf.RoundToInt(Vector2.Distance(a, b) / 12));
             painter.BeginPath();
-            for (int i = 0; i < pieces; i++)
+            for (int piece = 0; piece < pieces; piece++)
             {
-                painter.MoveTo(Vector2.Lerp(a, b, i / (float)pieces));
-                painter.LineTo(Vector2.Lerp(a, b, (i + .61f) / pieces));
+                painter.MoveTo(Vector2.Lerp(a, b, piece / (float)pieces));
+                painter.LineTo(Vector2.Lerp(a, b, (piece + (traversed ? 1 : .61f)) / pieces));
             }
             painter.Stroke();
         }
@@ -201,55 +215,40 @@ internal sealed class ChapterView : IDisposable
         painter.Fill();
     }
 
-    internal void Cinematic(ChapterSession.Screen cut, float t)
+    internal void Connection(string location)
     {
-        int caption = t < 5.5f ? 0 : t < 10.5f ? 1 : 2;
-        if (caption == lastCaption) return;
         Clear();
-        lastCaption = caption;
-        var top = Block(overlay);
-        top.style.position = Position.Absolute;
-        top.style.top = top.style.left = top.style.right = 0;
-        top.style.height = Length.Percent(8);
-        top.style.backgroundColor = new Color(.01f, .02f, .04f);
-        var bottom = Block(overlay);
-        bottom.style.position = Position.Absolute;
-        bottom.style.bottom = bottom.style.left = bottom.style.right = 0;
-        bottom.style.height = Length.Percent(17);
-        bottom.style.backgroundColor = new Color(.01f, .02f, .04f);
-        bottom.style.paddingTop = 10;
-        bottom.style.paddingLeft = Length.Percent(6);
-        Label(bottom, "T I E R R A    /    Ú L T I M A   V E N T A N A   D E   S A L I D A", 13, Cyan, true);
-        string line = caption switch
-        {
-            0 => "VENN · ¡Despega, Bel! Los Penitentes están cerrando el corredor.",
-            1 => "BEL · Volveré por ti, Ren. Te lo prometo.",
-            _ => "VENN · Vas a necesitar más que una nave. Busca a Sera en Vesper…"
-        };
-        Label(bottom, line, 17, Ink);
-        Footer("E / ENTER / ESC   OMITIR");
+        overlay.style.backgroundColor = new Color(.015f, .03f, .055f, .9f);
+        overlay.style.alignItems = Align.Center;
+        overlay.style.justifyContent = Justify.Center;
+        Label(overlay, $"Entrando en {location}…", 19, Ink, true);
     }
 
-    internal void Dialogue(string location, ChapterBeat beat, int index)
+    internal void SetRadioVisible(bool visible)
     {
-        Clear();
+        radioVisible = visible;
+        radio.style.display = visible && radio.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
+    internal void Radio(ChapterBeat beat, int index)
+    {
+        if (radioBeat == beat && radioLine == index) return;
+        radioBeat = beat;
+        radioLine = index;
+        radio.Clear();
         string text = beat.lines[index];
         int separator = text.IndexOf('|');
-        var panel = Block(overlay);
-        panel.style.position = Position.Absolute;
-        panel.style.left = panel.style.right = Length.Percent(6);
-        panel.style.bottom = Length.Percent(7);
-        panel.style.backgroundColor = Panel;
-        panel.style.paddingLeft = panel.style.paddingRight = 24;
-        panel.style.paddingTop = 14;
-        panel.style.paddingBottom = 18;
-        panel.style.borderLeftWidth = 4;
-        panel.style.borderLeftColor = Cyan;
-        Label(panel, $"{(separator > 0 ? text[..separator] : location)}    /    {index + 1:00} · {beat.lines.Length:00}", 14, Cyan, true);
-        var line = Label(panel, text[(separator + 1)..], 20, Ink);
-        line.style.whiteSpace = WhiteSpace.Normal;
-        line.style.marginTop = 6;
-        Footer("E / ENTER   SIGUIENTE         ESC   OMITIR SECUENCIA");
+        if (separator > 0) Label(radio, text[..separator], 12, Cyan, true);
+        Label(radio, text[(separator + 1)..], 16, Ink);
+        SetRadioVisible(radioVisible);
+    }
+
+    internal void ClearRadio()
+    {
+        if (radioBeat == null) return;
+        radioBeat = null;
+        radio.Clear();
+        radio.style.display = DisplayStyle.None;
     }
 
     void Footer(string text)
@@ -278,5 +277,9 @@ internal sealed class ChapterView : IDisposable
         return label;
     }
 
-    public void Dispose() => overlay.RemoveFromHierarchy();
+    public void Dispose()
+    {
+        overlay.RemoveFromHierarchy();
+        radio.RemoveFromHierarchy();
+    }
 }

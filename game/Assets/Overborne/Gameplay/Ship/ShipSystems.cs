@@ -20,6 +20,7 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
     readonly HashSet<string> unlocks = new();
     ShipSaveStore store;
     Func<ChapterProgress, bool> validateChapter;
+    Func<ChapterProgress, ChapterProgress> migrateChapter;
     bool chapterActive;
     Backpack backpack;
     CrewSession crewSession;
@@ -419,7 +420,7 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
         var savedBackpack = stagedBag ?? backpack;
         var data = new ShipSaveData
         {
-            Version = Chapter == null ? 3 : 5, Chapter = Chapter, Trade = trade,
+            Version = Chapter == null ? 3 : 6, Chapter = Chapter, Trade = trade,
             Shield = Shield, ShieldWait = Mathf.Max(0, shieldReadyAt - Time.time),
             ShipId = shipId, Levels = state, Fuel = fuel, Integrity = integrity,
             Backpack = savedBackpack?.Snapshot(savedBackpack.Tier),
@@ -494,10 +495,11 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
 
     Action PrepareLoad(ShipSaveData data)
     {
-        if (data == null || data.Version is not (1 or 2 or 3 or 5) || data.ShipId != shipId || data.Levels == null ||
+        if (data == null || data.Version is not (1 or 2 or 3 or 5 or 6) || data.ShipId != shipId || data.Levels == null ||
             !data.Levels.Valid || !float.IsFinite(data.Fuel) || !float.IsFinite(data.Integrity) || data.Cargo == null)
             throw new InvalidDataException("Guardado incompatible.");
-        if (Campaign != (data.Version == 5) || Campaign && (!validateChapter(data.Chapter) ||
+        if (Campaign && data.Version == 5) data.Chapter = migrateChapter?.Invoke(data.Chapter);
+        if (Campaign != (data.Version >= 5) || Campaign && (!validateChapter(data.Chapter) ||
             data.CrewCombat == null || data.Backpack?.Pickups == null || data.Trade == null ||
             !float.IsFinite(data.Shield) || !float.IsFinite(data.ShieldWait) || data.ShieldWait < 0 ||
             data.Shield < 0 || data.Fuel < 0 || data.Integrity < 0))
@@ -559,9 +561,11 @@ public sealed partial class ShipSystems : MonoBehaviour, IShipDamageTarget
 
     void MarkDirty() => dirty = true;
 
-    internal void BindChapter(Func<ChapterProgress, bool> validate, string testPath = null)
+    internal void BindChapter(Func<ChapterProgress, bool> validate, string testPath,
+        Func<ChapterProgress, ChapterProgress> migrate)
     {
         validateChapter = validate;
+        migrateChapter = migrate;
         store = new ShipSaveStore(testPath ?? Path.Combine(Application.persistentDataPath, "overborne-campaign.json"));
     }
 

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
 [Serializable]
 public sealed class ChapterProgress
@@ -26,7 +25,6 @@ public sealed class ChapterProgress
 public struct ChapterRoute
 {
     public ChapterLocation From, To;
-    [Min(0)] public float Fuel;
 
-    public bool Connects(ChapterLocation a, ChapterLocation b) => (From == a && To == b) || (From == b && To == a);
+    public bool Connects(ChapterLocation a, ChapterLocation b) => From == a && To == b;
 }

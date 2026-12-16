@@ -3,7 +3,7 @@
 **Dependencias:** 17–30.
 
 ## Objetivo y tareas
-Ejecutar recorrido completo de partida nueva a créditos y rutas alternativas antes de final. Probar tier inicial viable, jugador con mejoras altas, inventario lleno, combustible cero, muerte en cada checkpoint, stock agotado, inputs simultáneos, skip y corrupción de save. Medir tiempos reales, recursos mínimos, dificultad por rango y consumo; ajustar configuración con evidencia, no cambiar canon. Revisar responsabilidad social, continuidad de Ren y cápsula, y legibilidad de objetivos. Automatizar pruebas de invariantes y registrar bugs con severidad, pasos y evidencia.
+Ejecutar partida nueva a créditos en T1 y con mejoras. Probar las conexiones físicas, mapa consultivo, auxilio opcional, inventario lleno, combustible cero, muerte, stock, entradas simultáneas, avance de radio y recuperación de guardado. Medir consumo y tiempos; estimar en sesiones humanas la proporción de vuelo, tierra y comercio. Revisar continuidad de Ren, expulsión, descenso y orientación sin marcadores. Registrar incidencias, severidad y evidencia.
 
 ## Criterios de aceptación
 - Cero bloqueos críticos conocidos en ruta principal; resultados reales y pendientes.

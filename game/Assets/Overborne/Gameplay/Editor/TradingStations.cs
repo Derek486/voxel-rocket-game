@@ -6,7 +6,7 @@ internal static class TradingStations
 {
     const string Catalogs = "Gameplay/Content/Comercio/";
 
-    internal static void OrbitCache(Transform orbit, Material steel, Material amber)
+    internal static void OrbitCache(Transform orbit, Material steel, Material amber, bool physicalPresentation = false)
     {
         var cache = Group(orbit, "Depósito de Credits", new Vector3(-1.8f, .58f, -4));
         Trigger(cache, new Vector3(1.1f, 1.2f, 1.1f));
@@ -15,6 +15,7 @@ internal static class TradingStations
         var pickup = cache.gameObject.AddComponent<CreditPickup>();
         Set(pickup, "rewardId", "orbita:deposito");
         Set(pickup, "amount", 65);
+        Set(pickup, "physicalPresentation", physicalPresentation);
     }
 
     internal static void Vesper(Transform location, Material steel, Material trim, Material cyan, Material orange) =>
@@ -33,6 +34,28 @@ internal static class TradingStations
         }
         Terminal(location, new Vector3(4, .85f, -4), "Ader", steel, trim, cyan, orange,
             new Bounds(new Vector3(-8, 2, 4), new Vector3(18, 9, 10)));
+    }
+
+    internal static void Neral(Transform location, Material steel, Material trim, Material cyan, Material orange) =>
+        FieldEngineering(location, "Neral", "neral-taller", "Taller de Neral", steel, trim, cyan, orange);
+
+    internal static void K17(Transform location, Material steel, Material trim, Material cyan, Material orange) =>
+        FieldEngineering(location, "K17", "k17-servicio", "Banco de servicio K-17", steel, trim, cyan, orange);
+
+    static void FieldEngineering(Transform location, string asset, string id, string display,
+        Material steel, Material trim, Material cyan, Material orange)
+    {
+        string path = Root + "/" + Catalogs + asset + ".asset";
+        if (!AssetDatabase.LoadAssetAtPath<MerchantCatalog>(path))
+        {
+            var station = ScriptableObject.CreateInstance<MerchantCatalog>();
+            Set(station, "id", id);
+            Set(station, "displayName", display);
+            Set(station, "engineering", true);
+            Save(station, path);
+        }
+        Terminal(location, new Vector3(6, .85f, -3.4f), asset, steel, trim, cyan, orange,
+            new Bounds(new Vector3(-10, 2, 3.4f), new Vector3(18, 9, 10)));
     }
 
     internal static void Playground(Transform hangar, Material steel, Material trim, Material cyan, Material orange) =>

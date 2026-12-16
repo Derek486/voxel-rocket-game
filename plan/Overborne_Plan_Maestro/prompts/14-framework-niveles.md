@@ -3,10 +3,10 @@
 **Dependencias:** 01–13.
 
 ## Objetivo y tareas
-Define plantilla de nivel con escena, spawn tierra/nave, objetivos, triggers idempotentes, encuentros, checkpoints, salida, diálogo/cinemática, estado de revisita y dependencias. Objetivos breves; eventos con IDs estables y condiciones verificables. Soporta combate, exploración, recoger clave, activar terminal, defensa por tiempo y salida sin scripts duplicados por escena. Usa prefab kit industrial/alienígena y validadores de referencias; streaming/escenas aditivas solo si arquitectura lo necesita. No crear editor complejo innecesario.
+Define plantilla con ruta de aproximación, muelle cuando corresponda, objetivos, encuentros, checkpoints y salida física. Usa eventos idempotentes con IDs estables y radio durante el juego. Carga y descarga los paisajes aditivos conservando la escena de sistemas y las mecánicas existentes.
 
 ## Criterios de aceptación
-- Escena plantilla puede completar, fallar, reiniciar y revisitar.
+- Una etapa puede completarse, fallar y reiniciarse en su checkpoint; su salida exige pilotaje.
 - Trigger repetido no duplica recompensa ni secuencia.
 - Validación reporta objetivos imposibles y referencias faltantes.
 

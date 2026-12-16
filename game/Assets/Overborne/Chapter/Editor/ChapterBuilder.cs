@@ -15,6 +15,7 @@ using Object = UnityEngine.Object;
 internal sealed partial class ChapterBuilder
 {
     internal const string ScenePath = Root + "/Escenas/Overborne_ChapterI.unity";
+    internal const string SceneryDirectory = Root + "/Escenas/Expedicion";
     const string ArtPath = Root + "/Chapter/Art";
     const float Walkway = -4f;
     static readonly Color[] Skies =
@@ -78,16 +79,13 @@ internal sealed partial class ChapterBuilder
         var catalog = Load<ShipUpgradeCatalog>("Gameplay/Content/Nave/Catalogo.asset");
         resources = catalog.Resources.ToDictionary(resource => resource.id);
         session = Group(null, "Overborne · Estado y navegación", Vector3.zero).gameObject.AddComponent<ChapterSession>();
-        var vesper = Location(1, "vesper", "Vesper", new(.49f,.79f), new(-4,4,0),
-            "VESPER · Puerto libre. Las luces cian marcan el atraque. Frena y pulsa E.",
-            "Visita la galería comunitaria y conecta el receptor al final del muelle.");
+        var vesper = Location(1, "vesper", "Vesper", new(.49f,.79f), slice ? new(-4,4,0) : new(-36,13,0));
         Vesper(vesper);
-        var kael = Location(2, "kael", "Restos de Kael", new(.74f,.75f), new(-13,8,0),
-            "KAEL · Evita los restos. Puedes fracturar la veta con un pulso.",
-            "Recupera los registros del dique minero.");
+        var kael = Location(2, "kael", "Restos de Kael", new(.74f,.75f), new(-13,8,0));
         Kael(kael);
         var locations = new[] { vesper, kael };
         if (!slice) Populate(ref locations);
+        else Transit(vesper, new Vector3(35,13,0));
         foreach (var location in locations) location.gameObject.SetActive(false);
 
         var shipBuilder = new ShipBuilder(factory, catalog.Resources);
@@ -119,34 +117,58 @@ internal sealed partial class ChapterBuilder
         Set(session, "interfaceSound", Load<AudioClip>("Gameplay/Content/Servo.wav"));
         Set(session, "alarm", Load<AudioClip>("Gameplay/Content/Impacto.wav"));
         Set(session, "backdrop", Diorama(rig, catalog));
-        session.ConfigureGraph(locations, slice ? new[] { Route(0,1,9) } : new[]
-        {
-            Route(0,1,4), Route(1,2,6), Route(2,3,9), Route(3,4,7), Route(4,5,8),
-            Route(5,6,8), Route(6,7,9), Route(7,8,7), Route(8,9,6), Route(9,10,4),
-            Route(10,11,0), Route(2,4,13), Route(3,5,14), Route(2,6,19), Route(5,8,18)
-        });
-        ChapterRoute Route(int from, int to, float fuel) => new() { From = locations[from], To = locations[to], Fuel = fuel };
+        session.ConfigureGraph(locations, locations.Skip(1).Select((to, i) =>
+            new ChapterRoute { From = locations[i], To = to }).ToArray());
 
         EditorUtility.SetDirty(session);
         session.ValidateGraph();
         if (slice) return;
         if (locations.Length != 12) throw new InvalidOperationException("Se requieren doce niveles para generar la campaña.");
         if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new IOException(ScenePath);
+        var scenery = SaveScenery(scene, locations);
+        if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new IOException(ScenePath);
         var chapter = new EditorBuildSettingsScene(ScenePath, true);
-        EditorBuildSettings.scenes = new[] { chapter }.Concat(EditorBuildSettings.scenes.Where(entry =>
-            entry.path != ScenePath && entry.path != Root + "/Escenas/Overborne.unity" &&
-            entry.path != PlaygroundBuilder.ScenePath)).ToArray();
+        EditorBuildSettings.scenes = new[] { chapter }.Concat(scenery).ToArray();
         AssetDatabase.SaveAssets();
     }
 
-    ChapterLocation Location(int index, string id, string title, Vector2 chart, Vector3 entry, string arrival, string objective)
+    static EditorBuildSettingsScene[] SaveScenery(Scene main, ChapterLocation[] locations)
+    {
+        Directory.CreateDirectory(SceneryDirectory);
+        return locations.Select(zone =>
+        {
+            var scenery = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            var layers = Group(null, "Capas de paralaje", zone.transform.position);
+            if (layers.gameObject.scene != scenery) SceneManager.MoveGameObjectToScene(layers.gameObject, scenery);
+            foreach (var child in zone.parallaxLayers)
+            {
+                child.SetParent(null, true);
+                SceneManager.MoveGameObjectToScene(child.gameObject, scenery);
+                child.SetParent(layers, true);
+            }
+            zone.parallaxLayers = Array.Empty<Transform>();
+            var architecture = zone.transform.Find("Arquitectura y entorno voxel");
+            if (architecture != null)
+            {
+                architecture.SetParent(null, true);
+                SceneManager.MoveGameObjectToScene(architecture.gameObject, scenery);
+            }
+            var path = $"{SceneryDirectory}/{zone.id}.unity";
+            if (!EditorSceneManager.SaveScene(scenery, path)) throw new IOException(path);
+            SceneManager.SetActiveScene(main);
+            EditorSceneManager.CloseScene(scenery, true);
+            zone.sceneryScene = path;
+            EditorUtility.SetDirty(zone);
+            return new EditorBuildSettingsScene(path, true);
+        }).ToArray();
+    }
+
+    ChapterLocation Location(int index, string id, string title, Vector2 chart, Vector3 entry)
     {
         var root = Group(null, title, Vector3.right * index * 300);
         var zone = root.gameObject.AddComponent<ChapterLocation>();
         zone.id = id;
         zone.title = title;
-        zone.arrival = arrival;
-        zone.objective = objective;
         zone.chartPosition = chart;
         zone.entry = Group(root, "Punto de llegada en vuelo", entry);
         zone.entry.localRotation = Quaternion.Euler(0, 0, -90);
@@ -216,12 +238,11 @@ internal sealed partial class ChapterBuilder
         Cube(terminal, "Monolito de datos", new Vector3(0, -.16f, .33f), new Vector3(.72f, 1.40f, .50f), trim);
         Cube(terminal, "Cristal de interfaz", new Vector3(0, .08f, .05f), new Vector3(.61f, .25f, .07f), cyan);
         LightAt(terminal, new Vector3(0, .4f, -.55f), Color.cyan, 3, 4);
-        if (zone.passenger) Sign(terminal, "[E]", 0, 1.35f, 0, cyan);
         var relay = terminal.gameObject.AddComponent<ChapterRelay>();
         Set(relay, "chapter", session);
         Set(relay, "location", zone);
         Set(relay, "beatId", zone.id + "." + id);
-        Set(relay, "caption", caption);
+        Set(relay, "caption", caption.TrimEnd(' ', '→', '←'));
         if (id == "auxilio") return null;
         var beat = Beat(zone, id, ChapterAction.Interact, caption, lines);
         beat.target = terminal;

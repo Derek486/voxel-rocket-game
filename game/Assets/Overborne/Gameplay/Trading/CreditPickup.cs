@@ -5,8 +5,12 @@ public sealed class CreditPickup : WorldInteraction
 {
     [SerializeField] string rewardId;
     [SerializeField, Min(1)] int amount = 1;
+    [SerializeField] bool physicalPresentation;
 
-    void Awake() => PickupPresentation.Attach(transform);
+    void Awake()
+    {
+        if (!physicalPresentation) PickupPresentation.Attach(transform);
+    }
 
     public override string Prompt(CrewSession crew) => crew.CanExplore && !crew.HomeShip.HasCreditReward(rewardId)
         ? $"Recoger {amount} CR" : null;

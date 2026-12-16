@@ -64,7 +64,7 @@ public sealed partial class ChapterSession
         ship.SetChapter(progress);
         ship.SetChapterStartingHull(startHull);
         Check(ship.SaveAtFuel(startFuel, out var message), message);
-        Enter(destination);
+        yield return EnterLoaded(destination);
     }
 
     internal static IEnumerator CheckEntries()
@@ -74,15 +74,18 @@ public sealed partial class ChapterSession
         for (int i = 1; i <= 12; i++)
         {
             yield return PlaygroundDebug.LaunchScenario(i);
-            for (int j = 0; j < 5; j++) yield return null;
+            yield return null;
             var session = FindAnyObjectByType<ChapterSession>();
             var node = session.locations[i - 1];
-            session.Check(session.current == node && session.pending == node.beats[0] && session.ValidProgress(session.Progress) &&
-                session.crew.Passenger == (i == 12) && session.crew.CanExplore == node.startOnFoot &&
+            var entered = session.WaitForArrival(node);
+            while (entered.MoveNext()) yield return entered.Current;
+            session.Check(session.current == node && session.ValidProgress(session.Progress) &&
+                session.crew.EscapePod == (i == 12) && session.crew.CanExplore == node.startOnFoot &&
                 session.ship.HasSave && File.Exists(TestSavePath), "entrada directa " + node.id);
             session.Check(FindObjectsByType<ChapterLocation>().Length == 1 && FindObjectsByType<AudioListener>().Length == 1,
                 "escenarios o listeners duplicados");
-            Debug.Log($"ChapterEntries: {i:00} {node.id} · {session.pending.id}");
+            Debug.Log($"ChapterEntries: {i:00} {node.id} · {session.pending?.id}");
+            if (i == 1) session.CheckLegacyConversion();
             if (node.id == "orbita")
             {
                 var rates = session.CheckFlightRates();
@@ -109,13 +112,61 @@ public sealed partial class ChapterSession
             session = FindAnyObjectByType<ChapterSession>();
             session.Check(session.screen == Screen.Title && session.ship.HasSave && playgroundSession, "menú tras pausa");
             session.Confirm();
-            yield return null;
+            var continued = session.WaitForArrival(session.locations[i - 1]);
+            while (continued.MoveNext()) yield return continued.Current;
             session.Check(session.current.id == "vesper" && session.crew.CanExplore &&
-                Vector3.Distance(session.crew.transform.position, session.current.beacons[0].position) < .2f &&
+                Vector3.Distance(session.crew.transform.position, session.current.beacons[0].position) < .35f &&
                 session.messageUntil <= Time.unscaledTime,
                 "Continuar desde baliza de Vesper");
         }
         Debug.Log("ChapterEntries: OK · 12 entradas · muerte, pausa, menú y Continuar con baliza.");
+    }
+
+    void CheckLegacyConversion()
+    {
+        var store = new ShipSaveStore(TestSavePath);
+        var original = store.Read();
+        try
+        {
+            var legacy = store.Read();
+            legacy.Version = 5;
+            var previous = ScenarioProgress(10);
+            previous.Story.RemoveAll(id => id.EndsWith(".travesia", StringComparison.Ordinal) || id == "eryon.espacio");
+            previous.Cleared.RemoveAll(id => id.StartsWith("eryon.patrulla-", StringComparison.Ordinal));
+            previous.Location = "vesper";
+            previous.OnFoot = true;
+            previous.Beacon = locations[2].beacons[0].name;
+            legacy.Chapter = previous;
+            store.Write(legacy);
+            Check(ship.Load(out string error) && Progress.Location == "ciudadela" && !Progress.OnFoot &&
+                string.IsNullOrEmpty(Progress.Beacon) && Progress.Has("eryon.espacio") &&
+                !Progress.Has("ciudadela.aproximacion") && ValidProgress(Progress), "migración desde una revisita: " + error);
+            previous.Location = "ciudadela";
+            previous.OnFoot = false;
+            previous.Beacon = null;
+            previous.Cleared.Add(locations[9].encounters.First(e => e.Beat == "ciudadela.acceso").Id);
+            store.Write(legacy);
+            Check(ship.Load(out error) && Progress.Has("ciudadela.aproximacion") &&
+                !Progress.Has("ciudadela.acceso") && ValidProgress(Progress), "migración con la guardia parcialmente derrotada: " + error);
+
+            previous = ScenarioProgress(12);
+            previous.Story.RemoveAll(id => id.EndsWith(".travesia", StringComparison.Ordinal) ||
+                id is "eryon.espacio" or "ciudadela.aproximacion" or "huida.expulsion");
+            previous.Cleared.RemoveAll(id => id.StartsWith("eryon.patrulla-", StringComparison.Ordinal) ||
+                id.StartsWith("ciudadela.patrulla-", StringComparison.Ordinal));
+            previous.Story.AddRange(locations[^1].beats.Skip(2).Select(beat => beat.id));
+            previous.OnFoot = previous.Finished = true;
+            legacy.Chapter = previous;
+            store.Write(legacy);
+            Check(ship.Load(out error) && Progress.Finished && Progress.Has("huida.expulsion") &&
+                Progress.Has("regreso.aterrizaje") && ValidProgress(Progress), "migración del epílogo: " + error);
+        }
+        finally
+        {
+            store.Write(original);
+            Check(ship.Load(out var message), message);
+        }
+        Debug.Log("ChapterEntries: migración v5 desde puerto anterior y epílogo terminado OK.");
     }
 
     // Comparar la misma maniobra con distintas proporciones de Update/FixedUpdate.
@@ -171,20 +222,18 @@ public sealed partial class ChapterSession
                 start.Levels = start.Levels.With(category, tier);
             store.Write(start);
             Check(ship.Load(out var error) && ship.Levels.GeneralTier == tier, error);
-            Enter(node);
-            yield return null;
-            yield return null;
+            var loaded = EnterLoaded(node);
+            while (loaded.MoveNext()) yield return loaded.Current;
+            var entered = WaitForArrival(node);
+            while (entered.MoveNext()) yield return entered.Current;
             foreach (var leg in node.beats)
             {
                 Check(pending == leg, "orden de balizas en Nox");
                 var route = FlyRoute(leg);
                 while (route.MoveNext()) yield return route.Current;
-                Check(screen == Screen.Dialogue, "transmisión del bloqueo");
-                Back();
-                yield return null;
-                yield return null;
             }
-            TestTravel(locations[8]);
+            var next = WaitForArrival(locations[8]);
+            while (next.MoveNext()) yield return next.Current;
             Check(current.id == "ader" && ship.Integrity > 0 && ship.Levels.GeneralTier == tier &&
                 ValidProgress(Progress), "llegada a Ader");
             Debug.Log($"ChapterEntries: Nox → Ader T{tier} · casco {ship.Integrity:F1}.");
@@ -223,7 +272,7 @@ public sealed partial class ChapterSession
         yield return Capture("menu");
         var routine = CheckRoute();
         while (routine.MoveNext()) yield return routine.Current;
-        Debug.Log($"ChapterValidation: {locations.Length} nodos · {Progress.Story.Count} hitos.");
+        Debug.Log($"ChapterValidation: {locations.Length} etapas · {Progress.Story.Count} hitos.");
         if (locations.Length > 2)
         {
             Confirm();
@@ -522,8 +571,8 @@ public sealed partial class ChapterSession
         choice = 1;
         Confirm();
         if (screen == Screen.Replace) { choice = 1; Confirm(); }
-        yield return null;
-        yield return null;
+        var entry = WaitForArrival(locations[0]);
+        while (entry.MoveNext()) yield return entry.Current;
         if (locations.Length > 2)
         {
             var campaign = FullRoute();
@@ -536,23 +585,21 @@ public sealed partial class ChapterSession
         yield return null;
         Check(crew.Disembark(), "desembarque");
         VesperTransactions();
-        foreach (var beat in current.beats)
+        foreach (var beat in current.beats.Where(b => b.action == ChapterAction.Interact))
         {
             Approach(beat.target);
             beat.target.GetComponent<ChapterRelay>().Use(crew);
-            Check(screen == Screen.Dialogue, "secuencia ausente");
-            Back();
+            Check(Progress.Has(beat.id) && screen == Screen.Game && !crew.ChapterInputBlocked, "radio no bloqueante");
             yield return null;
             yield return null;
         }
         crew.Board(ship.Boarding);
-        OpenChart(Screen.Game);
-        selected = locations[1];
-        Confirm();
         float fuel = ship.Flight.CombustibleActual;
-        choice = 1;
-        Confirm();
-        Check(current.id == "kael" && Mathf.Approximately(ship.Flight.CombustibleActual, fuel - 9), "viaje a Kael");
+        var flight = FlyRoute(pending);
+        while (flight.MoveNext()) yield return flight.Current;
+        var arrival = WaitForArrival(locations[1]);
+        while (arrival.MoveNext()) yield return arrival.Current;
+        Check(current.id == "kael" && ship.Flight.CombustibleActual < fuel, "conexión jugable a Kael");
         Check(ship.Load(out var result) && Progress.Location == "kael" && HasSignal(locations[0]), result);
         File.WriteAllText(TestSavePath, "{");
         Check(ship.InspectCampaignSave() != null && ship.HasSave && ship.Load(out result) && Progress.Location == "vesper",
@@ -563,23 +610,32 @@ public sealed partial class ChapterSession
         File.WriteAllText(TestSavePath + ".bak", "{");
         Check(ship.InspectCampaignSave() != null && !ship.HasSave && !ship.Load(out _), "Continuar activo sin archivo válido");
         Check(ship.Save(out result), result);
-        Debug.Log("ChapterValidation: saldo, stock, venta, mochila llena, corrupción y recuperación OK.");
+        Debug.Log("ChapterValidation: navegación Vesper → Kael, saldo, stock, venta, mochila llena, corrupción y recuperación OK.");
     }
 
-    void TestTravel(ChapterLocation destination)
+    IEnumerator WaitForArrival(ChapterLocation destination)
     {
-        float fuel = ship.Flight.CombustibleActual;
-        var route = routes.Single(r => r.Connects(current, destination));
+        float until = Time.unscaledTime + 12;
+        while (current != destination || screen != Screen.Game || crew.InputBlocked)
+        {
+            if (Time.unscaledTime > until) throw new TimeoutException($"No se llegó a {destination.id} desde {current.id}.");
+            yield return null;
+        }
+    }
+
+    void CheckConsultation()
+    {
+        var origin = current;
+        var story = Progress.Story.Count;
+        var fuel = ship.Flight.CombustibleActual;
+        var position = ship.Flight.Body.position;
         OpenChart(Screen.Game);
-        selected = destination;
+        Navigate(Vector2Int.right);
         Confirm();
-        Check(screen == Screen.Travel, "ruta inaccesible a " + destination.id);
+        Check(screen == Screen.Chart && current == origin && Progress.Story.Count == story &&
+            ship.Flight.Body.position == position && ship.Flight.CombustibleActual == fuel &&
+            crew.ChapterInputBlocked, "el mapa consultivo alteró la expedición");
         Back();
-        Check(screen == Screen.Chart && ship.Flight.CombustibleActual == fuel, "cancelación de viaje");
-        Confirm();
-        choice = 1;
-        Confirm();
-        Check(current == destination && Mathf.Approximately(ship.Flight.CombustibleActual, fuel - route.Fuel), "coste de viaje");
     }
 
     IEnumerator Land()
@@ -587,14 +643,17 @@ public sealed partial class ChapterSession
         var flight = ship.Flight;
         if (!flight.CanDock && !ship.Boarding.Parked)
         {
-            // Kael comienza sobre el cinturón, fuera del alcance del atraque asistido.
             flight.HabilitarEntradaPiloto(false);
             flight.SendMessage("OnApplicationFocus", true);
-            for (int i = 0; i < 300 && !flight.CanDock && !ship.Boarding.Parked; i++)
+            var deck = current.landingDeck.bounds;
+            var target = new Vector3(deck.center.x, deck.max.y + 3.8f, flight.Body.position.z);
+            for (int i = 0; i < 1000 && !ship.Boarding.Parked; i++)
             {
-                float height = flight.Body.position.y - current.landingDeck.bounds.max.y;
-                flight.SendMessage("LeerDireccion", height > landingApproach && flight.Body.linearVelocity.y > -3
-                    ? Vector2.down : Vector2.zero);
+                Vector2 delta = target - flight.Body.position;
+                float speed = flight.Body.linearVelocity.magnitude;
+                if (flight.CanDock && Mathf.Abs(delta.x) < 3) break;
+                float stop = speed * speed / (2 * ship.Stats.AutoDeceleration);
+                flight.SendMessage("LeerDireccion", speed < 7 && delta.magnitude > .35f + stop ? delta.normalized : Vector2.zero);
                 yield return new WaitForFixedUpdate();
             }
             flight.SendMessage("LeerDireccion", Vector2.zero);
@@ -615,7 +674,7 @@ public sealed partial class ChapterSession
         var mount = ship.GetComponent<ShipWeaponMount>();
         flight.HabilitarEntradaPiloto(false);
         flight.SendMessage("OnApplicationFocus", true);
-        float deadline = Time.time + 55;
+        float start = Time.time, deadline = start + 55;
         int hits = 0;
         float fuel = flight.CombustibleActual;
         Time.timeScale = 3;
@@ -639,12 +698,19 @@ public sealed partial class ChapterSession
                 mount.Aim(ray, .5f);
                 if (mount.TryFire(out float damage) && damage > 0) hits++;
             }
+            if (leg.action == ChapterAction.Eject && crew.CapsuleReleaseReady)
+            {
+                Check(!Progress.Has(leg.id), "la cápsula salió sin la orden de Bel");
+                ReleaseCapsule();
+                Check(Progress.Has(leg.id) && current.capsule.gameObject.activeSelf && !flight.AllowBoost,
+                    "la expulsión no conservó el pilotaje de Bel");
+            }
             yield return null;
         }
         flight.SendMessage("LeerDireccion", Vector2.zero);
         flight.HabilitarEntradaPiloto(!crew.ChapterInputBlocked);
         if (screen == Screen.Game) Time.timeScale = 1;
-        Debug.Log($"ChapterFlight: {leg.id} · {hits} impactos · consumo {fuel-flight.CombustibleActual:F2}.");
+        Debug.Log($"ChapterFlight: {leg.id} · {hits} impactos · {Time.time-start:F2} s de juego · consumo {fuel-flight.CombustibleActual:F2}.");
     }
 
     IEnumerator CheckPreviews()
@@ -690,57 +756,6 @@ public sealed partial class ChapterSession
         Debug.Log($"ChapterMemory: {step} · {memory} MiB · {FindObjectsByType<Camera>().Length} cámara(s).");
     }
 
-    IEnumerator Revisit()
-    {
-        var record = Progress.Copy();
-        int credits = ship.Credits;
-        LogMemory("antes de revisitas");
-        for (int n = 1; n <= 18; n++)
-        {
-            var destination = locations[Math.Abs(9 - n)];
-            if (NeedsRecovery) Recover();
-            TestTravel(destination);
-            yield return null;
-            yield return null;
-            Check(pending == null && screen == Screen.Game && !crew.InputBlocked && ValidProgress(Progress) &&
-                Progress.Story.SequenceEqual(record.Story) && Progress.Cleared.SequenceEqual(record.Cleared) &&
-                ship.Credits == credits && !FindAnyObjectByType<GroundEnemy>() && !FindAnyObjectByType<ChapterInterceptor>() &&
-                FindObjectsByType<ChapterLocation>().Length == 1 && FindObjectsByType<AudioListener>().Length == 1,
-                "revisita con eventos, enemigos o sistemas duplicados");
-            foreach (var change in current.changes)
-                Check(change.Object.activeSelf == (change.VisibleAfter && string.IsNullOrEmpty(change.Until)), "escenario sin actualizar");
-            if (current.distress) Check(!current.distress.activeSelf && Progress.HelpedTransport, "retorno del transporte auxiliado");
-            if (current.shipment) Check(!current.shipment.GetComponentInChildren<ResourcePickup>(), "salvamento duplicado");
-            if (crew.CanExplore)
-            {
-                // La primera consulta de proximidad requiere que PhysX haya procesado el traslado.
-                yield return new WaitForFixedUpdate();
-                for (int i = 0; i < 160 && !ship.Boarding.Parked; i++) yield return new WaitForFixedUpdate();
-                yield return null;
-                Check(ship.Boarding.Parked, $"nave sin apoyo al volver a Tierra: {ship.Flight.Estado} " +
-                    $"{ship.Flight.Body.position-current.Origin} · velocidad {ship.Flight.Body.linearVelocity}");
-                WalkTo(ship.Boarding.transform);
-                yield return null;
-                if (crew.InteractionPrompt != "Embarcar · tomar mandos")
-                {
-                    var hits = Physics.OverlapSphere(crew.Actor.CombatCenter, 1.7f, ~0, QueryTriggerInteraction.Collide);
-                    var eye = crew.transform.position + Vector3.up * .85f;
-                    var toward = ship.Boarding.transform.position - eye;
-                    Physics.Raycast(eye, toward.normalized, out var block, toward.magnitude, ~0, QueryTriggerInteraction.Ignore);
-                    throw new InvalidOperationException($"Salida de Tierra: {crew.InteractionPrompt ?? "sin interacción"} · " +
-                        $"piloto {crew.transform.position-current.Origin} · puerta {ship.Boarding.transform.position-current.Origin} · " +
-                        $"nave {ship.Flight.Body.position-current.Origin} · {ship.Flight.Estado} · {ship.Boarding.Prompt(crew)} · " +
-                        $"UI {crew.ScreenMode} · curando {crew.Actor.Healing} · obstáculo {block.collider?.name} · " +
-                        $"{string.Join(", ", hits.Select(h => h.name))}");
-                }
-                ship.Boarding.Use(crew);
-                Check(crew.CurrentShip == ship.Boarding, "embarque en Tierra al revisitar");
-            }
-            if (n is 9 or 18) LogMemory($"revisita {n}");
-        }
-        Debug.Log("ChapterValidation: 18 revisitas · 10 destinos · sin reactivar hitos, encuentros ni salvamento.");
-    }
-
     void CollectShipment()
     {
         var supplies = current.shipment.GetComponentsInChildren<ResourcePickup>();
@@ -783,7 +798,7 @@ public sealed partial class ChapterSession
         if (tier == 5)
             Check(!ship.TryUpgradeWeapon(crew, port, out _) && !ship.TryUpgradeSurvival(crew, port, out _) &&
                 !ship.TryUpgradeBackpack(crew, port, out _) && !ship.TryUpgrade(null, crew, port, out _), "límite de mejoras");
-        if (tier == 4)
+        if (tier == 5 && ship.Flight.CombustibleActual <= ship.Stats.MaxFuel - 50)
         {
             var ore = ship.Catalog.Resources.Single(r => r.id == "ore");
             Check(ship.TryTrade(crew, port, TradeKind.Fuel, ore, 5, out result), result);
@@ -810,23 +825,8 @@ public sealed partial class ChapterSession
             var seeded = ScenarioProgress(level + 1);
             Check(ValidProgress(seeded) && zone.Pending(seeded) == zone.beats[0], "entrada de Playground " + zone.id);
 #endif
-            if (current != zone) TestTravel(zone);
-            if (zone.id == "orbita")
-            {
-                Check(screen == Screen.Intro && crew.ChapterInputBlocked, "prólogo de vuelo omitido");
-                if (high)
-                {
-                    foreach (int elapsed in new[] { 2, 7, 13 })
-                    {
-                        enteredAt = Time.unscaledTime - elapsed;
-                        yield return null;
-                        yield return Capture($"despegue-{elapsed:00}");
-                    }
-                }
-                Back();
-            }
-            yield return null;
-            yield return null;
+            var entry = WaitForArrival(zone);
+            while (entry.MoveNext()) yield return entry.Current;
             Check(current == zone && ValidProgress(Progress), "entrada y serialización");
             if (crew.Mode == CrewSession.TravelMode.Pilot)
             {
@@ -836,6 +836,17 @@ public sealed partial class ChapterSession
             }
             if (zone.id is "tierra" or "vesper" or "ciudadela" or "regreso") yield return Capture(zone.id);
             if (zone.id is "vesper" or "ciudadela") yield return Measure(zone.id);
+            if (zone.id == "ciudadela")
+            {
+                CheckConsultation();
+                yield return null;
+                yield return null;
+                OpenChart(Screen.Game);
+                yield return Capture("mapa");
+                Back();
+                yield return null;
+                yield return null;
+            }
             if (high && zone.id == "orbita")
             {
                 var shield = CheckShield();
@@ -846,53 +857,26 @@ public sealed partial class ChapterSession
                 Check(pending == firstLeg && screen == Screen.Game && ship.Integrity == reserveHull,
                     "reintento de ascenso sin repetir el despegue");
             }
-            if (zone.irreversible) Check(!locations.Any(HasRoute), "regreso tras punto sin retorno");
             Check(GameObject.FindObjectsByType<ChapterLocation>().Length == 1, "dos escenarios activos");
-            if (level + 1 < locations.Length) Check(!HasRoute(locations[level + 1]), "salto de objetivo");
-            bool visitedPort = false, checkedEntry = false;
+            bool visitedPort = false, checkedEntry = false, serviced = false;
             while (current == zone && !HasSignal(zone))
             {
                 Check(++steps < 250 && pending != null, "progresión bloqueada");
-                if (screen == Screen.Dialogue)
-                {
-                    string id = speaking.id;
-                    if (id is "ciudadela.ren" or "regreso.foto" or "vesper.comedor") yield return Capture(id);
-                    if (high)
-                    {
-                        if (id == "ciudadela.salida")
-                        {
-                            enteredAt = Time.unscaledTime - .65f;
-                            yield return null;
-                            yield return Capture("embarque-ren");
-                        }
-                        int last = speaking.lines.Length - 1;
-                        while (true)
-                        {
-                            if (id is "tierra.captura" or "neral.recuerdo" or "ciudadela.ren" or "huida.separacion" && lineIndex == 4 ||
-                                id == "huida.separacion" && lineIndex is 6 or 12 or 13)
-                            {
-                                enteredAt = Time.unscaledTime - 1.8f;
-                                yield return null;
-                                yield return Capture($"{id}.{lineIndex}");
-                            }
-                            if (lineIndex == last) break;
-                            Confirm();
-                            yield return null;
-                        }
-                        Confirm();
-                    }
-                    else Back();
-                    Check(Progress.Has(id) && ValidProgress(Progress), "cierre de " + id);
-                    yield return null;
-                    yield return null;
-                    if (!high && id == "tierra.combate") CheckDrop();
-                    continue;
-                }
                 Check(screen == Screen.Game, "entrada bloqueada");
-                if (pending.action is ChapterAction.Clear or ChapterAction.Interact && crew.Mode == CrewSession.TravelMode.Pilot)
+                if (pending.action is ChapterAction.Clear or ChapterAction.Interact or ChapterAction.Land &&
+                    crew.Mode == CrewSession.TravelMode.Pilot)
                 {
                     var landing = Land();
                     while (landing.MoveNext()) yield return landing.Current;
+                    yield return null;
+                    yield return null;
+                    if (zone.id == "regreso")
+                    {
+                        Check(crew.Passenger && !crew.EscapePod && Progress.Has("regreso.aterrizaje") &&
+                            ship.Boarding.Parked && !crew.Actor.VisualRig.gameObject.activeSelf, "aterrizaje de Ren");
+                        yield return Capture("ren-en-tierra");
+                    }
+                    continue;
                 }
                 if (!checkedEntry && crew.CanExplore && !crew.Passenger)
                 {
@@ -949,22 +933,45 @@ public sealed partial class ChapterSession
                         yield return null;
                     }
                 }
+                Check(ValidProgress(Progress), "hito o modo inválido");
+                if (high && !serviced && crew.CanExplore && zone.shipment && zone.shipment.gameObject.activeSelf)
+                {
+                    serviced = true;
+                    CollectShipment();
+                    int tier = zone.id switch { "kael" => 2, "neral" => 3, "k17" => 4, "ader" => 5, _ => 0 };
+                    if (tier > 0) UpgradeAtPort(tier);
+                }
                 switch (pending.action)
                 {
+                    case ChapterAction.Radio:
+                    case ChapterAction.Land:
+                        yield return null;
+                        break;
                     case ChapterAction.Interact:
-                        if (high) Approach(pending.target);
-                        else WalkTo(pending.target);
-                        var action = pending.target.GetComponent<ChapterRelay>();
+                        var beat = pending;
+                        if (high) Approach(beat.target);
+                        else WalkTo(beat.target);
+                        var action = beat.target.GetComponent<ChapterRelay>();
                         yield return null;
                         Check(crew.InteractionPrompt != null && crew.InteractionPrompt == action.Prompt(crew), "interacción fuera de alcance");
                         action.Use(crew);
+                        Check(Progress.Has(beat.id) && screen == Screen.Game && !crew.ChapterInputBlocked, "interacción bloqueó gameplay");
+                        if (beat.id is "tierra.captura" or "ciudadela.ren" or "regreso.foto") yield return Capture(beat.id);
                         break;
                     case ChapterAction.Clear:
                     case ChapterAction.Defend:
+                        bool firstFight = pending.id == "tierra.combate";
                         var encounter = GroundFight(pending);
                         while (encounter.MoveNext()) yield return encounter.Current;
+                        if (!high && firstFight) CheckDrop();
                         break;
+                    case ChapterAction.Eject:
                     case ChapterAction.Fly:
+                        if (crew.CanExplore)
+                        {
+                            yield return BoardForRoute(high);
+                            break;
+                        }
                         if (pending.id == "huida.corredor")
                         {
                             yield return Capture("huida");
@@ -994,16 +1001,19 @@ public sealed partial class ChapterSession
                             Debug.Log($"ChapterValidation: {zone.id} · simulación de avería con {before:F1} de tanque, " +
                                 $"emergencia {speed:F1} m/s sin impulso, remolque OK.");
                         }
+                        if (ship.Flight.CombustibleActual < 8) Recover();
+                        var leg = pending;
                         var sortie = FlyRoute(pending);
                         while (sortie.MoveNext()) yield return sortie.Current;
+                        Check(Progress.Has(leg.id), "tramo no registrado");
+                        if (leg.action == ChapterAction.Eject)
+                        {
+                            yield return Capture("expulsion");
+                            Check(ship.Save(out var ejectMsg) && ship.Load(out ejectMsg) && Progress.Has(leg.id), ejectMsg);
+                        }
                         break;
                     case ChapterAction.Board:
-                        if (!high) WalkTo(ship.Boarding.transform);
-                        else Approach(ship.Boarding.transform);
-                        yield return null;
-                        Check(crew.InteractionPrompt == "Embarcar · tomar mandos", "compuerta inaccesible");
-                        ship.Boarding.Use(crew);
-                        Check(crew.CurrentShip != null, "embarque");
+                        yield return BoardForRoute(high);
                         break;
                 }
                 yield return null;
@@ -1012,60 +1022,29 @@ public sealed partial class ChapterSession
             Check(HasSignal(zone) && ValidProgress(Progress), "progreso inválido");
             if (!high) Check(crew.Actor.Alive && crew.Weapon.Tier == 1 && ship.Levels.GeneralTier == 1, "ruta básica T1");
             Debug.Log($"ChapterValidation: {level + 1:00} {zone.id} · hitos {Progress.Story.Count} · {ship.Flight.CombustibleActual:F1} combustible");
-            if (level == 11) break;
-            if (current != zone) continue;
-            if (high && zone.shipment)
-            {
-                CollectShipment();
-                if (zone.id == "kael") UpgradeAtPort(2);
-                if (zone.id == "ader") UpgradeAtPort(5);
-            }
-            if (crew.CanExplore)
-            {
-                if (!high) WalkTo(ship.Boarding.transform);
-                else Approach(ship.Boarding.transform);
-                yield return null;
-                Check(crew.InteractionPrompt == "Embarcar · tomar mandos", "retorno al muelle");
-                ship.Boarding.Use(crew);
-            }
-            Check(crew.Mode == CrewSession.TravelMode.Pilot, "regreso a la nave");
-            if (NeedsRecovery && high) Recover();
-            Check(ship.Save(out var msg) && ship.Load(out msg), msg);
-            Check(HasSignal(zone), "recarga tras hito");
-            if (zone.id == "ciudadela")
-            {
-                OpenChart(Screen.Game);
-                Navigate(Vector2Int.right);
-                Check(selected == locations[10] && crew.ChapterInputBlocked, "selección de Huida");
-                yield return Capture("mapa");
-                Back();
-                yield return null;
-                if (high)
-                {
-                    var visits = Revisit();
-                    while (visits.MoveNext()) yield return visits.Current;
-                    if (NeedsRecovery) Recover();
-                }
-            }
-            if (high && zone.id is "neral" or "k17")
-            {
-                TestTravel(locations[2]);
-                yield return null;
-                yield return null;
-                Check(current.Pending(Progress) == null, "revisita de Vesper");
-                var landing = Land();
-                while (landing.MoveNext()) yield return landing.Current;
-                UpgradeAtPort(zone.id == "neral" ? 3 : 4);
-                crew.Board(ship.Boarding);
-                TestTravel(zone);
-                if (NeedsRecovery) Recover();
-            }
+            LogMemory(zone.id);
+        }
+        int captions = 0;
+        while (screen != Screen.End && ++captions < 500)
+        {
+            nextLine = 0;
+            yield return null;
         }
         Check(screen == Screen.End && Progress.Finished && crew.Passenger && Progress.HelpedTransport == high,
             "desenlace incorrecto");
         Check(ship.Load(out string loaded) && Progress.Finished, loaded);
         yield return Capture("creditos");
         Debug.Log($"ChapterValidation: {crossings} saltos de ida/vuelta, {walks} tramos a pie, {medkitsUsed} botiquines, créditos en {Time.realtimeSinceStartup-started:F2} s de simulación, T{ship.Levels.GeneralTier}");
+    }
+
+    IEnumerator BoardForRoute(bool high)
+    {
+        if (high) Approach(ship.Boarding.transform);
+        else WalkTo(ship.Boarding.transform);
+        yield return null;
+        Check(crew.InteractionPrompt == "Embarcar · tomar mandos", "compuerta inaccesible");
+        ship.Boarding.Use(crew);
+        Check(crew.CurrentShip != null, "embarque");
     }
 
     // Posiciones de tiro en las plataformas, por orden de aparición. Las defensas

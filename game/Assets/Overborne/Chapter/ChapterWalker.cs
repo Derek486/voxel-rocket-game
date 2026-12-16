@@ -26,16 +26,6 @@ public sealed class ChapterWalker : MonoBehaviour
         Swing(0);
     }
 
-    internal void Embark(Vector3 boarding, float elapsed)
-    {
-        var start = transform.parent.TransformPoint(path[^1]);
-        var progress = Mathf.Clamp01(elapsed * 3.3f / Mathf.Max(.1f, Vector3.Distance(start, boarding)));
-        transform.position = Vector3.Lerp(start, boarding, progress);
-        transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(boarding - start, Vector3.up));
-        Swing(26 * Mathf.Sin(elapsed * 10));
-        if (progress >= 1) gameObject.SetActive(false);
-    }
-
     void LateUpdate()
     {
         if (Time.deltaTime == 0) return;

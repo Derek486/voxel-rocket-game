@@ -8,4 +8,40 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Overborne/Escenas/Overborne_ChapterI.unity
     guid: 61c727130147313c195c3b24f2292fac
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/tierra.unity
+    guid: 491ae9e17304118a3b608ddcd9e701f8
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/orbita.unity
+    guid: 20712270b102f27ca841fd57318cdd12
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/vesper.unity
+    guid: 758ba4ada27edef7a94d75793b0cd513
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/kael.unity
+    guid: feaeb95aa095bc0f4947e3273a184b3f
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/neral.unity
+    guid: 1c0c1ec434955adfba011516ecd7adf3
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/eryon.unity
+    guid: def89ac08c3a1e26fab3cf2e0f2aa7f8
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/k17.unity
+    guid: cfad0127a190127b0a04dd4341899d5b
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/nox.unity
+    guid: 43cf2f4c3a198d51a8e89a07b4087e38
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/ader.unity
+    guid: b8d53d09d4d9264458808f1f3dcb32dc
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/ciudadela.unity
+    guid: 2b58a6aa5547174a782272f164d5a628
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/huida.unity
+    guid: 0744c1d49adc4d8d39a9b8cadb9ef92d
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Expedicion/regreso.unity
+    guid: bbe8202f1344dac71a19474b91c76661
   m_configObjects: {}

@@ -3,12 +3,12 @@
 **Dependencias:** 02–03,07.
 
 ## Objetivo y tareas
-Implementa mapa por nodos nombrados sin iconos de contenido. Ruta Tierra→Ascenso→Vesper→Kael/Neral→Eryon→K-17→Nox→Ader→Ciudadela→Huida→Tierra. Kael/Neral pueden tener enlaces laterales, pero sus pistas respetan orden narrativo y desbloqueos; validar grafo y no mostrar información prematura. Permite retroceder a nodos desbloqueados antes de salida irreversible; costos de viaje configurados y confirmados, no cobrar dos veces. Huida y epílogo son secuencia fija. Separar ubicación, escena y capítulo para soportar revisitas. Si hay mapa original en repo, usar su topología compatible y documentar diferencias.
+Muestra ubicación actual y recorrido de la expedición: Tierra → Ascenso → Vesper → Kael → Neral → Eryon → K-17 → Nox → Ader → Ciudadela → Huida → Tierra. El mapa es consultivo: sin selección, costes, confirmaciones, atajos ni retornos entre etapas. Las pistas desbloquean la siguiente conexión física en el escenario.
 
 ## Criterios de aceptación
-- Grafo conectado, rutas válidas y pistas en orden.
-- Viaje/cancelación/recarga no duplican costos; no softlock por combustible.
-- No regresar a ciudadela tras final ni saltar pasos narrativos.
+- Mapa legible, recorrido y posición coherentes con el guardado.
+- W/A/S/D y Enter en el mapa no cambian etapa, combustible ni objetivos.
+- Cruzar las once conexiones en orden; recargar una conexión no permite saltar etapas.
 
 ## Entrega
 Aplicar `contexto/00-contrato.md` y el canon. Reportar cambios reales, pruebas ejecutadas y pendientes. Actualizar el seguimiento sin marcar como completado lo que no se verificó.

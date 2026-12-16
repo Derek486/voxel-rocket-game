@@ -9,13 +9,11 @@ public sealed partial class ChapterSession
     ChapterBeat pending, speaking;
     bool entering;
     int lineIndex;
-    float defended, retryAt;
-    string guidance;
-    int secondsShown = -1;
-    int threatCount;
-    string groundGoal;
+    float defended, retryAt, nextLine;
+    float capsuleLaunchedAt = -1;
+    Vector3 capsuleVelocity;
     ChapterWalker companion;
-    readonly List<ResourcePickup> dialoguePickups = new();
+    readonly Queue<ChapterBeat> radio = new();
 
     static string TestSavePath
     {
@@ -47,13 +45,14 @@ public sealed partial class ChapterSession
         {
             var zone = locations[i];
             if (!zone || !zone.entry || !zone.safeFoot || !zone.landingDeck || zone.beats == null || zone.beats.Length == 0 ||
-                i > 0 && !routes.Any(route => route.Connects(locations[i - 1], zone)))
+                i > 0 && !routes.Any(route => route.Connects(locations[i - 1], zone)) ||
+                i < locations.Length - 1 && zone.beats[^1].action != ChapterAction.Fly)
                 throw new InvalidOperationException($"Campaña: revisa el escenario {i + 1}, sus puntos de llegada, objetivos y ruta.");
             Register(zone.id);
             if (zone.id == "kael" && (!zone.distress || !zone.distress.transform.IsChildOf(zone.transform) ||
                 !zone.distress.GetComponentsInChildren<ChapterRelay>(true).Any(relay => relay.Id == Aid)))
                 throw new InvalidOperationException("Kael: falta el transporte o su enlace de auxilio.");
-            if (zone.id == "huida" && (!zone.capsule || !zone.wreckage) || zone.id == "regreso" && !zone.passenger)
+            if (zone.id == "huida" && !zone.capsule || zone.id == "regreso" && (!zone.passenger || !zone.capsule))
                 throw new InvalidOperationException($"Falta la presentación del desenlace en {zone.id}.");
             foreach (var beacon in zone.beacons)
             {
@@ -71,13 +70,9 @@ public sealed partial class ChapterSession
                 if (beat == null || beat.lines == null || beat.lines.Any(string.IsNullOrWhiteSpace))
                     throw new InvalidOperationException($"Secuencia inválida en {zone.id}.");
                 Register(beat.id);
-                if (beat.shot && (!beat.shot.bel || !beat.shot.ren ||
-                    beat.shot.scene != ChapterTableau.Scene.Cabin && !beat.shot.prop || beat.shot.shoulders == null ||
-                    Array.Exists(beat.shot.shoulders, arm => !arm)))
-                    throw new InvalidOperationException($"Plano cinematográfico incompleto: {beat.id}.");
                 if (string.IsNullOrWhiteSpace(beat.objective) ||
-                    beat.action == ChapterAction.Interact && (!beat.target || !beat.target.TryGetComponent<ChapterRelay>(out var relay) || relay.Id != beat.id) ||
-                    beat.action == ChapterAction.Fly && !beat.target ||
+                     beat.action == ChapterAction.Interact && (!beat.target || !beat.target.TryGetComponent<ChapterRelay>(out var relay) || relay.Id != beat.id) ||
+                     beat.action is ChapterAction.Fly or ChapterAction.Eject && (!beat.target || !beat.target.IsChildOf(zone.transform)) ||
                     beat.action == ChapterAction.Defend && (!beat.target || beat.seconds <= 0) ||
                     beat.action is ChapterAction.Clear or ChapterAction.Defend && !zone.encounters.Any(e => e.Beat == beat.id) ||
                     beat.action == ChapterAction.Radio && beat.lines.Length == 0)
@@ -109,10 +104,8 @@ public sealed partial class ChapterSession
         foreach (var route in routes)
         {
             int a = Array.IndexOf(locations, route.From), b = Array.IndexOf(locations, route.To);
-            if (a < 0 || b < 0 || a == b ||
-                !connections.Add((Math.Min(a,b), Math.Max(a,b))) ||
-                !float.IsFinite(route.Fuel) || route.Fuel < 0 || route.Fuel > reserveFuel)
-                throw new InvalidOperationException("Ruta inválida o superior a la reserva de remolque.");
+            if (a < 0 || b != a + 1 || !connections.Add((a, b)))
+                throw new InvalidOperationException("Conexión inválida: la ruta debe unir dos etapas consecutivas.");
         }
     }
 
@@ -122,7 +115,9 @@ public sealed partial class ChapterSession
             !saved.Visited.Contains(saved.Location) || !saved.Visited.Contains(locations[0].id) ||
             saved.Visited.Distinct().Count() != saved.Visited.Count ||
             saved.Cleared.Distinct().Count() != saved.Cleared.Count) return false;
-        // El guion es un prefijo ordenado. Las visitas son independientes y pueden retroceder.
+        // El guion es un prefijo ordenado; la expedición nunca cambia de rumbo desde el mapa.
+        if (saved.Visited.Count > locations.Length || saved.Location != saved.Visited[^1] ||
+            !saved.Visited.SequenceEqual(locations.Take(saved.Visited.Count).Select(z => z.id))) return false;
         int cursor = 0;
         var validKills = new HashSet<string>();
         var allowed = new HashSet<string>();
@@ -152,14 +147,61 @@ public sealed partial class ChapterSession
         if (cursor != saved.Story.Count || !saved.Visited.All(allowed.Contains) || !saved.Cleared.All(validKills.Contains)) return false;
         var here = Array.Find(locations, z => z.id == saved.Location);
         return (!here.flightOnly || !saved.OnFoot) &&
-            (here.Pending(saved)?.action != ChapterAction.Fly || !saved.OnFoot) &&
+            (here.Pending(saved)?.action != ChapterAction.Eject || !saved.OnFoot) &&
             (here.Pending(saved)?.action != ChapterAction.Defend || saved.OnFoot) &&
             (saved.OnFoot || string.IsNullOrEmpty(saved.Beacon)) &&
-            (!here.startOnFoot || saved.OnFoot || saved.Has(here.LastBeat) || here.Pending(saved)?.action == ChapterAction.Board) &&
             (string.IsNullOrEmpty(saved.Beacon) || here.beacons.Any(b => b.name == saved.Beacon)) &&
-            (!saved.Visited.Contains("huida") || here.irreversible) &&
-            (saved.Has("huida.separacion") == (here.id == "regreso")) &&
+            (here.id != "regreso" || saved.Has("huida.separacion")) &&
             saved.Finished == saved.Has("regreso.foto");
+    }
+
+    ChapterProgress MigrateProgress(ChapterProgress previous)
+    {
+        if (previous?.Story == null || previous.Visited == null || previous.Cleared == null ||
+            !previous.Visited.Contains(previous.Location)) return null;
+        var frontier = Array.FindLastIndex(locations, zone => previous.Visited.Contains(zone.id));
+        if (frontier < 0) return null;
+        var next = previous.Copy();
+        var destination = locations[frontier];
+        bool atFrontier = previous.Location == destination.id;
+        MoveTo(next, destination);
+        if (atFrontier)
+        {
+            next.OnFoot = previous.OnFoot;
+            next.Beacon = previous.Beacon;
+        }
+        next.Visited = locations.Take(frontier + 1).Select(zone => zone.id).ToList();
+        if (!previous.Visited.All(next.Visited.Contains) || next.Visited.Any(id => !previous.Visited.Contains(id))) return null;
+        next.Story.Clear();
+        int legacy = 0;
+        for (int i = 0; i <= frontier; i++)
+        {
+            var zone = locations[i];
+            foreach (var beat in zone.beats)
+            {
+                if (legacy < previous.Story.Count && previous.Story[legacy] == beat.id)
+                {
+                    next.Story.Add(beat.id);
+                    legacy++;
+                    continue;
+                }
+                bool alreadyPassed = beat.id switch
+                {
+                    "eryon.espacio" => i < frontier,
+                    "ciudadela.aproximacion" => i < frontier || atFrontier && previous.OnFoot || previous.Has("ciudadela.acceso") ||
+                        zone.encounters.Any(e => e.Beat == "ciudadela.acceso" && previous.Cleared.Contains(e.Id)),
+                    "huida.expulsion" => previous.Has("huida.separacion"),
+                    "regreso.descenso" or "regreso.aterrizaje" => next.OnFoot || previous.Has("regreso.despertar"),
+                    _ => i < frontier && beat.id.EndsWith(".travesia", StringComparison.Ordinal)
+                };
+                if (!alreadyPassed)
+                    return legacy == previous.Story.Count && ValidProgress(next) ? next : null;
+                next.Story.Add(beat.id);
+                foreach (var patrol in zone.interceptors)
+                    if (patrol.beatId == beat.id && !next.Cleared.Contains(patrol.id)) next.Cleared.Add(patrol.id);
+            }
+        }
+        return legacy == previous.Story.Count && ValidProgress(next) ? next : null;
     }
 
     void LeaveLocation()
@@ -179,6 +221,11 @@ public sealed partial class ChapterSession
             Progress.Beacon = null;
         }
         ship.SetChapter(Progress);
+        if (current.id == "regreso")
+        {
+            ApplyExpeditionState(current, Progress.OnFoot);
+            if (Progress.OnFoot) PresentRen();
+        }
         messageUntil = 0;
     }
 
@@ -221,13 +268,18 @@ public sealed partial class ChapterSession
     {
         pending = current.Pending(Progress);
         defended = 0;
-        secondsShown = -1;
-        threatCount = 0;
-        groundGoal = pending?.action == ChapterAction.Interact ? pending.objective.TrimEnd(' ', '→', '←') : null;
-        crew.FlightOnly = current.flightOnly || pending?.action == ChapterAction.Fly;
-        crew.BoardingLocked = pending != null && (current.startOnFoot || pending.action == ChapterAction.Defend ||
-            current.id == "ciudadela" && Progress.Has("ciudadela.ren"))
-            && pending.action != ChapterAction.Board;
+        crew.FlightOnly = current.flightOnly ||
+            pending?.id is "kael.dique" or "ciudadela.aproximacion" or "regreso.descenso";
+        crew.BoardingLocked = pending != null && (current.startOnFoot && !Progress.Has("tierra.salida") ||
+            pending.action == ChapterAction.Defend || current.id == "ciudadela" && !Progress.Has("ciudadela.celdas")) &&
+            pending.action != ChapterAction.Board;
+        crew.CapsuleReleaseReady = false;
+        ship.Flight.AllowBoost = !crew.EscapePod && (current.id != "huida" || !Progress.Has("huida.trayectoria"));
+        if (current.transports)
+        {
+            current.transports.gameObject.SetActive(Progress.Has("eryon.combate"));
+            if (!Progress.Has("eryon.espacio")) current.transports.localPosition = new Vector3(26, 9, 3);
+        }
         companion = null;
         foreach (var change in current.changes)
         {
@@ -249,11 +301,14 @@ public sealed partial class ChapterSession
             enemy.Deploy(this, ship, enemy.beatId == pending?.id && !Cleared(enemy.id));
         if (current.distress) current.distress.SetActive(!Progress.HelpedTransport);
         foreach (var beat in current.beats)
-            if (beat.action is ChapterAction.Fly or ChapterAction.Interact)
+            if (beat.action is ChapterAction.Fly or ChapterAction.Interact or ChapterAction.Eject)
                 beat.target.gameObject.SetActive(beat.target == pending?.target);
-        guidance = pending?.objective ?? (current.shipment ?
-            "← Pasarelas abiertas. Salvamento opcional en el muelle · regresa a la nave." :
-            "Registro completo · vuelve a los mandos y abre la carta [M].");
+        if (current.id == "huida" && completed == "huida.trayectoria")
+        {
+            radio.Clear();
+            speaking = null;
+            sound.Line(null, 0);
+        }
         messageUntil = 0;
     }
 
@@ -269,19 +324,17 @@ public sealed partial class ChapterSession
     {
         if (pending?.id != target.beatId || Cleared(target.id)) return;
         Progress.Cleared.Add(target.id);
-        secondsShown = -1;
         Checkpoint();
-        Report("Interceptor neutralizado.", 1.4f);
     }
 
     internal string Objective()
     {
-        if (pending == null)
-            return crew.Mode == CrewSession.TravelMode.Foot ? guidance : "[M] Carta estelar · elige el siguiente destino.";
-        if (crew.Mode == CrewSession.TravelMode.Pilot && pending.action is ChapterAction.Interact or ChapterAction.Clear)
-            return ship.Boarding.Parked ? "Pulsa E para salir de la nave." :
-                "Desciende sobre las luces cian · Espacio frena · [E] estacionar y desembarcar.";
-        return guidance;
+        if (pending?.action == ChapterAction.Defend && crew.CanExplore &&
+            Vector3.Distance(crew.transform.position, pending.target.position) <= 16)
+            return pending.objective;
+        if (pending?.action == ChapterAction.Eject && crew.CapsuleReleaseReady)
+            return "Estabilizador averiado. Ren está listo.";
+        return null;
     }
 
     void TickObjective(bool pilot)
@@ -290,102 +343,41 @@ public sealed partial class ChapterSession
         switch (pending.action)
         {
             case ChapterAction.Radio: break;
-            case ChapterAction.Interact:
-                if (!pilot)
-                {
-                    var offset = pending.target.position - crew.Actor.CombatCenter;
-                    int metres = Mathf.RoundToInt(offset.magnitude);
-                    int way = Mathf.Abs(offset.x) >= Mathf.Abs(offset.z) ? offset.x > 0 ? 0 : 1 : offset.z > 0 ? 2 : 3;
-                    int marker = metres * 4 + way;
-                    if (secondsShown != marker)
-                    {
-                        secondsShown = marker;
-                        string arrow = way switch { 0 => "→", 1 => "←", 2 => "↑", _ => "↓" };
-                        guidance = metres <= 2 ? pending.objective : $"{groundGoal}   {arrow} {metres} m";
-                    }
-                }
-                return;
+            case ChapterAction.Interact: return;
             case ChapterAction.Board:
                 if (!pilot) return;
                 break;
+            case ChapterAction.Land:
+                if (pilot) return;
+                break;
+            case ChapterAction.Eject:
+                crew.CapsuleReleaseReady = pilot && ship.Integrity > 0 &&
+                    (pending.target.position - ship.Flight.Body.position).sqrMagnitude <= 36f;
+                return;
             case ChapterAction.Defend:
                 if (pilot) return;
                 bool inRange = Vector3.Distance(crew.transform.position, pending.target.position) <= 12;
-                if (inRange)
-                    defended = Mathf.Min(pending.seconds, defended + Time.deltaTime);
-                int left = Mathf.CeilToInt(pending.seconds - defended);
-                if (left > 0 && !inRange)
-                {
-                    if (secondsShown != -2)
-                    {
-                        guidance = $"Defensa en pausa · vuelve a menos de 12 m del enlace. Quedan {left} s.";
-                        secondsShown = -2;
-                    }
-                }
-                else if (left > 0 && secondsShown != left)
-                {
-                    secondsShown = left;
-                    guidance = $"{pending.objective} · {left} s (radio 12 m)";
-                }
+                if (inRange) defended = Mathf.Min(pending.seconds, defended + Time.deltaTime);
                 foreach (var entry in current.encounters)
                     if (entry.Beat == pending.id && !Cleared(entry.Id) && !entry.Enemy.gameObject.activeSelf && defended >= entry.Delay)
                         Activate(entry.Enemy);
-                if (left > 0) return;
+                if (defended < pending.seconds) return;
                 goto case ChapterAction.Clear;
             case ChapterAction.Clear:
                 if (pilot) return;
-                Vector3 closest = default;
-                float distance = float.PositiveInfinity;
-                int count = 0;
                 foreach (var entry in current.encounters)
-                {
-                    if (entry.Beat != pending.id || Cleared(entry.Id)) continue;
-                    count++;
-                    var offset = entry.Enemy.transform.position - crew.transform.position;
-                    if (offset.sqrMagnitude >= distance) continue;
-                    distance = offset.sqrMagnitude;
-                    closest = offset;
-                }
-                if (count > 0)
-                {
-                    int range = Mathf.RoundToInt(Mathf.Sqrt(distance));
-                    int code = range * 2 + (closest.x < 0 ? 1 : 0);
-                    if (code != secondsShown || count != threatCount)
-                    {
-                        threatCount = count;
-                        secondsShown = code;
-                        string goal = pending.action == ChapterAction.Clear ? pending.objective : "Despeja la zona.";
-                        guidance = $"{goal}\nPenitentes: {count}  ·  Más cercano {(closest.x < 0 ? "←" : "→")} {range} m";
-                    }
-                    return;
-                }
+                    if (entry.Beat == pending.id && !Cleared(entry.Id)) return;
                 break;
             case ChapterAction.Fly:
                 if (!pilot) return;
                 foreach (var enemy in current.interceptors)
-                    if (enemy.beatId == pending.id && !Cleared(enemy.id))
-                    {
-                        Track(enemy.transform.position, "Interceptor · ratón + clic o G");
-                        return;
-                    }
+                    if (enemy.beatId == pending.id && !Cleared(enemy.id)) return;
                 var delta = pending.target.position - ship.Flight.Body.position;
-                Track(pending.target.position, pending.objective);
+                if (pending.id == "eryon.espacio" && current.transports.localPosition.x < 73) return;
                 if (delta.sqrMagnitude > 16) return;
                 break;
         }
-        PlayBeat();
-    }
-
-    void Track(Vector3 position, string label)
-    {
-        Vector3 delta = position - ship.Flight.Body.position;
-        int distance = Mathf.RoundToInt(delta.magnitude);
-        int quadrant = Mathf.Abs(delta.x) > Mathf.Abs(delta.y) ? delta.x > 0 ? 0 : 1 : delta.y > 0 ? 2 : 3;
-        int code = distance * 4 + quadrant;
-        if (code == secondsShown) return;
-        secondsShown = code;
-        string arrow = quadrant switch { 0 => "→", 1 => "←", 2 => "↑", _ => "↓" };
-        guidance = $"{label}   {arrow} {distance} m";
+        CompleteBeat();
     }
 
     internal bool CanUse(ChapterLocation zone, string id) => current == zone && screen == Screen.Game &&
@@ -395,7 +387,7 @@ public sealed partial class ChapterSession
     {
         if (!CanUse(zone, id)) return;
         if (id == Aid) Show(Screen.Donate, CanDonate ? null : "Se requieren 8 unidades además de la reserva de vuelo.");
-        else PlayBeat();
+        else CompleteBeat();
     }
 
     bool CanDonate => !Progress.HelpedTransport && ship.Flight.CombustibleActual >= reserveFuel + 8;
@@ -410,77 +402,129 @@ public sealed partial class ChapterSession
         Report("TRANSPORTE · Ya tenemos impulso. Gracias, Bel. Nos vemos en Vesper.");
     }
 
-    void PlayBeat()
+    void CompleteBeat()
     {
-        // Bel puede llegar antes que Ren. El siguiente plano siempre los reúne.
-        if (companion) companion.Arrive();
-        speaking = pending;
-        lineIndex = 0;
-        if (speaking.lines.Length == 0) FinishBeat();
-        else
-        {
-            // No tapar a los personajes con los marcadores flotantes de los objetos.
-            current.GetComponentsInChildren(false, dialoguePickups);
-            foreach (var pickup in dialoguePickups) pickup.gameObject.SetActive(false);
-            if (speaking.action == ChapterAction.Interact) speaking.target.gameObject.SetActive(false);
-            Show(Screen.Dialogue);
-        }
-    }
-
-    void AdvanceLine(bool skip)
-    {
-        if (!skip && lineIndex + 1 < speaking.lines.Length)
-        {
-            lineIndex++;
-            sound.Line(speaking, lineIndex);
-            enteredAt = Time.unscaledTime;
-            Render();
-        }
-        else FinishBeat();
-    }
-
-    void FinishBeat()
-    {
-        if (speaking == null || speaking != pending || Progress.Has(speaking.id)) return;
-        foreach (var pickup in dialoguePickups) pickup.gameObject.SetActive(true);
-        dialoguePickups.Clear();
-        if (speaking.action == ChapterAction.Interact) speaking.target.gameObject.SetActive(true);
-        if (speaking.shot) speaking.shot.gameObject.SetActive(false);
+        if (pending == null || Progress.Has(pending.id) || Time.unscaledTime < retryAt) return;
+        var beat = pending;
         var next = Progress.Copy();
-        next.Story.Add(speaking.id);
-        bool returnHome = speaking.id == "huida.separacion";
-        if (returnHome) MoveTo(next, locations[^1]);
-        next.Finished = speaking.id == "regreso.foto";
+        next.Story.Add(beat.id);
+        next.Finished = beat.id == "regreso.foto";
         if (!Commit(next, ship.Flight.CombustibleActual, out string error))
         {
-            if (companion)
-            {
-                companion.gameObject.SetActive(true);
-                companion.Arrive();
-            }
-            if (returnHome)
-            {
-                ship.Visuals.gameObject.SetActive(true);
-                current.capsule.gameObject.SetActive(false);
-                current.wreckage.gameObject.SetActive(false);
-            }
-            speaking = null;
-            Show(Screen.Game);
             Report(error);
-            retryAt = Time.unscaledTime + 5;
+            retryAt = Time.unscaledTime + 2;
             return;
         }
-        var completed = speaking.id;
-        speaking = null;
-        if (next.Finished)
+        if (beat.id == "huida.trayectoria")
         {
-            ship.SetChapterAutosave(false);
-            Show(Screen.End);
+            ship.Visuals.Impact(ship.Flight.Body.position + Vector3.back, Vector3.left, alarm);
+        }
+        if (beat.id == "huida.expulsion") LaunchCapsule();
+        if (beat.id == "huida.separacion")
+        {
+            ship.Flight.DetenerVuelo();
+            ship.Visuals.gameObject.SetActive(false);
+            var sparks = current.interceptors[0].sparks;
+            for (int i = 0; i < 4; i++)
+                Instantiate(sparks, ship.transform.position + new Vector3(i - 1.5f, i % 2 * .7f, -1.4f),
+                    Quaternion.Euler(25 * i, 55 * i, 0), current.transform);
+            connectionRetryAt = Time.unscaledTime + .55f;
+            PlayEffect(alarm);
+        }
+        if (beat.action == ChapterAction.Board && companion) companion.gameObject.SetActive(false);
+        RefreshStage(beat.id);
+        if (beat.lines.Length > 0) radio.Enqueue(beat);
+        if (next.Finished) ship.SetChapterAutosave(false);
+    }
+
+    void ReleaseCapsule()
+    {
+        if (pending?.action == ChapterAction.Eject && crew.CapsuleReleaseReady && !crew.InputBlocked)
+            CompleteBeat();
+    }
+
+    void LaunchCapsule()
+    {
+        capsuleLaunchedAt = Time.time;
+        capsuleVelocity = ship.Flight.Body.linearVelocity + new Vector3(4, -4, 0);
+        current.capsule.SetPositionAndRotation(ship.Flight.Body.position + new Vector3(.8f, -.85f, -1),
+            Quaternion.Euler(0, 0, -35));
+        current.capsule.gameObject.SetActive(true);
+        sound.Depressurize();
+    }
+
+    void ApplyExpeditionState(ChapterLocation location, bool foot)
+    {
+        crew.Passenger = location.id == "regreso" && foot;
+        crew.EscapePod = location.id == "regreso" && !foot;
+        crew.CapsuleReleaseReady = false;
+        ship.Visuals.gameObject.SetActive(location.id != "regreso");
+        if (location.id == "regreso") location.capsule.gameObject.SetActive(true);
+    }
+
+    void TickRadio()
+    {
+        if (current.abduction && current.abduction.gameObject.activeSelf)
+            current.abduction.localPosition += new Vector3(5, 3, 0) * Time.deltaTime;
+        if (current.transports && current.transports.gameObject.activeSelf && pending?.action == ChapterAction.Fly &&
+            !Array.Exists(current.interceptors, enemy => enemy.isActiveAndEnabled))
+        {
+            var fleet = current.transports;
+            fleet.localPosition = Vector3.MoveTowards(fleet.localPosition, new Vector3(97, 22, 3), 12 * Time.deltaTime);
+        }
+        if (current.id == "huida" && capsuleLaunchedAt >= 0 && current.capsule.gameObject.activeSelf)
+        {
+            current.capsule.position += capsuleVelocity * Time.deltaTime;
+            if (Time.time - capsuleLaunchedAt > 4) current.capsule.gameObject.SetActive(false);
+        }
+        if (crew.EscapePod)
+            current.capsule.SetPositionAndRotation(ship.transform.position, ship.transform.rotation);
+
+        if (crew.ScreenMode != CrewSession.InventoryScreen.Closed)
+        {
+            nextLine += Time.deltaTime;
+            view.ClearRadio();
             return;
         }
-        if (returnHome) { Enter(locations[^1]); return; }
-        Show(Screen.Game);
-        RefreshStage(completed);
+        bool advance = UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true;
+        if (speaking == null || Time.time >= nextLine || advance)
+        {
+            bool hadLine = speaking != null;
+            if (speaking == null || ++lineIndex >= speaking.lines.Length)
+            {
+                speaking = radio.Count > 0 ? radio.Dequeue() : null;
+                lineIndex = 0;
+            }
+            if (speaking != null)
+            {
+                sound.Line(speaking, lineIndex);
+                nextLine = Time.time + Mathf.Clamp(1.5f + speaking.lines[lineIndex].Length * .041f, 2.2f, 6.4f);
+            }
+            else
+            {
+                if (hadLine) sound.Line(null, 0);
+                view.ClearRadio();
+                if (Progress.Finished) Show(Screen.End);
+                return;
+            }
+        }
+        view.Radio(speaking, lineIndex);
+    }
+
+    void ResumeClimax()
+    {
+        if (Progress.Has("huida.separacion") && !Progress.Has("regreso.aterrizaje"))
+            radio.Enqueue(new ChapterBeat { lines = new[]
+            {
+                "REGISTRO DE LA CÁPSULA|El Outcast se desintegró durante la reentrada. Bel murió a los mandos.",
+                "SERA · RADIO|Ren, te veo. Busca la explanada junto a la antena."
+            } });
+        else if (Progress.Has("huida.expulsion") && !Progress.Has("huida.separacion"))
+            radio.Enqueue(new ChapterBeat { lines = new[]
+            {
+                "REN · RADIO|La cápsula está fuera. Bel, sigue hablándome.",
+                "BEL|Mantendré el rumbo. Ya puedes volver a casa."
+            } });
     }
 
     void PresentRen()
@@ -490,42 +534,6 @@ public sealed partial class ChapterSession
         current.passenger.localPosition = Vector3.zero;
         current.passenger.localRotation = Quaternion.identity;
         ship.Visuals.gameObject.SetActive(false);
-    }
-
-    void FrameDialogue(float elapsed)
-    {
-        if (speaking.shot && speaking.shot.Frame(backdrop, lineIndex, elapsed)) return;
-        bool pilot = crew.Mode == CrewSession.TravelMode.Pilot;
-        // Con la física detenida, encuadrar la pose visible y no el siguiente paso interpolado.
-        Vector3 focus = pilot ? ship.transform.position : crew.transform.position + Vector3.up;
-        float size = pilot ? 5.1f : 2.9f;
-        if (speaking.action == ChapterAction.Board && companion && companion.isActiveAndEnabled)
-            companion.Embark(ship.Boarding.transform.position, lineIndex == 0 ? elapsed : 10);
-        if (!pilot && speaking.target) focus = Vector3.Lerp(focus, speaking.target.position, .5f);
-        if (speaking.id == "huida.separacion")
-        {
-            float separation = Mathf.Clamp01((lineIndex - 10 + Mathf.Min(1, elapsed * .5f)) / 3);
-            current.capsule.gameObject.SetActive(true);
-            current.capsule.position = focus + new Vector3(2 + separation * 4, -separation * 1.45f, -1);
-            bool last = lineIndex == speaking.lines.Length - 1;
-            ship.Visuals.gameObject.SetActive(!last);
-            if (last)
-            {
-                var debris = current.wreckage;
-                debris.gameObject.SetActive(true);
-                float t = Mathf.Min(elapsed, 6);
-                debris.position = focus + new Vector3(-2.1f * t, -1.1f * t, 0);
-                debris.localScale = new(1 + t * .45f, 1 + t * .75f, 1);
-                debris.localRotation = Quaternion.Euler(0, 0, t * 11);
-            }
-            focus += new Vector3(1.65f, -.85f, 0);
-        }
-        if (speaking.id == "regreso.foto")
-        {
-            focus = speaking.target.position + new Vector3(0,.43f,2.8f);
-            size = 1.88f;
-        }
-        backdrop.Frame(focus, size, elapsed);
     }
 
     static readonly string[] Modes = { "Ventana 1280×720", "Ventana 1600×900", "Pantalla completa" };

@@ -1,17 +1,17 @@
-# Prompt 18 — Nivel 02 — Sin mirar atrás
+# Prompt 18 — Nivel 02 — Ascenso
 
 **Dependencias:** 14–16; nivel anterior completado.
 
 ## Objetivo y tareas
 **Escenario:** Atmósfera y órbita.
 
-Cinemática de despegue desde taller, persecución alienígena y transición a vuelo XY. Enseñar aceleración, giro, boost, escudo, combustible y disparo de forma gradual. Patrullas simples y obstáculos; evitar picos de dificultad tutorial. Venn por radio, corte de comunicación, vista de Tierra y título. Llegada Vesper con reservas suficientes para servicio.
+Despegue pilotado desde el taller seguido de ascenso XY a través de nubes, horizonte y primeras estrellas. Enseña giro, impulso, freno, escudo y disparo durante el vuelo. Patrullas, Venn por radio y aproximación física a Vesper.
 
 Construye escena con plantilla, objetivos, spawns, encuentros, ambientación, transiciones, checkpoint, flags y diálogos del guion. Reutiliza assets y sistemas; registra placeholders y presupuestos de contenido. Prueba desde entrada real y Playground.
 
 ## Criterios de aceptación
-- Ascenso completa con checkpoint seguro y desbloquea Vesper; muerte permite reintento sin repetir introducción larga.
-- Pruebas de muerte/reinicio (si aplica), carga, transición, entrada directa de desarrollo y revisita según mapa.
+- Ascenso conecta físicamente con Vesper; avería permite reintentar desde el checkpoint.
+- Pruebas de fallo, carga, aproximación y entrada de desarrollo.
 - No objetivos huérfanos, referencias rotas ni recursos obligatorios inaccesibles.
 
 ## Entrega

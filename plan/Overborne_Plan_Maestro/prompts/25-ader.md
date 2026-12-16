@@ -11,7 +11,7 @@ Construye escena con plantilla, objetivos, spawns, encuentros, ambientación, tr
 
 ## Criterios de aceptación
 - Trabajadores tienen ruta abierta, acceso ciudadela guardado, nave preparada con alternativa si faltan recursos.
-- Pruebas de muerte/reinicio (si aplica), carga, transición, entrada directa de desarrollo y revisita según mapa.
+- Pruebas de muerte/reinicio, carga, salida hacia la Ciudadela y entrada de desarrollo.
 - No objetivos huérfanos, referencias rotas ni recursos obligatorios inaccesibles.
 
 ## Entrega

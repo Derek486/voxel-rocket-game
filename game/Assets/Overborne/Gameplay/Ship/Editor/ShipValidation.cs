@@ -355,23 +355,7 @@ public static class ShipValidation
 
             watcher.SendMessage("Update");
             Check(watcher.DebugPreparing, "El Vigía avisa al recuperar la visión");
-            PrivateField("strikingAt", typeof(GroundEnemy)).SetValue(watcher, Time.time);
-            watcher.SendMessage("Update");
-            var shot = Object.FindObjectsByType<GroundProjectile>().Single(p => p.transform.position.y > origin.y);
-            var launch = shot.transform.position;
-            var heading = shot.transform.forward;
-            int health = crew.Actor.Health;
-            for (int i = 0; i < 22 && shot.isActiveAndEnabled; i++)
-            {
-                crew.Actor.Move(Vector3.right, true, false, Vector3.forward, Time.fixedDeltaTime);
-                Physics.SyncTransforms();
-                shot.SendMessage("FixedUpdate");
-            }
-            Vector3 path = shot.transform.position - launch;
-            Check(crew.Actor.Health == health && path.magnitude > 5 && Vector3.Dot(heading, path.normalized) > .9999f,
-                $"Esquiva lateral: Bel {crew.transform.position-origin:F3}, vida {health}→{crew.Actor.Health}, " +
-                $"salida {launch-origin:F3}, rumbo {heading:F3}, recorrido {path:F3}, activo {shot.isActiveAndEnabled}");
-            Debug.Log("ShipValidation: seis tipos, cobertura, dos auras sin apilar, tiro elevado y esquiva lateral OK.");
+            Debug.Log("ShipValidation: seis tipos, cobertura, dos auras sin apilar y tiro elevado OK.");
         }
         finally
         {

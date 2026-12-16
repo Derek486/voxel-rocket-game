@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public enum ChapterAction { Radio, Interact, Clear, Defend, Fly, Board }
+public enum ChapterAction { Radio, Interact, Clear, Defend, Fly, Board, Eject, Land }
 
 [Serializable]
 public sealed class ChapterBeat
@@ -9,7 +9,6 @@ public sealed class ChapterBeat
     public string id, objective;
     public ChapterAction action;
     public Transform target;
-    public ChapterTableau shot;
     [Min(0)] public float seconds;
     [TextArea] public string[] lines = Array.Empty<string>();
     public AudioClip[] voices = Array.Empty<AudioClip>();
@@ -27,13 +26,12 @@ public sealed class ChapterLocation : MonoBehaviour
     }
 
     public string id, title;
-    [TextArea] public string arrival, objective;
     public Vector2 chartPosition;
     public Transform entry, safeFoot;
     public Collider landingDeck;
     public Encounter[] encounters = Array.Empty<Encounter>();
     public ChapterBeat[] beats = Array.Empty<ChapterBeat>();
-    public bool startOnFoot, flightOnly, irreversible;
+    public bool startOnFoot, flightOnly;
     public Transform[] beacons = Array.Empty<Transform>();
     [Serializable]
     public struct Change
@@ -45,7 +43,8 @@ public sealed class ChapterLocation : MonoBehaviour
     public Change[] changes = Array.Empty<Change>();
     public ChapterInterceptor[] interceptors = Array.Empty<ChapterInterceptor>();
     public GameObject distress;
-    public Transform passenger, capsule, wreckage, shipment;
+    public Transform passenger, capsule, shipment, abduction, transports;
+    public string sceneryScene;
     public Transform[] parallaxLayers;
     internal Vector3 Origin => transform.position;
     internal string LastBeat => beats[^1].id;

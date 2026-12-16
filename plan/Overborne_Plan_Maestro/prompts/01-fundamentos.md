@@ -3,7 +3,7 @@
 **Dependencias:** 00.
 
 ## Objetivo y tareas
-Consolida bootstrap, ciclo de vida, servicios y registros existentes. Establece estados de juego (menú, terrestre, vuelo, mapa, interfaz, cinemática, pausa, transición) con dueño claro de inputs y cámara. Configura datos tipados para niveles, recursos, enemigos, nave y balance reutilizando ScriptableObjects si ya existen. Define IDs estables, validación de datos y dependencias explícitas; evitar singletons adicionales y acoplamiento por nombre de escena. Añade diagnósticos de configuración y hooks de prueba.
+Consolida bootstrap, servicios y registros. Establece estados de menú, terrestre, vuelo, mapa consultivo, interfaz, pausa y conexión asíncrona, con dueño claro de inputs y cámara. La radio funciona durante el juego. Reutiliza datos tipados, IDs estables y diagnósticos existentes.
 
 ## Criterios de aceptación
 - Entrada y salida de cada estado sin controles simultáneos ni fugas de suscripciones.

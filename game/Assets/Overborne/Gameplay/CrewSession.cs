@@ -60,6 +60,9 @@ public sealed class CrewSession : MonoBehaviour
     public InventoryScreen ScreenMode { get; private set; }
     public bool DebugInputBlocked { get; set; }
     internal bool ChapterInputBlocked { get; private set; }
+    internal bool EscapePod { get; set; }
+    internal bool CapsuleReleaseReady { get; set; }
+    internal event System.Action CapsuleReleased;
     internal bool InputBlocked => DebugInputBlocked || ChapterInputBlocked;
     internal string InteractionPrompt => focused != null && ScreenMode == InventoryScreen.Closed &&
         Mode != TravelMode.Pilot && actor.Alive ? focused.Prompt(this) : null;
@@ -193,12 +196,17 @@ public sealed class CrewSession : MonoBehaviour
             else inventoryView.ReadInput();
             return;
         }
-        if (!Passenger && healAction.WasPressedThisFrame()) QuickHeal();
+        if (!Passenger && !EscapePod && healAction.WasPressedThisFrame()) QuickHeal();
         if (Mode == TravelMode.Pilot)
         {
             var flight = boarded.Ship;
+            if (CapsuleReleaseReady && interactAction.WasPressedThisFrame())
+            {
+                CapsuleReleased?.Invoke();
+                return;
+            }
             bool repair = repairAction.WasPressedThisFrame();
-            if (refuelAction.WasPressedThisFrame() || repair)
+            if (!EscapePod && (refuelAction.WasPressedThisFrame() || repair))
             {
                 boarded.Systems.TryUseSupply(this, repair, out string message);
                 Notify(message);
@@ -209,7 +217,7 @@ public sealed class CrewSession : MonoBehaviour
                 if (boarded.Parked) Disembark();
                 else if (!flight.TryDock()) Notify("Acércate al atraque y reduce la velocidad.");
             }
-            else shipFireRequested = key?.gKey.isPressed == true || attackAction.IsPressed();
+            else shipFireRequested = !EscapePod && (key?.gKey.isPressed == true || attackAction.IsPressed());
             return;
         }
         if (actor.Healing) { KeepFeetOnGround(); return; }
@@ -254,7 +262,7 @@ public sealed class CrewSession : MonoBehaviour
 
     internal bool QuickHeal()
     {
-        if (Passenger || InputBlocked || !actor.Alive || actor.Healing || ScreenMode != InventoryScreen.Closed) return false;
+        if (Passenger || EscapePod || InputBlocked || !actor.Alive || actor.Healing || ScreenMode != InventoryScreen.Closed) return false;
         if (actor.Health >= actor.MaxHealth) { Notify("Vida al máximo."); return false; }
         var stack = Inventory.Stacks.FirstOrDefault(entry => entry.Item.healingPerUnit > 0);
         if (stack == null) { Notify("Sin botiquines en la mochila."); return false; }
@@ -329,11 +337,11 @@ public sealed class CrewSession : MonoBehaviour
         }
         boarded.AnimateExit();
         ReturnToFoot(position, Quaternion.identity);
-        Notify("A pie · nave disponible para abordar");
+        if (!Passenger) Notify("A pie · nave disponible para abordar");
         return true;
     }
 
-    public bool CanAccess(CargoHatch hatch) => CanExplore && hatch != null && hatch.isActiveAndEnabled &&
+    public bool CanAccess(CargoHatch hatch) => !Passenger && CanExplore && hatch != null && hatch.isActiveAndEnabled &&
         hatch.Systems.Hatch == hatch && hatch.Systems.Boarding.Parked && WithinReach(hatch);
 
     public void OpenPersonal()
@@ -520,13 +528,13 @@ public sealed class CrewSession : MonoBehaviour
 
     void LateUpdate()
     {
-        hud?.Update(!Passenger && !InputBlocked && ScreenMode == InventoryScreen.Closed, chapterNotice, recoveryAvailable);
+        hud?.Update(!InputBlocked && ScreenMode == InventoryScreen.Closed, chapterNotice, recoveryAvailable);
         if (Mode == TravelMode.Pilot)
         {
             SetCrosshairVisible(false);
             if (shipWeapon != null)
             {
-                bool canAim = actor.Alive && !actor.Healing && !InputBlocked &&
+                bool canAim = !EscapePod && actor.Alive && !actor.Healing && !InputBlocked &&
                     ScreenMode == InventoryScreen.Closed && ReadAimCursor(Mouse.current);
                 shipWeapon.Aim(canAim ? aimCamera.ScreenPointToRay(reticlePosition) : null, Time.deltaTime);
                 if (canAim && shipFireRequested) shipWeapon.TryFire(out _);

@@ -35,6 +35,7 @@ internal sealed partial class ChapterBuilder
     void ReturnBridges(ChapterLocation zone, string key)
     {
         var route = Group(zone.transform, "Pasarelas de retorno", Vector3.zero);
+        Material guide = zone.id == "tierra" ? EarthLamp : zone.id == "ciudadela" ? violet : cyan;
         var floors = zone.GetComponentsInChildren<BoxCollider>().Where(c => c.name is "Terraza de roca" or "Chapa de cubierta")
             .Select(c => c.bounds).OrderBy(b => b.min.x).ToArray();
         for (int i = 1; i < floors.Length; i++)
@@ -48,7 +49,7 @@ internal sealed partial class ChapterBuilder
             float width = (b-a).magnitude;
             Cube(ramp,"Plancha",new(0,-.08f,0),new(width,.16f,5),trim,true);
             for (int side = -1; side <= 1; side += 2)
-                Cube(ramp,"Guía",new(0,.02f,side*2.4f),new(width,.04f,.12f),cyan);
+                Cube(ramp,"Guía",new(0,.02f,side*2.4f),new(width,.04f,.12f),guide);
         }
         Change(zone,route.gameObject,key,true);
     }
@@ -64,9 +65,11 @@ internal sealed partial class ChapterBuilder
     void Cover(Transform t, float x, float y, float z)
     {
         var shield = Group(t, "Resguardo industrial", new(x,y,z));
-        Cube(shield,"Chapa de protección",new(0,.83f,0),new(.72f,1.66f,1.9f),steel,true);
+        string id = t.GetComponentInParent<ChapterLocation>()?.id;
+        Material body = id is "ader" or "ciudadela" ? basalt : steel;
+        Cube(shield,"Chapa de protección",new(0,.83f,0),new(.72f,1.66f,1.9f),body,true);
         Cube(shield,"Borde",new(0,1.61f,0),new(.84f,.14f,1.96f),trim);
-        Cube(shield,"Franja",new(0,1.3f,-.96f),new(.68f,.11f,.04f),amber);
+        Cube(shield,"Franja",new(0,1.3f,-.96f),new(.68f,.11f,.04f),id is "ader" or "ciudadela" ? violet : amber);
     }
 
     // Bloques de reparto provisionales. No alteran el rig de la piloto ni tienen IA de escolta.
@@ -75,21 +78,24 @@ internal sealed partial class ChapterBuilder
         var actor = Group(t, name, p);
         actor.localScale = Vector3.one * height;
         actor.localRotation = Quaternion.Euler(0, 164, 0);
+        bool ren = name == "Ren";
+        string id = t.GetComponentInParent<ChapterLocation>()?.id;
+        Material receiver = id is "tierra" or "regreso" ? EarthLamp : cyan;
         Cube(actor, "Chaqueta", new(0,.92f,0), new(.49f,.66f,.31f), jacket);
         Cube(actor, "Cinturón", new(0,.68f,0), new(.52f,.10f,.34f), steel);
-        Cube(actor, "Cuello", new(0,1.25f,0), new(.49f,.11f,.37f), name == "Ren" ? cyan : ivory);
+        Cube(actor, "Cuello", new(0,1.25f,0), new(.49f,.11f,.37f), ren ? receiver : ivory);
         Cube(actor, "Rostro", new(0,1.5f,0), new(.43f,.41f,.39f), ivory);
         Cube(actor, "Cabello", new(0,1.72f,-.04f), new(.49f,.17f,.47f), steel);
         Cube(actor, "Flequillo", new(.12f,1.62f,.17f), new(.21f,.11f,.13f), steel);
         Cube(actor, "Nuca", new(0,1.52f,-.2f), new(.47f,.31f,.09f), steel);
         Cube(actor, "Cremallera", new(0,.97f,.16f), new(.035f,.47f,.02f), trim);
-        Cube(actor, "Identificación", new(-.13f,1.1f,.16f), new(.135f,.07f,.03f), name == "Ren" ? cyan : amber);
-        if (name == "Ren")
+        Cube(actor, "Identificación", new(-.13f,1.1f,.16f), new(.135f,.07f,.03f), ren ? receiver : rust);
+        if (ren)
         {
             Cube(actor, "Auricular", new(-.23f,1.48f,0), new(.09f,.22f,.21f), trim);
-            Cube(actor, "Receptor", new(-.275f,1.5f,0), new(.035f,.11f,.13f), cyan);
+            Cube(actor, "Receptor", new(-.275f,1.5f,0), new(.035f,.11f,.13f), receiver);
             Cube(actor, "Bolsa de técnico", new(.1f,.8f,-.2f), new(.31f,.26f,.17f), steel);
-            Cube(actor, "Banda reflectante", new(.1f,.83f,-.29f), new(.28f,.055f,.025f), amber);
+            Cube(actor, "Banda reflectante", new(.1f,.83f,-.29f), new(.28f,.055f,.025f), EarthLamp);
         }
         else if (name == "Sera")
         {
@@ -117,7 +123,7 @@ internal sealed partial class ChapterBuilder
         var pod = Group(t, "Cápsula de emergencia · 1 plaza", p);
         Cube(pod, "Escudo térmico", new(0,-.5f,0), new(1.56f,.23f,1.35f), steel);
         Cube(pod, "Cabina", Vector3.zero, new(1.26f,1,1.13f), ivory);
-        Cube(pod, "Escotilla", new(0,.13f,-.61f), new(.79f,.45f,.14f), cyan);
+        Cube(pod, "Escotilla", new(0,.13f,-.61f), new(.79f,.45f,.14f), trim);
         Cube(pod, "Franja", new(0,-.29f,-.58f), new(1.26f,.16f,.1f), rust);
         Cube(pod, "Cúpula", new(0,.59f,0), new(.85f,.22f,.79f), trim);
         return pod;
@@ -125,13 +131,23 @@ internal sealed partial class ChapterBuilder
 
     ChapterBeat Flight(ChapterLocation zone, string key, Vector3 destination, string objective, params string[] lines)
     {
-        var goal = Group(zone.transform, "Corredor de salida", destination);
-        for (int i = 0; i < 16; i++)
+        var goal = Group(zone.transform, "Balizas físicas del corredor", destination);
+        bool penitente = zone.id is "nox" or "ader" or "ciudadela";
+        bool terrestres = zone.id is "tierra" or "regreso";
+        Material housing = penitente ? basalt : terrestres ? rust : steel;
+        Material lens = penitente ? violet : terrestres ? EarthLamp :
+            Paint("Órbita - blanco de trabajo", new(.58f,.64f,.62f), .34f);
+        Color tint = penitente ? new(.66f,.31f,.88f) : terrestres ? new(1,.72f,.39f) : new(.76f,.86f,.83f);
+        for (int side = -1; side <= 1; side += 2)
         {
-            float angle = i * Mathf.PI / 8;
-            var piece = Cube(goal, "Guía de salida", new(Mathf.Cos(angle)*4, Mathf.Sin(angle)*4, 2.8f),
-                new(.25f,1.18f,.3f), i % 4 == 0 ? amber : cyan);
-            piece.transform.localRotation = Quaternion.Euler(0,0,i * 22.5f);
+            var post = Group(goal, "Poste de alineación", new(3.15f * side, -.47f, 2.45f));
+            post.localRotation = Quaternion.Euler(0, 0, side * (penitente ? -12 : 5));
+            Cube(post, "Cuerpo de la baliza", Vector3.zero, new(.46f,2.54f,.62f), housing);
+            Cube(post, "Aleta exterior", new(side*.38f,-.46f,0), new(.38f,1.03f,.70f), housing);
+            Cube(post, "Reflector orientado al paso", new(-side*.17f,.48f,-.34f), new(.16f,.91f,.12f), lens);
+            Cube(post, "Luz de extremo", new(0,1.25f,-.24f), new(.43f,.15f,.22f), lens);
+            LightAt(post, new(-side*.32f,.41f,-.56f), tint, terrestres ? 2.3f : 3.4f, 3.2f);
+            Cube(goal,"Referencia de alineación al fondo",new(side*2.48f,-.17f,6.3f),new(.25f,.87f,.26f),lens);
         }
         var beat = Beat(zone, key, ChapterAction.Fly, objective, lines);
         beat.target = goal;

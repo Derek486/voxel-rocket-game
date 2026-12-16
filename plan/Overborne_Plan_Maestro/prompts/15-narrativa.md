@@ -1,13 +1,13 @@
-# Prompt 15 — Diálogos, guion y cinemáticas integradas
+# Prompt 15 — Narrativa durante el juego
 
 **Dependencias:** 02–03,14.
 
 ## Objetivo y tareas
-Implementa canal narrativo data-driven reutilizando Timeline/diálogo existentes: speaker, texto, subtítulos, voz opcional, señales, pausa/skip y eventos de progreso. Usa guion de contexto como canon, redacta variaciones cortas de interacción y transiciones necesarias manteniendo líneas clave. Separar flags narrativos de presentación. Skip aplica estado final exactamente una vez; no dejar entradas/cámara bloqueadas. Preparar recuerdos, radio, registros y epílogo. Cinemáticas en modelos reales; no gameplay de interior de nave. Sembrar cápsula unipersonal y relación de hermanos en nivel 01.
+Cuenta la historia con diálogo breve, radio, animación en escena e interacciones. Mantén cámara y controles de juego activos. Registra cada acción una vez, aparte de su subtítulo. Plantea la cápsula desde Tierra; la captura, el rescate y la expulsión ocurren en los escenarios jugables.
 
 ## Criterios de aceptación
-- Diálogo y cinemática completados o saltados generan mismo progreso.
-- Subtítulos legibles y control restaurado; recarga no repite recompensa.
+- Leer o adelantar los subtítulos deja el mismo progreso.
+- Subtítulos legibles mientras se mueve al personaje o la nave; recarga no repite recompensa.
 - Revisión de continuidad, motivación, tono y mensaje social sin discursos forzados.
 
 ## Entrega

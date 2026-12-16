@@ -1,6 +1,6 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 [DefaultExecutionOrder(-5)]
 public sealed partial class ChapterSession : MonoBehaviour
 {
-    internal enum Screen { Game, Title, Intro, Pause, Chart, Travel, Settings, Credits, Replace, Quit, Leave, Dialogue, Donate, End }
+    internal enum Screen { Game, Title, Pause, Chart, Connection, Settings, Credits, Replace, Quit, Leave, Donate, End }
 
     [SerializeField] CrewSession crew;
     [SerializeField] ShipSystems ship;
@@ -21,17 +21,19 @@ public sealed partial class ChapterSession : MonoBehaviour
     [SerializeField, Min(0)] float landingApproach = 5;
     ChapterView view;
     InventoryInput menuInput;
-    ChapterLocation current, selected;
+    ChapterLocation current, destination;
     Screen screen, parent;
-    float enteredAt, messageUntil;
+    float enteredAt, messageUntil, connectionRetryAt;
     string message;
     int unlockFrame, choice, bindFrame;
     bool quietMotion, bindingHeal;
     bool returningToTitle, docking;
+    Bounds flightArea;
+    Scene scenery;
     ChapterProgress Progress => ship.Chapter;
-    internal IReadOnlyList<ChapterLocation> Locations => locations;
-    internal IReadOnlyList<ChapterRoute> Routes => routes;
+    public IReadOnlyList<ChapterLocation> Locations => locations;
     internal ChapterLocation Current => current;
+    internal ChapterLocation NextLocation => NextOf(current);
     AudioSource effects;
     ChapterSound sound;
     [SerializeField] AudioClip interfaceSound, alarm;
@@ -53,7 +55,7 @@ public sealed partial class ChapterSession : MonoBehaviour
     void Awake()
     {
         ValidateGraph();
-        ship.BindChapter(ValidProgress, TestSavePath);
+        ship.BindChapter(ValidProgress, TestSavePath, MigrateProgress);
     }
 
     void Start()
@@ -67,6 +69,7 @@ public sealed partial class ChapterSession : MonoBehaviour
         crew.BeaconReached += OnBeacon;
         crew.ModeChanged += OnMode;
         crew.Retried += Retry;
+        crew.CapsuleReleased += ReleaseCapsule;
         RestoreDisplay();
         Show(Screen.Title, ship.InspectCampaignSave());
 #if UNITY_EDITOR
@@ -85,27 +88,22 @@ public sealed partial class ChapterSession : MonoBehaviour
     void Update()
     {
         if (returningToTitle) return;
-        sound.Tick(current?.id, speaking?.id == "huida.separacion" && lineIndex >= 7,
-            screen is Screen.Pause or Screen.Dialogue or Screen.Settings);
+        sound.Tick(current?.id, current?.id == "huida" && Progress?.Has("huida.expulsion") == true,
+            screen is Screen.Pause or Screen.Chart or Screen.Settings);
         if (screen == Screen.Game)
         {
             UpdateGame();
             return;
         }
 
-        float elapsed = Time.unscaledTime - enteredAt;
-        if (screen is Screen.Title or Screen.Intro or Screen.End || current == null)
-            backdrop.Tick(screen, elapsed, quietMotion);
-        if (screen == Screen.Intro)
+        if (screen is Screen.Title or Screen.End || current == null)
+            backdrop.Tick(screen, Time.unscaledTime - enteredAt, quietMotion);
+        if (screen == Screen.Connection) return;
+        if (screen == Screen.Chart && Keyboard.current?.mKey.wasPressedThisFrame == true)
         {
-            view.Cinematic(screen, elapsed);
-            if (elapsed >= 17)
-            {
-                Enter(current);
-                return;
-            }
+            Back();
+            return;
         }
-        if (screen == Screen.Dialogue) FrameDialogue(elapsed);
 
         if (bindingHeal)
         {
@@ -133,7 +131,9 @@ public sealed partial class ChapterSession : MonoBehaviour
         var keys = Keyboard.current;
         bool exploreInput = crew.ScreenMode == CrewSession.InventoryScreen.Closed;
         if (exploreInput && keys?.escapeKey.wasPressedThisFrame == true) { Show(Screen.Pause); return; }
-        if (exploreInput && !crew.Passenger && keys?.mKey.wasPressedThisFrame == true) { OpenChart(Screen.Game); return; }
+        if (exploreInput && keys?.mKey.wasPressedThisFrame == true) { OpenChart(Screen.Game); return; }
+        TickRadio();
+        if (screen != Screen.Game) return;
         if (!exploreInput) return;
 
         bool pilot = crew.Mode == CrewSession.TravelMode.Pilot;
@@ -142,7 +142,8 @@ public sealed partial class ChapterSession : MonoBehaviour
             if (docking && ship.Boarding.Parked) PlayEffect(interfaceSound);
             docking = ship.Flight.Docking;
             var position = ship.Flight.Body.position;
-            if (Mathf.Abs(position.x - current.entry.position.x) > flightRange || position.y < -14 || position.y > 58)
+            position.z = flightArea.center.z;
+            if (!flightArea.Contains(position))
             {
                 ship.Flight.Reiniciar();
                 Report("La baliza de retorno te ha recuperado.");
@@ -163,6 +164,7 @@ public sealed partial class ChapterSession : MonoBehaviour
         }
         TickObjective(pilot);
         if (screen != Screen.Game) return;
+        if (TryAdvance(pilot)) return;
         crew.SetChapterNotice(Time.unscaledTime < messageUntil ? message : Objective(),
             pilot && !ship.Flight.Docking && NeedsRecovery);
     }
@@ -175,19 +177,11 @@ public sealed partial class ChapterSession : MonoBehaviour
         Report("Remolque de emergencia · reserva de maniobra y parche de casco.");
     }
 
-    bool NeedsRecovery
-    {
-        get
-        {
-            if (ship.Flight.CombustibleActual < emergencyThreshold || ship.Integrity <= 0) return true;
-            foreach (var route in routes)
-                if ((route.From == current || route.To == current) && CanPlot(route.From == current ? route.To : route.From)
-                    && ship.Flight.CombustibleActual < route.Fuel) return true;
-            return false;
-        }
-    }
+    bool NeedsRecovery => ship.Flight.CombustibleActual < emergencyThreshold || ship.Integrity <= 0;
 
-    void Begin()
+    void Begin() => StartCoroutine(EnterLoaded(locations[0], BeginCheckpoint));
+
+    string BeginCheckpoint()
     {
         var previous = Progress;
         var first = locations[0];
@@ -198,20 +192,115 @@ public sealed partial class ChapterSession : MonoBehaviour
         {
             ship.SetChapter(previous);
             ship.SetChapterStartingHull(integrity);
-            Show(Screen.Title, error);
-            return;
+            return error;
         }
-        Enter(first);
+        return null;
     }
 
     void Continue()
     {
         if (!ship.Load(out string error)) { Show(Screen.Title, error); return; }
         if (Progress.Finished) { Show(Screen.End); return; }
-        Enter(Array.Find(locations, location => location.id == Progress.Location), firstVisit: false);
+        ResumeClimax();
+        var savedLocation = Array.Find(locations, location => location.id == Progress.Location);
+        var next = NextOf(savedLocation);
+        // El hito de salida puede haberse guardado justo antes de cerrar el juego.
+        if (next != null && ReadyToLeave(savedLocation) && ship.Integrity > 0)
+            StartConnection(savedLocation, next, resume: true);
+        else StartCoroutine(EnterLoaded(savedLocation));
     }
 
-    void Enter(ChapterLocation location, bool firstVisit = true)
+    internal IEnumerator EnterLoaded(ChapterLocation location) =>
+        EnterLoaded(location, null);
+
+    IEnumerator EnterLoaded(ChapterLocation location, Func<string> checkpoint, FlightArrival? motion = null)
+    {
+        destination = location;
+        Show(Screen.Connection);
+
+        Scene loaded = default;
+        string error = null;
+        yield return LoadScenery(location, (scene, failure) => { loaded = scene; error = failure; });
+        if (error == null && checkpoint != null) error = checkpoint();
+        if (error != null)
+        {
+            if (loaded != scenery) yield return UnloadScenery(loaded, location);
+            if (current == null) Show(Screen.Title, error);
+            else
+            {
+                Show(Screen.Game);
+                connectionRetryAt = Time.unscaledTime + 5;
+                Report(error);
+            }
+            yield break;
+        }
+
+        var previousScenery = scenery;
+        var previousLocation = current;
+        scenery = loaded;
+        Enter(location, motion);
+        // Follow restaura las posiciones originales del paralaje anterior; sus objetos
+        // deben seguir vivos hasta después del cambio de cámara.
+        if (previousScenery != scenery) yield return UnloadScenery(previousScenery, previousLocation);
+    }
+
+    IEnumerator LoadScenery(ChapterLocation location, Action<Scene, string> complete)
+    {
+        string path = location.sceneryScene;
+        if (string.IsNullOrEmpty(path))
+        {
+            complete(default, null); // VesperSlice: conserva las capas en la raíz local.
+            yield break;
+        }
+
+        var loaded = SceneManager.GetSceneByPath(path);
+        if (loaded == gameObject.scene)
+        {
+            complete(default, $"La escena principal no puede ser el entorno de {location.title}.");
+            yield break;
+        }
+        if (!loaded.IsValid() || !loaded.isLoaded)
+        {
+            AsyncOperation operation = null;
+            string failure = null;
+            try { operation = SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive); }
+            catch (Exception error) { failure = error.Message; }
+            if (operation == null)
+            {
+                complete(default, $"No se pudo cargar el entorno de {location.title}. {failure}".TrimEnd());
+                yield break;
+            }
+            yield return operation;
+            loaded = SceneManager.GetSceneByPath(path);
+        }
+
+        if (!loaded.IsValid() || !loaded.isLoaded)
+        {
+            complete(default, $"No se pudo cargar el entorno de {location.title}.");
+            yield break;
+        }
+        var sky = Array.Find(loaded.GetRootGameObjects(), root => root.name == "Capas de paralaje");
+        if (!sky || sky.transform.childCount == 0)
+        {
+            complete(loaded, $"El entorno de {location.title} no contiene capas de paralaje.");
+            yield break;
+        }
+        var layers = new Transform[sky.transform.childCount];
+        for (int i = 0; i < layers.Length; i++) layers[i] = sky.transform.GetChild(i);
+        location.parallaxLayers = layers;
+        complete(loaded, null);
+    }
+
+    static IEnumerator UnloadScenery(Scene scene, ChapterLocation location)
+    {
+        if (!scene.IsValid() || !scene.isLoaded) yield break;
+        var operation = SceneManager.UnloadSceneAsync(scene);
+        if (operation == null) yield break;
+        yield return operation;
+        if (location) location.parallaxLayers = Array.Empty<Transform>();
+    }
+
+    void Enter(ChapterLocation location, FlightArrival? motion = null)
     {
         foreach (var bolt in FindObjectsByType<GroundProjectile>()) bolt.Expire();
         if (current != null) LeaveLocation();
@@ -221,14 +310,16 @@ public sealed partial class ChapterSession : MonoBehaviour
         current.gameObject.SetActive(true);
         foreach (var deposit in current.GetComponentsInChildren<ChapterDeposit>(true)) deposit.Restore();
         entering = true;
-        Physics.SyncTransforms();
         bool foot = Progress.OnFoot;
-        crew.Passenger = location.id == "regreso";
+        ApplyExpeditionState(location, foot);
         crew.FlightOnly = location.flightOnly;
+        Physics.SyncTransforms();
         ship.Flight.SetDockingDeck(location.landingDeck, landingApproach);
         var start = foot && !crew.Passenger ? location.landingDeck.bounds.center + new Vector3(-.25f,
             location.landingDeck.bounds.extents.y + .88f, 2.35f) : location.entry.position;
+        SetFlightArea(location);
         ship.Flight.ArriveAt(start, location.entry.rotation);
+        if (!foot && motion is FlightArrival arrival) arrival.Apply(ship.Flight.Body, start);
         crew.ArriveAt(location.safeFoot, ship.Boarding);
         if (foot)
         {
@@ -239,11 +330,24 @@ public sealed partial class ChapterSession : MonoBehaviour
             if (crew.Passenger) PresentRen();
         }
         entering = false;
+        connectionRetryAt = 0;
         ship.SetChapterAutosave(true);
         backdrop.Follow(current);
         Show(Screen.Game);
         RefreshStage();
-        if (firstVisit && pending?.action != ChapterAction.Radio) Report(current.arrival, 4);
+    }
+
+    void SetFlightArea(ChapterLocation location)
+    {
+        var entry = location.entry.position;
+        flightArea = new Bounds(new Vector3(entry.x, 22, entry.z), new Vector3(2 * flightRange, 72, 2));
+        var margin = new Vector3(12, 8, 0);
+        foreach (var beat in location.beats)
+            if (beat.action == ChapterAction.Fly && beat.target)
+            {
+                flightArea.Encapsulate(beat.target.position - margin);
+                flightArea.Encapsulate(beat.target.position + margin);
+            }
     }
 
     void EncounterChanged()
@@ -260,31 +364,12 @@ public sealed partial class ChapterSession : MonoBehaviour
     internal bool Cleared(string id) => Progress?.Cleared.Contains(id) == true;
     internal bool HasSignal(ChapterLocation location) => Progress?.Has(location.LastBeat) == true;
     internal bool Visited(ChapterLocation location) => Progress?.Visited.Contains(location.id) == true;
-    internal bool Visible(ChapterLocation location)
+    ChapterLocation NextOf(ChapterLocation location)
     {
-        int i = Array.IndexOf(locations, location);
-        return i == 0 || i > 0 && HasSignal(locations[i - 1]);
-    }
-    internal bool CanPlot(ChapterLocation location) => !current.irreversible && location != current && Visible(location)
-        && location.id != "regreso" && (!location.irreversible || HasSignal(current));
-    internal bool HasRoute(ChapterLocation location) => CanPlot(location) && routes.Any(route => route.Connects(current, location));
-
-    internal string ChartBriefing(ChapterLocation destination)
-    {
-        if (destination == current)
-        {
-            if (pending != null) return Objective().Replace('\n', ' ');
-            return crew.CanExplore ? "Registro completo · embarca para viajar." : "Registro completo · selecciona otra ubicación.";
-        }
-        if (current.irreversible) return "La retirada ya no es posible.";
-        if (!HasRoute(destination)) return "Sin enlace directo · sigue las rutas cian desde tu posición.";
-        var link = Array.Find(routes, route => route.Connects(current, destination));
-        float fuel = ship.Flight.CombustibleActual;
-        string hint = crew.CanExplore ? "Embarca para viajar." :
-            ship.Integrity <= 0 || fuel < link.Fuel ? "Cierra la carta y solicita remolque con J." :
-            ship.Flight.Docking ? "Espera a que termine el atraque." :
-            destination.irreversible ? "Salida sin retorno." : "Enter para revisar el salto.";
-        return $"Salto: {link.Fuel:0.#}   /   Tanque: {fuel:0.#}     ·     {hint}";
+        int index = Array.IndexOf(locations, location);
+        if (index < 0 || index + 1 >= locations.Length) return null;
+        var next = locations[index + 1];
+        return Array.Exists(routes, route => route.Connects(location, next)) ? next : null;
     }
 
     internal void Extract(string id)
@@ -308,52 +393,73 @@ public sealed partial class ChapterSession : MonoBehaviour
 
     void OpenChart(Screen source)
     {
-        if (crew.Passenger) return;
         parent = source;
-        selected = current;
         Show(Screen.Chart);
     }
 
-    void Travel()
+    bool ReadyToLeave(ChapterLocation from) => !Progress.OnFoot
+        && (from.beats[^1].action == ChapterAction.Fly || locations.Length == 2)
+        && HasSignal(from) && from.Pending(Progress) == null;
+
+    bool TryAdvance(bool pilot)
     {
-        var route = Array.Find(routes, link => link.Connects(current, selected));
-        if (route.From == null || !CanPlot(selected) || crew.Mode != CrewSession.TravelMode.Pilot ||
-            !crew.Actor.Alive || ship.Integrity <= 0 || ship.Flight.Docking) return;
-        float fuel = ship.Flight.CombustibleActual - route.Fuel;
-        if (fuel < 0) return;
+        if (!pilot || pending != null || ship.Flight.Docking || Time.unscaledTime < connectionRetryAt) return false;
+        var next = NextLocation;
+        if (next == null || !ReadyToLeave(current)) return false;
+        StartConnection(current, next);
+        return true;
+    }
+
+    void StartConnection(ChapterLocation from, ChapterLocation to, bool resume = false)
+    {
+        var exit = from.beats[^1];
+        FlightArrival? motion = !resume && to.id != "regreso" && exit.action == ChapterAction.Fly
+            ? new FlightArrival(ship.Flight.Body, exit.target.position)
+            : null;
+        StartCoroutine(EnterLoaded(to, () => ConnectionCheckpoint(to), motion));
+    }
+
+    string ConnectionCheckpoint(ChapterLocation to)
+    {
         var next = Progress.Copy();
-        bool firstVisit = !Visited(selected);
-        MoveTo(next, selected);
-        if (!Commit(next, fuel, out string error))
+        MoveTo(next, to);
+        return Commit(next, ship.Flight.CombustibleActual, out string error) ? null : error;
+    }
+
+    readonly struct FlightArrival
+    {
+        readonly Vector2 offset, speed;
+        readonly float angularSpeed;
+        readonly Quaternion rotation;
+
+        internal FlightArrival(Rigidbody body, Vector3 exit)
         {
-            Show(Screen.Travel, error);
-            return;
+            offset = Vector2.ClampMagnitude(body.position - exit, 2);
+            speed = body.linearVelocity;
+            angularSpeed = body.angularVelocity.z;
+            rotation = body.rotation;
         }
-        if (firstVisit && selected.id == "orbita")
+
+        internal void Apply(Rigidbody body, Vector3 entry)
         {
-            LeaveLocation();
-            current = selected;
-            Show(Screen.Intro);
+            // Conservar el plano y no trasladar la nave por debajo de la cubierta de llegada.
+            entry += new Vector3(offset.x, Mathf.Max(-.75f, offset.y), 0);
+            body.transform.SetPositionAndRotation(entry, rotation);
+            body.position = entry;
+            body.rotation = rotation;
+            body.linearVelocity = speed;
+            body.angularVelocity = Vector3.forward * angularSpeed;
         }
-        else Enter(selected, firstVisit);
     }
 
     void Show(Screen next, string error = null)
     {
-        if (screen == Screen.Dialogue) sound.Line(null, 0);
-        if (screen == Screen.Intro) sound.StopLaunch();
-        if (next == Screen.Intro) sound.Launch(ship.GetComponent<AudioSource>().clip);
-        if (next == Screen.Dialogue)
-        {
-            sound.Line(speaking, 0);
-            if (speaking.id is "huida.separacion" or "nox.permiso" or "tierra.captura") PlayEffect(alarm);
-            FrameDialogue(0);
-        }
-        if (next is Screen.Travel or Screen.Chart or Screen.Pause or Screen.Settings) PlayEffect(interfaceSound);
-        if (next is Screen.Intro or Screen.End or Screen.Title) backdrop.Stage(next, ship.Levels);
+        if (next is Screen.Chart or Screen.Pause or Screen.Settings) PlayEffect(interfaceSound);
+        if (next is Screen.End or Screen.Title) backdrop.Stage(next, ship.Levels);
         if (next != Screen.Game) crew.BlockChapterInput(true);
         else unlockFrame = Time.frameCount + 1;
-        menuInput.SetActive(next != Screen.Game);
+        menuInput.SetActive(next is not (Screen.Game or Screen.Connection));
+        view.SetRadioVisible(next == Screen.Game);
         Time.timeScale = next == Screen.Game ? 1 : 0;
         if (next != screen) enteredAt = Time.unscaledTime;
         screen = next;
@@ -366,15 +472,15 @@ public sealed partial class ChapterSession : MonoBehaviour
         switch (screen)
         {
             case Screen.Game: view.Clear(); break;
-            case Screen.Chart: view.Chart(this, selected); break;
-            case Screen.Dialogue: view.Dialogue(current.title, speaking, lineIndex); break;
+            case Screen.Chart: view.Chart(this); break;
+            case Screen.Connection: view.Connection(destination.title); break;
             case Screen.Donate: view.Popup("Transporte sin combustible", "Ceder 8 de combustible. Tu reserva de vuelo queda protegida.", choice, error, !CanDonate); break;
             case Screen.Title:
                 view.Menu("OVERBORNE", "REGISTRO DE BEL   /   TIERRA OCUPADA", choice, error, !ship.HasSave,
                     "Continuar", "Nueva partida", "Configuración", "Créditos", "Salir");
                 break;
             case Screen.Pause:
-                view.Menu("PAUSA", current.title, choice, error, false, "Reanudar", crew.Passenger ? "Objetivo" : "Mapa", "Configuración", "Volver al menú principal");
+                view.Menu("PAUSA", current.title, choice, error, false, "Reanudar", "Mapa", "Configuración", "Volver al menú principal");
                 break;
             case Screen.Settings:
                 view.Menu("CONFIGURACIÓN", bindingHeal ? "PULSA UNA TECLA PARA CURAR · ESC CANCELA" : "A / D   AJUSTAR VOLUMEN",
@@ -389,64 +495,30 @@ public sealed partial class ChapterSession : MonoBehaviour
             case Screen.Replace: view.Popup("¿Reemplazar la partida?", "El nuevo registro comenzará en el taller.", choice, error, false); break;
             case Screen.Quit: view.Popup("¿Salir de Overborne?", "", choice, error, false); break;
             case Screen.Leave: view.Popup("¿Volver al menú?", "Se guardará el estado actual.", choice, error, false); break;
-            case Screen.Travel:
-                var route = Array.Find(routes, link => link.Connects(current, selected));
-                bool aboard = crew.Mode == CrewSession.TravelMode.Pilot && crew.Actor.Alive && ship.Integrity > 0;
-                bool docking = ship.Flight.Docking;
-                bool enough = ship.Flight.CombustibleActual >= route.Fuel;
-                view.Popup(selected.title, $"Consumo: {route.Fuel:0.#}   /   Tanque: {ship.Flight.CombustibleActual:0.#}" +
-                    (selected.irreversible ? "\nHuida sin retorno. ¿Listos para partir?" : selected.id == "ciudadela" ?
-                        "\nAder es el último taller. Tras la Ciudadela, confirmar la huida cerrará las rutas de regreso." : "") +
-                    (!aboard ? "\nNecesitas estar a los mandos de una nave operativa." : docking ? "\nEspera a que termine el atraque." :
-                    !enough ? "\nCombustible insuficiente." : ""), choice, error, !aboard || docking || !enough);
-                break;
-            case Screen.End: view.Menu("CRÉDITOS", "OVERBORNE · FIN\nProyecto TIF IDSE / UNSA\nArte, diseño y programación · Equipo Overborne\nMotor · freesound_community\n\nGracias por jugar.", choice, error, false, "Volver al menú principal"); break;
-            default: view.Cinematic(screen, 0); break;
+            case Screen.End: view.Menu("CRÉDITOS",
+                "No siempre podremos cambiar el mundo. Pero siempre podemos hacer algo para mejorar la vida de alguien más.\n\n" +
+                "OVERBORNE · Proyecto TIF IDSE / UNSA\nIntroducción al software del entretenimiento · Equipo Overborne\nMotor · freesound_community",
+                choice, error, false, "Volver al menú principal"); break;
         }
     }
 
     void Navigate(Vector2Int direction)
     {
-        if (screen == Screen.Chart)
-        {
-            if (direction.x != 0)
-            {
-                int i = Mathf.Clamp(Array.IndexOf(locations, selected) + direction.x, 0, locations.Length - 1);
-                if (Visible(locations[i])) selected = locations[i];
-                Render();
-                return;
-            }
-            var axis = ((Vector2)direction).normalized;
-            var best = selected;
-            float score = float.PositiveInfinity;
-            foreach (var location in locations)
-            {
-                if (!Visible(location)) continue;
-                var delta = location.chartPosition - selected.chartPosition;
-                float alignment = Vector2.Dot(delta.normalized, axis);
-                if (alignment < .3f) continue;
-                float distance = delta.magnitude / (alignment * alignment);
-                if (!routes.Any(route => route.Connects(selected, location))) distance += 2;
-                if (distance >= score) continue;
-                best = location;
-                score = distance;
-            }
-            selected = best;
-        }
-        else if (screen == Screen.Settings && choice <= 3 && direction.x != 0)
+        if (screen is Screen.Chart or Screen.Connection) return;
+        if (screen == Screen.Settings && choice <= 3 && direction.x != 0)
             AdjustVolume(direction.x);
         else
         {
             int count = screen switch
             {
                 Screen.Title => 5, Screen.Settings => 8, Screen.Pause => 4,
-                Screen.Replace or Screen.Quit or Screen.Leave or Screen.Travel or Screen.Donate => 2, _ => 1
+                Screen.Replace or Screen.Quit or Screen.Leave or Screen.Donate => 2, _ => 1
             };
             int first = screen == Screen.Title && !ship.HasSave ? 1 : 0;
             int step = direction.y != 0 ? direction.y : direction.x;
             choice = first + (choice - first + step + count - first) % (count - first);
         }
-        if (screen is not (Screen.Intro or Screen.Dialogue)) Render();
+        Render();
     }
 
     void Confirm()
@@ -464,15 +536,13 @@ public sealed partial class ChapterSession : MonoBehaviour
                     case 4: Show(Screen.Quit); break;
                 }
                 break;
-            case Screen.Intro: Enter(current); break;
-            case Screen.Dialogue: AdvanceLine(false); break;
             case Screen.Donate: if (choice == 1) Donate(); else Back(); break;
             case Screen.Pause:
                 parent = Screen.Pause;
                 switch (choice)
                 {
                     case 0: Show(Screen.Game); break;
-                    case 1: if (crew.Passenger) Render(Objective()); else OpenChart(Screen.Pause); break;
+                    case 1: OpenChart(Screen.Pause); break;
                     case 2: Show(Screen.Settings); break;
                     case 3: Show(Screen.Leave); break;
                 }
@@ -499,8 +569,6 @@ public sealed partial class ChapterSession : MonoBehaviour
                 else if (ship.Save(out string error)) ReturnToTitle();
                 else Show(Screen.Leave, error);
                 break;
-            case Screen.Chart: if (HasRoute(selected)) Show(Screen.Travel); break;
-            case Screen.Travel: if (choice == 1) Travel(); else Back(); break;
             case Screen.End: ReturnToTitle(); break;
         }
     }
@@ -509,15 +577,12 @@ public sealed partial class ChapterSession : MonoBehaviour
     {
         switch (screen)
         {
-            case Screen.Intro: Enter(current); break;
-            case Screen.Dialogue: AdvanceLine(true); break;
             case Screen.Donate: Show(Screen.Game); break;
             case Screen.End: ReturnToTitle(); break;
             case Screen.Pause: Show(Screen.Game); break;
             case Screen.Chart or Screen.Settings or Screen.Credits or Screen.Leave or Screen.Replace or Screen.Quit:
                 Show(parent);
                 break;
-            case Screen.Travel: Show(Screen.Chart); break;
         }
     }
 
@@ -548,6 +613,7 @@ public sealed partial class ChapterSession : MonoBehaviour
             crew.BeaconReached -= OnBeacon;
             crew.ModeChanged -= OnMode;
             crew.Retried -= Retry;
+            crew.CapsuleReleased -= ReleaseCapsule;
         }
         menuInput?.Dispose();
         sound?.Dispose();

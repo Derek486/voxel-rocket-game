@@ -10,8 +10,8 @@ Tutorial terrestre contextual: explorar, salto, recuperar recursos, melee y apun
 Construye escena con plantilla, objetivos, spawns, encuentros, ambientación, transiciones, checkpoint, flags y diálogos del guion. Reutiliza assets y sistemas; registra placeholders y presupuestos de contenido. Prueba desde entrada real y Playground.
 
 ## Criterios de aceptación
-- Ren capturado, nave lista y receptor disponible; desbloquear ascenso. No permitir despegar antes del hito ni repetir captura al revisitar.
-- Pruebas de muerte/reinicio (si aplica), carga, transición, entrada directa de desarrollo y revisita según mapa.
+- Ren capturado, nave lista y receptor disponible. No permitir despegar antes del hito ni repetir la captura al continuar.
+- Pruebas de muerte/reinicio, carga, despegue físico y entrada de desarrollo.
 - No objetivos huérfanos, referencias rotas ni recursos obligatorios inaccesibles.
 
 ## Entrega

@@ -58,8 +58,8 @@ internal sealed class CrewHud : IDisposable
     internal void Update(bool visible, string chapterNotice, bool canRecover)
     {
         bool pilot = crew.Mode == CrewSession.TravelMode.Pilot;
-        Display(ground, visible && !pilot);
-        Display(flight, visible && pilot);
+        Display(ground, visible && !pilot && !crew.Passenger);
+        Display(flight, visible && pilot && !crew.EscapePod);
         if (!visible) { Display(context, false); return; }
 
         string action = null;
@@ -72,9 +72,10 @@ internal sealed class CrewHud : IDisposable
             Display(shieldWarning, ship.Shield <= 0);
             Display(hullWarning, ship.Integrity01 <= .25f);
             Display(fuelWarning, ship.Flight.Fuel01 <= .2f);
-            action = crew.FlightOnly ? null : ship.Flight.Docking ? "Atraque en curso…" :
+            action = crew.CapsuleReleaseReady ? "[E] Expulsar la cápsula" :
+                crew.FlightOnly ? null : ship.Flight.Docking ? "Atraque en curso…" :
                 ship.Boarding.Parked ? (crew.Actor.Healing ? "Curando…" : "[E] Desembarcar") :
-                ship.Flight.CanDock ? "[E] Estacionar" : null;
+                ship.Flight.CanDock ? (crew.EscapePod ? "[E] Aterrizar" : "[E] Estacionar") : null;
         }
         else
         {

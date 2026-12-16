@@ -87,6 +87,7 @@ public class NaveController : MonoBehaviour
     private Vector3 posicionInicial;
     private Quaternion rotacionInicial;
     internal bool Docking => atraqueAsistido;
+    internal bool AllowBoost { get; set; } = true;
 
     internal bool CanDock => !Docking && VueloHabilitado && Estado != NavigationState.Grounded &&
         rb.linearVelocity.sqrMagnitude <= 16 && CubiertaBajoElCasco();
@@ -198,7 +199,7 @@ public class NaveController : MonoBehaviour
             if (VueloHabilitado && EntradaPilotoHabilitada && !Docking)
             {
                 LeerDireccion(move.ReadValue<Vector2>());
-                solicitaBoost = boost.IsPressed();
+                solicitaBoost = AllowBoost && boost.IsPressed();
                 solicitudFreno = Mathf.Clamp01(brake.ReadValue<float>());
             }
         }

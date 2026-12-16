@@ -11,7 +11,7 @@ Construye escena con plantilla, objetivos, spawns, encuentros, ambientación, tr
 
 ## Criterios de aceptación
 - Pista Kael y navegación desbloqueadas, servicios reutilizables sin repetir diálogo obligatorio.
-- Pruebas de muerte/reinicio (si aplica), carga, transición, entrada directa de desarrollo y revisita según mapa.
+- Pruebas de aproximación, aterrizaje, carga, conexión a Kael y entrada de desarrollo.
 - No objetivos huérfanos, referencias rotas ni recursos obligatorios inaccesibles.
 
 ## Entrega

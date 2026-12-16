@@ -16,10 +16,13 @@ public static class ChapterValidation
     {
         RequireBatch();
         var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
-        if (scenes.Length != 1 || scenes[0] != ChapterBuilder.ScenePath)
-            throw new InvalidOperationException("El perfil debe incluir sólo la escena de campaña.");
+        if (scenes.Length != 13 || scenes[0] != ChapterBuilder.ScenePath)
+            throw new InvalidOperationException("El perfil debe incluir la escena de campaña y sus doce paisajes.");
         EditorSceneManager.OpenScene(scenes[0]);
-        Object.FindAnyObjectByType<ChapterSession>().ValidateGraph();
+        var session = Object.FindAnyObjectByType<ChapterSession>();
+        session.ValidateGraph();
+        if (!scenes.Skip(1).SequenceEqual(session.Locations.Select(zone => zone.sceneryScene)))
+            throw new InvalidOperationException("Los paisajes del perfil no coinciden con el orden de la expedición.");
         string directory = Environment.GetEnvironmentVariable("OVERBORNE_BUILD_DIR") ?? "Builds/Linux";
         Directory.CreateDirectory(directory);
         var result = BuildPipeline.BuildPlayer(scenes, Path.Combine(directory, "Overborne.x86_64"),

@@ -5,13 +5,17 @@ public sealed class ResourcePickup : WorldInteraction
     [SerializeField] ResourceDefinition resource;
     [SerializeField, Min(1)] int amount = 1;
     [SerializeField] string saveId;
+    [SerializeField] bool physicalPresentation;
     int? remaining;
     string prompt;
 
     public ResourceDefinition Item => resource;
     internal string SaveId => saveId;
     internal int Available => remaining ?? amount;
-    void Awake() => PickupPresentation.Attach(transform);
+    void Awake()
+    {
+        if (!physicalPresentation) PickupPresentation.Attach(transform);
+    }
     public override string Prompt(CrewSession crew) =>
         crew.CanExplore ? prompt ??= $"Recoger {resource.nombre} ×{Available}" : null;
 

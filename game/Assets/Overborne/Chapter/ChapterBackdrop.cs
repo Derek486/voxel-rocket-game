@@ -1,27 +1,52 @@
+using System;
 using UnityEngine;
 
 [DefaultExecutionOrder(30)]
 public sealed class ChapterBackdrop : MonoBehaviour
 {
+    [Serializable]
+    public struct AtmosphereSpan
+    {
+        public ChapterLocation Zone;
+        public float FromCameraY, ToCameraY;
+    }
+
     [SerializeField] CameraController rig;
     [SerializeField] ShipUpgradeCatalog catalog;
     [SerializeField] ShipVisualAssembler outcast;
-    [SerializeField] Transform skyline, stars, beyond, pursuers, gateway;
+    [SerializeField] Transform stars;
+    [SerializeField] AtmosphereSpan[] atmospheres = Array.Empty<AtmosphereSpan>();
+
+    static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+    static readonly Color HighAir = new(.14f, .22f, .31f);
+    static readonly Color Orbit = new(.017f, .025f, .048f);
     Camera cameraView;
     ChapterLocation location;
     Vector3[] layerOrigins;
+    AtmosphereSpan span;
+    MaterialPropertyBlock tint;
+    (MeshRenderer Renderer, Color[] Colors)[] atmosphericLayers;
+    float lastMix;
     bool reduced;
 
-    void Awake() => cameraView = rig.GetComponent<Camera>();
+    void Awake()
+    {
+        cameraView = rig.GetComponent<Camera>();
+        tint = new MaterialPropertyBlock();
+    }
     internal void SetReducedMotion(bool quiet) => reduced = quiet;
+
+#if UNITY_EDITOR
+    public void ConfigureAtmospheres(AtmosphereSpan[] configured) => atmospheres = configured;
+#endif
 
     internal void Stage(ChapterSession.Screen screen, ShipUpgradeState levels)
     {
+        RestoreParallax();
         gameObject.SetActive(true);
         location = null;
+        span = default;
         rig.enabled = false;
-        outcast.gameObject.SetActive(true);
-        stars.gameObject.SetActive(true);
         outcast.AssembleDisplay(catalog, levels, true);
         Tick(screen, 0, reduced);
     }
@@ -29,101 +54,105 @@ public sealed class ChapterBackdrop : MonoBehaviour
     internal void Tick(ChapterSession.Screen screen, float t, bool quiet)
     {
         reduced = quiet;
-        bool intro = screen == ChapterSession.Screen.Intro;
         bool ending = screen == ChapterSession.Screen.End;
         outcast.gameObject.SetActive(!ending);
-        stars.gameObject.SetActive(!ending);
-        beyond.gameObject.SetActive(ending);
-        skyline.gameObject.SetActive(intro && t < 10);
-        pursuers.gameObject.SetActive(intro && t < 11);
-        gateway.gameObject.SetActive(false);
-        float drift = quiet ? 0 : Mathf.Sin(Time.unscaledTime * .34f);
-        Vector3 shipPosition, focus;
-        float scale, roll, thrust;
-        if (intro)
-        {
-            if (t < 5.5f)
-            {
-                shipPosition = new(-13 + t * 2.9f, -3.5f + t * .24f, 0);
-                focus = shipPosition + new Vector3(3, 1.2f, 0);
-                scale = 8.4f;
-                roll = 8;
-                thrust = .42f;
-            }
-            else
-            {
-                float climb = t - 5.5f;
-                shipPosition = new(3 + climb * .7f, Mathf.Min(18, -2 + Mathf.Min(5, climb) * 2.9f + Mathf.Max(0, climb - 5) * 2), 0);
-                focus = shipPosition + new Vector3(-1.9f, -.25f, 0);
-                scale = climb < 4 ? 8f : 9.6f;
-                roll = climb < 5 ? 31 : 13;
-                thrust = .79f;
-            }
-            pursuers.localPosition = shipPosition + new Vector3(-8.2f - Mathf.Max(0, t - 5), .45f, 1.1f);
-        }
-        else if (ending)
-        {
-            float travel = screen == ChapterSession.Screen.End ? 1 : Mathf.Clamp01(t / 10);
-            shipPosition = new(-8 + travel * 17.7f, .3f + travel * 4, 0);
-            focus = new(4.5f + travel * 2, 2.1f, 0);
-            scale = 8.6f;
-            roll = 15;
-            thrust = .52f + travel * .28f;
-        }
-        else
-        {
-            shipPosition = new(6.5f, .6f + drift * .34f, 0);
-            focus = new(0, .4f, 0);
-            scale = 8.2f;
-            roll = -3 + drift * 2;
-            thrust = .22f + drift * .06f;
-        }
-        if (quiet) roll = 0;
-        outcast.transform.localPosition = shipPosition;
-        outcast.transform.localRotation = Quaternion.Euler(14, -18, roll);
-        outcast.Animate(Time.unscaledDeltaTime, false, false, 1, 1, thrust, 0, 0);
-        (ending ? beyond : stars).localPosition = new Vector3(drift * .7f, 0, 0) + focus * .16f;
-        cameraView.orthographicSize = scale;
-        cameraView.backgroundColor = intro && t < 10 ? new Color(.086f, .12f, .19f) : new Color(.018f, .027f, .068f);
+        stars.gameObject.SetActive(true);
+        float drift = quiet ? 0 : Mathf.Sin(t * .34f);
+        outcast.transform.localPosition = new Vector3(6.5f, .6f + drift * .34f, 0);
+        outcast.transform.localRotation = Quaternion.Euler(14, -18, quiet ? 0 : -3 + drift * 2);
+        if (!ending) outcast.Animate(Time.unscaledDeltaTime, false, false, 1, 1, .22f + drift * .06f, 0, 0);
+        Vector3 focus = ending ? new(4.5f, 2.1f, 0) : new(0, .4f, 0);
+        stars.localPosition = new Vector3(drift * .7f, 0, 0) + focus * .16f;
+        cameraView.orthographicSize = ending ? 8.6f : 8.2f;
+        cameraView.backgroundColor = Orbit;
         Vector3 direction = new(0, .15f, -1);
         cameraView.transform.SetPositionAndRotation(transform.TransformPoint(focus) + direction * 24,
             Quaternion.LookRotation(-direction, Vector3.up));
     }
 
-    internal void Frame(Vector3 focus, float size, float t)
-    {
-        var direction = new Vector3(0, .24f, -1);
-        cameraView.orthographicSize = size + (reduced ? 0 : .28f * Mathf.Exp(-t));
-        cameraView.transform.SetPositionAndRotation(focus + direction * 15, Quaternion.LookRotation(-direction));
-        rig.Snap();
-    }
-
     internal void Follow(ChapterLocation next)
     {
-        if (location != null)
-            for (int i = 0; i < location.parallaxLayers.Length; i++)
-                location.parallaxLayers[i].localPosition = layerOrigins[i];
+        RestoreParallax();
         location = next;
-        layerOrigins = System.Array.ConvertAll(next.parallaxLayers, layer => layer.localPosition);
+        layerOrigins = Array.ConvertAll(next.parallaxLayers, layer => layer.localPosition);
+        span = Array.Find(atmospheres, entry => entry.Zone == next);
+        lastMix = -1;
+        atmosphericLayers = null;
+        if (span.Zone != null && next.parallaxLayers.Length >= 3)
+        {
+            atmosphericLayers = new (MeshRenderer, Color[])[3];
+            for (int i = 0; i < atmosphericLayers.Length; i++)
+            {
+                var renderer = next.parallaxLayers[i].GetComponentInChildren<MeshRenderer>();
+                atmosphericLayers[i] = (renderer, Array.ConvertAll(renderer.sharedMaterials, material => material.color));
+            }
+        }
         rig.enabled = true;
-        cameraView.backgroundColor = new Color(.019f, .029f, .058f);
-        // Backdrop is offset from all gameplay locations; keep this director alive for parallax.
+        cameraView.backgroundColor = ClearColor(next.id);
         outcast.gameObject.SetActive(false);
-        skyline.gameObject.SetActive(false);
         stars.gameObject.SetActive(false);
-        beyond.gameObject.SetActive(false);
-        pursuers.gameObject.SetActive(false);
-        gateway.gameObject.SetActive(false);
+    }
+
+    void RestoreParallax()
+    {
+        if (location == null) return;
+        for (int i = 0; i < layerOrigins.Length; i++)
+            location.parallaxLayers[i].localPosition = layerOrigins[i];
+    }
+
+    static Color ClearColor(string id) => id switch
+    {
+        "tierra" => new(.34f, .32f, .29f),
+        "regreso" => new(.42f, .43f, .39f),
+        "orbita" => HighAir,
+        "nox" => new(.044f, .037f, .066f),
+        "ader" => new(.044f, .035f, .050f),
+        "ciudadela" => new(.030f, .020f, .045f),
+        "neral" => new(.071f, .047f, .044f),
+        "eryon" => new(.028f, .062f, .064f),
+        _ => Orbit
+    };
+
+    void MixLayer(int index, float opacity)
+    {
+        var (renderer, colors) = atmosphericLayers[index];
+        renderer.enabled = opacity > .003f;
+        if (!renderer.enabled) return;
+        for (int i = 0; i < colors.Length; i++)
+        {
+            var color = colors[i];
+            color.a *= opacity;
+            tint.SetColor(BaseColor, color);
+            renderer.SetPropertyBlock(tint, i);
+        }
     }
 
     void LateUpdate()
     {
         if (location == null || Time.timeScale == 0) return;
-        Vector3 travel = cameraView.transform.position - location.Origin;
-        if (Mathf.Abs(travel.x) > 160) return; // Cutaway interior has its own set.
-        for (int i = 0; i < location.parallaxLayers.Length; i++)
+        Vector3 travel = location.transform.InverseTransformPoint(cameraView.transform.position);
+        if (Mathf.Abs(travel.x) > 175) return;
+        float mix = 0;
+        if (atmosphericLayers != null)
         {
-            float depth = reduced ? 0 : .22f + i * .15f;
+            mix = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(span.FromCameraY, span.ToCameraY, travel.y));
+            if (Mathf.Abs(mix - lastMix) > .001f || (mix != lastMix && (mix == 0 || mix == 1)))
+            {
+                bool ascent = location.id == "orbita";
+                float ground = location.id == "regreso" ? mix : 1 - mix;
+                float upperAir = ascent ? 1 - mix : 1 - ground * .65f;
+                cameraView.backgroundColor = ascent ? Color.Lerp(HighAir, Orbit, mix)
+                    : Color.Lerp(HighAir, ClearColor(location.id), ground);
+                MixLayer(0, ascent ? mix : (1 - ground) * .20f);
+                MixLayer(1, ascent ? 0 : ground);
+                MixLayer(2, upperAir);
+                lastMix = mix;
+            }
+        }
+        for (int i = 0; i < layerOrigins.Length; i++)
+        {
+            float ground = location.id == "regreso" ? mix : 1 - mix;
+            float depth = reduced ? 0 : i == 0 ? .2f : i == 1 ? .42f : Mathf.Lerp(.18f, .36f, ground);
             location.parallaxLayers[i].localPosition = layerOrigins[i] + new Vector3(travel.x * depth, travel.y * depth, 0);
         }
     }

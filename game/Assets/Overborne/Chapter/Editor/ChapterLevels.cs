@@ -16,20 +16,20 @@ internal sealed partial class ChapterBuilder
         Model(t, "Velas de comunicaciones", "Satelite_Chatarra", new Vector3(12, 4, 9), 5.4f);
         Model(t, "Reflector fuera de servicio", "Satelite_Chatarra", new Vector3(-25, 12, 13), 3.1f);
         Supply(zone, "archivo", "fuel", 2, 0, 1);
-        TradingStations.OrbitCache(t, steel, amber);
-        Flight(zone,"ascenso",new(4,13,0),"WASD · atraviesa el aro cian",
+        TradingStations.OrbitCache(t, steel, amber, physicalPresentation: true);
+        Flight(zone,"ascenso",new(4,31,0),"Gana altura entre las nubes",
             "VENN · RADIO|Suelta los mandos para estabilizarte. Mayús da impulso, pero consume más combustible. Espacio frena.",
             "BEL|Veo una patrulla. Intentaré perderla.",
             "VENN · RADIO|Apunta con el ratón. Clic izquierdo o G dispara. Si te alcanzan, evita el siguiente pulso para recargar el escudo.");
-        var pursuit = Flight(zone,"persecucion",new(36,8,0),"Cruza el último aro",
+        var pursuit = Flight(zone,"persecucion",new(41,34,0),"Sal de la atmósfera",
             "VENN · RADIO|Ya casi… Sera sabrá…",
             "RECEPTOR|Señal perdida.",
             "BEL|Así que eso es la Tierra. Desde aquí ni siquiera se ven las alambradas.",
-            "O V E R B O R N E|Vesper al alcance. Abre la carta con M.");
-        Patrol(zone,pursuit,new(15,12,0),20,6);
-        Patrol(zone,pursuit,new(28,8,0),15,7);
-        Hazard(t,"Turbulencia",new(21,16,0),new(4,2,3),amber,false,6);
-        Model(t,"Restos de antena","Satelite_Chatarra",new(21,16,1),3);
+            "O V E R B O R N E|Vesper al alcance.");
+        Patrol(zone,pursuit,new(15,36,0),20,6);
+        Patrol(zone,pursuit,new(28,32,0),15,7);
+        Hazard(t,"Turbulencia",new(21,40,0),new(4,2,3),amber,false,6);
+        Model(t,"Restos de antena","Satelite_Chatarra",new(21,40,1),3);
     }
 
     void Vesper(ChapterLocation zone)
@@ -52,8 +52,6 @@ internal sealed partial class ChapterBuilder
         Crates(t, (8, 0), (19, 0), (30, .6f), (48, 1.35f), (58, 1.35f));
         Rail(t, 12, 22.5f, -8, 0, trim);
         Rail(t, 40, 51, -8, 1.35f, trim);
-        Sign(t, "V E S P E R   /   ADUANA ORBITAL", 8, 3.3f, 2.68f, cyan);
-        Sign(t, "CUBIERTA DE CARGA     →", 39, 3.8f, 2.68f, cyan);
         TradingStations.Vesper(t, steel, trim, cyan, amber);
         Supply(zone, "salvamento", "scrap", 24, 10, 0);
         Supply(zone, "repuesto", "repair", 2, 14, 0);
@@ -63,10 +61,8 @@ internal sealed partial class ChapterBuilder
         Supply(zone, "circuitos", "electronics", 8, 44, 1.35f);
         Supply(zone, "calibración", "ore", 7, 56, 1.35f);
         Supply(zone, "consola", "basalt", 8, 63, 1.35f);
-        Sign(t, "COMEDOR COMÚN     /     TURNO 3", 15, 2.9f, 2.5f, amber);
         Civilian(t,"Comerciante",new(16.6f,0,-2.85f),trim);
         Civilian(t,"Estibadora",new(13,0,-3),rust);
-        Sign(t, "BAÚL ←    /    INGENIERÍA", 3, 2.1f, 1.4f, amber);
         Cube(t, "Mesa de reparto", new(15,.82f,-2), new(5,.15f,1.2f), ivory);
         for (int i = 0; i < 6; i++)
             Cube(t, "Ración para llevar", new(13 + i * .7f,1,-2), new(.45f,.2f,.35f), i % 2 == 0 ? amber : rust);
@@ -130,7 +126,6 @@ internal sealed partial class ChapterBuilder
         Checkpoint(t, 33, 1.4f);
         Supply(zone, "carga-abandonada", "electronics", 7, 42, 1.4f);
         Supply(zone, "almacén", "ore", 6, 53, 1.4f);
-        Sign(t, "KAEL   /   REFUGIO MINERO 07", 57, 3.15f, 1.7f, amber);
         var sweep = Flight(zone,"dique",new(-13,5,0),"Vuelve sobre las luces del dique",
             "TRANSPORTE · SOCORRO|Perdimos un depósito al cruzar el cinturón. ¿Alguien puede cedernos combustible?",
             "BEL|Sera, si me detengo y el convoy sale…",
@@ -142,7 +137,6 @@ internal sealed partial class ChapterBuilder
         Beat(zone,"combate",ChapterAction.Clear,"Despeja el dique minero. La ayuda al transporte es opcional.");
         var sos = Group(t, "Transporte a la deriva", Vector3.zero);
         zone.distress = sos.gameObject;
-        Sign(sos,"SOS   /   TRANSPORTE 16",10,2.4f,1.3f,amber);
         Model(sos,"Transporte averiado","Satelite_Chatarra",new(11,1.7f,4),4);
         Relay(zone,9,0,"auxilio","Auxiliar al transporte · 8 de combustible (opcional)");
         Relay(zone,60,1.4f,"registro","Consultar el registro de traslados →",
@@ -154,6 +148,7 @@ internal sealed partial class ChapterBuilder
     {
         var t = zone.transform;
         Dock(zone, -4, 0);
+        TradingStations.Neral(t, steel, trim, cyan, amber);
         StoneShelf(t, 4, 18, 0, ash);
         StoneShelf(t, 20, 31, .65f, ash);
         StoneShelf(t, 33, 48, 1.35f, ash);
@@ -204,6 +199,7 @@ internal sealed partial class ChapterBuilder
     {
         var t = zone.transform;
         Dock(zone, -4, 0);
+        TradingStations.K17(t, steel, trim, violet, amber);
         Deck(t, 5, 18, 0);
         Deck(t, 20.2f, 34, .45f);
         Deck(t, 36.4f, 47, .45f);
@@ -214,8 +210,6 @@ internal sealed partial class ChapterBuilder
             Cube(t, "Conducto de emergencia", new Vector3(7 + i * 9.7f, 2.4f + .4f * (i % 2), 2.05f),
                 new Vector3(10, .23f, .4f), i % 3 == 0 ? amber : rust);
         Crates(t, (12, 0), (22, .45f), (39, .45f), (54, 1.2f), (68, 1.2f), (84, 1.2f));
-        Sign(t, "K–17   //   INTERROGATORIOS", 12, 3.15f, 2.65f, violet);
-        Sign(t, "ARCHIVO DE INCIDENTES   →", 69, 3.45f, 2.65f, amber);
         Hazard(t, "Cables en arco", new Vector3(30, .85f, -4), new Vector3(2.9f, .65f, 4.2f), amber, true, 20);
         Hazard(t, "Fuga de reactor", new Vector3(60, 1.6f, -4), new Vector3(2.15f, .55f, 4.3f), amber, true, 20);
         Supply(zone, "placas", "scrap", 22, 9, 0);
@@ -258,7 +252,6 @@ internal sealed partial class ChapterBuilder
         }
         Hazard(t, "Descarga de la geoda", new Vector3(15, .43f, -4), new Vector3(2, .64f, 4.2f), emerald, true, 22);
         Hazard(t, "Emisión del santuario", new Vector3(43, 1.66f, -3.1f), new Vector3(3.6f, .65f, 6), emerald, true, 22);
-        Sign(t,"REFUGIO   /   CORREDOR CIVIL",76,5,1.8f,cyan);
         Supply(zone, "cartucho", "fuel", 2, 10, 0);
         Supply(zone, "geoda", "ore", 13, 24, .55f);
         Supply(zone, "enclave", "crystal", 5, 37, 1.25f);
@@ -279,9 +272,24 @@ internal sealed partial class ChapterBuilder
         Enemy(zone,"segunda-linea","Penitent_Watcher",70,2.5f,EnemyRank.Veteran,-5,delay:6);
         Enemy(zone,"flagelante","Penitent_Flagellant",86,2.5f,EnemyRank.Veteran,delay:13);
         Defend(zone,meeting,"Protege la evacuación cerca de Sera",20,
-            "SERA|Último transporte fuera. Toma este módulo. Abre el relé K-17.",
+            "SERA|Las familias están a bordo. Las naves esperan bajo la cubierta del refugio.",
+            "BEL|Vuelvo al Outcast. Las acompañaré hasta que crucen.",
             "BEL|¿Por qué me ayudas? Ni siquiera me conocías.",
             "SERA|Porque si nadie ayuda a nadie, ellos ya ganaron.");
+        var escort = Flight(zone,"espacio",new(78,21,0),"Escolta a los transportes civiles",
+            "SERA · RADIO|Transportes a salvo. Ya tienes el módulo que abre el relé K-17.");
+        Patrol(zone,escort,new(34,19,0),20,8);
+        Patrol(zone,escort,new(57,16,0),25,9);
+        zone.transports = Group(t, "Transportes de evacuación", new(26,9,3));
+        for (int i = 0; i < 2; i++)
+        {
+            var shuttle = Group(zone.transports, "Transporte civil", new(-i*6, -i*2.5f, 0));
+            Cube(shuttle,"Bodega presurizada",Vector3.zero,new(3.9f,1.4f,1.6f),trim);
+            Cube(shuttle,"Cabina",new(1.65f,.3f,-.25f),new(1.6f,.86f,1.6f),ivory);
+            Cube(shuttle,"Ventanilla",new(1.68f,.32f,-1.08f),new(.8f,.38f,.15f),cyan);
+            Cube(shuttle,"Motor auxiliar",new(-2.09f,0,0),new(.6f,.57f,1.4f),amber);
+        }
+        zone.transports.gameObject.SetActive(false);
         Change(zone,Cube(t,"Restos del ataque",new(82,2.84f,-1),new(4,.68f,1.4f),ash),"combate",true);
     }
 
@@ -299,14 +307,16 @@ internal sealed partial class ChapterBuilder
         Rail(t, 68, 78, -8, 2.6f, trim);
         Rail(t, 86, 97, -8, 2.6f, trim);
         Model(t, "Borde del Umbral", "Portal_Ascenso", new Vector3(90, 2.5f, 3.4f), 5.7f);
-        Sign(t,"DETENCIÓN   /   14   →",28,3.7f,.5f,amber);
-        Sign(t,"ARCHIVO CENTRAL   →",71,5,.5f,violet);
         Deck(t,16,33,.3f);
         Cube(t,"Pasarela de mantenimiento",new(40,.98f,-7),new(18,.5f,1.75f),trim,true);
         Hazard(t, "Pulso del puente", new Vector3(39, 1.63f, -3.8f), new Vector3(2.1f, .55f, 4.1f), violet, true, 20);
         Supply(zone, "reserva", "fuel", 2, 4, 0);
         Supply(zone, "sellador", "repair", 1, 8, 0);
         Supply(zone, "enfermería", "medkit", 3, 26, .6f);
+        var approach = Flight(zone,"aproximacion",new(-16,7,0),"Entra por el corredor de mantenimiento",
+            "REN · GRABACIÓN|La puerta de mantenimiento usa una frecuencia de servicio. Si alcanza a alguien, es por abajo.",
+            "BEL|Veo el muelle bajo la estructura. Voy a bajar.");
+        Patrol(zone,approach,new(-26,16,0),27,10);
         Enemy(zone,"vigía-del-dique","Penitent_Watcher",14,0,EnemyRank.Veteran,beat:"ciudadela.acceso");
         Enemy(zone,"flotante-del-puente","Floating_Sentinel",36,1.25f,EnemyRank.Veteran,beat:"ciudadela.acceso");
         Beat(zone,"acceso",ChapterAction.Clear,"Entra por mantenimiento. Neutraliza a los dos guardias.");
@@ -321,7 +331,6 @@ internal sealed partial class ChapterBuilder
             "REN|¿Bel?",
             "BEL|Eres un idiota.",
             "REN|Supongo que encontraste un reactor.",
-            "CELDA 14|Ren intenta levantarse. Bel lo sostiene. Durante un momento ninguno de los dos suelta al otro.",
             "REN|El archivo central tiene las claves. Sin ellas no sabrán adónde llevan a los demás.",
             "BEL|Bien. Vamos juntos.");
         var atArchive = Civilian(t,"Ren",new(81,2.6f,-2.8f),rust);
@@ -350,7 +359,7 @@ internal sealed partial class ChapterBuilder
             "REN|Llevo el dispositivo. Te espero en la nave.");
         Beat(zone,"salida",ChapterAction.Board,"Regresa al hangar con Ren y embarca ←",
             "REN|Archivos a salvo. Estoy contigo.",
-            "BEL|Vamos a casa. Abre la carta y confirma la última trayectoria.");
+            "BEL|Vamos a casa. Sujeta el dispositivo; cruzaremos por encima del hangar.");
     }
 
     void Supply(ChapterLocation zone, string id, string item, int amount, float x, float y, float z = Walkway, Transform parent = null)
@@ -363,6 +372,7 @@ internal sealed partial class ChapterBuilder
         Set(action, "resource", resource);
         Set(action, "amount", amount);
         Set(action, "saveId", $"{zone.id}-{id}");
+        Set(action, "physicalPresentation", true);
         var visual = Group(pickup, "Suministro", Vector3.down * .58f);
         switch (item)
         {
@@ -380,7 +390,6 @@ internal sealed partial class ChapterBuilder
                 Cube(visual, "Indicador", new Vector3(0,.31f,-.267f), new Vector3(.44f,.11f,.035f), fuel ? rust : item == "repair" ? emerald : cyan);
                 break;
         }
-        Cube(visual, "Marcador de recogida", new Vector3(0,.77f,0), new Vector3(.10f,.10f,.10f), cyan);
     }
 
     void Checkpoint(Transform t, float x, float y)
@@ -428,7 +437,7 @@ internal sealed partial class ChapterBuilder
     void Dock(ChapterLocation zone, float x, float y)
     {
         var t = zone.transform;
-        zone.landingDeck = Deck(t, x - 8.5f, x + 9, y);
+        zone.landingDeck = zone.id == "tierra" ? EarthDeck(t, x - 8.5f, x + 9, y) : Deck(t, x - 8.5f, x + 9, y);
         for (int i = 0; i < 7; i++)
         {
             Cube(t, "Guía de aproximación", new Vector3(x - 3.8f + i * 1.24f, y + .026f, -2.75f),
@@ -499,13 +508,6 @@ internal sealed partial class ChapterBuilder
             if (Mathf.RoundToInt((x - start) / spacing) % 2 == 0)
                 LightAt(t, new Vector3(x + 1.25f,ceiling*.82f,1.3f), signal.color, 4, 8);
         }
-    }
-
-    void Sign(Transform t, string text, float x, float y, float z, Material signal)
-    {
-        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        var label = new PlaygroundFactory { Font = font }.Text(t, text, new Vector3(x, y, z - .17f), .43f, signal.color);
-        label.fontStyle = FontStyle.Bold;
     }
 
     void Arch(Transform t, float x, float y, Material signal, bool immense)
