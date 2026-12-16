@@ -501,8 +501,8 @@ public sealed partial class ChapterSession : MonoBehaviour
                 "- Juan Sergio Zeballos Perez\n\n" +
                 "- Max Edu Ramirez Ccahuana\n\n" +
                 "- Juan José Condori Pinto\n\n" +
-                "- Alvaro Gustavo Suasaca Pacompia" +
-                "\nMotor · freesound_community",
+                "- Alvaro Gustavo Suasaca Pacompia\n\n" +
+                "Motor · freesound_community",
                 choice, error, false, "Volver al menú principal"); break;
         }
     }
