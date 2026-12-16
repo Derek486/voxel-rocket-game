@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ff2d25c78f46be6aa5bfc933c943bb5, type: 3}
+  m_Name: Cap1_WaveSet_Ruinas
+  m_EditorClassIdentifier: Assembly-CSharp::Cap1WaveSetDefinition
+  waves:
+  - waveTitle: "Oleada 1 \xB7 Patrulla Avanzada"
+    delayBeforeWave: 1.2
+    enemies:
+    - enemyPrefab: {fileID: 4224824502466096324, guid: 2c8d47da0548a4ed787e558d53f9941e, type: 3}
+      count: 2
+      isRanged: 0
+      hp: 55
+      speed: 4.7
+      damage: 12
+      creditReward: 12
+    - enemyPrefab: {fileID: 7520891096547726229, guid: f90c863530223ec5f948e2128fc75895, type: 3}
+      count: 2
+      isRanged: 1
+      hp: 50
+      speed: 3.6
+      damage: 13
+      creditReward: 16
+  - waveTitle: "Oleada 2 \xB7 Cerco Penitencial"
+    delayBeforeWave: 2
+    enemies:
+    - enemyPrefab: {fileID: 6620746820307415457, guid: 3f21c07e1c469d2c59d32e4038e59e42, type: 3}
+      count: 2
+      isRanged: 0
+      hp: 90
+      speed: 3.8
+      damage: 18
+      creditReward: 22
+    - enemyPrefab: {fileID: 3985426923319335270, guid: af00a276968028fac8431ce3509035f9, type: 3}
+      count: 2
+      isRanged: 1
+      hp: 60
+      speed: 4.6
+      damage: 14
+      creditReward: 18
+    - enemyPrefab: {fileID: 7520891096547726229, guid: f90c863530223ec5f948e2128fc75895, type: 3}
+      count: 1
+      isRanged: 1
+      hp: 55
+      speed: 3.6
+      damage: 14
+      creditReward: 16
+  - waveTitle: "Oleada 3 \xB7 Escuadra \xC9lite"
+    delayBeforeWave: 2.4
+    enemies:
+    - enemyPrefab: {fileID: 6598024058227728608, guid: eff9754bcdaa0a1b2879d9b9664a6d0c, type: 3}
+      count: 1
+      isRanged: 0
+      hp: 125
+      speed: 3.3
+      damage: 22
+      creditReward: 35
+    - enemyPrefab: {fileID: 2057843405233594254, guid: 91f6407d5ac8a6f6d830867e9a3c6158, type: 3}
+      count: 1
+      isRanged: 1
+      hp: 100
+      speed: 3.5
+      damage: 19
+      creditReward: 30
+    - enemyPrefab: {fileID: 4224824502466096324, guid: 2c8d47da0548a4ed787e558d53f9941e, type: 3}
+      count: 2
+      isRanged: 0
+      hp: 60
+      speed: 4.8
+      damage: 14
+      creditReward: 14
+    - enemyPrefab: {fileID: 6620746820307415457, guid: 3f21c07e1c469d2c59d32e4038e59e42, type: 3}
+      count: 1
+      isRanged: 0
+      hp: 85
+      speed: 3.9
+      damage: 18
+      creditReward: 22
+    - enemyPrefab: {fileID: 3985426923319335270, guid: af00a276968028fac8431ce3509035f9, type: 3}
+      count: 1
+      isRanged: 1
+      hp: 65
+      speed: 4.6
+      damage: 15
+      creditReward: 20
+  completionCredits: 90
+  bonusResource: {fileID: 11400000, guid: 67b18e54b6be314a6bcce16381c0dac1, type: 2}
+  bonusResourceAmount: 2

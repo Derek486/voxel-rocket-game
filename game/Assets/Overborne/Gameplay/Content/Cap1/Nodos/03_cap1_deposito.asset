@@ -21,5 +21,5 @@ MonoBehaviour:
   nextNodes:
   - {fileID: 11400000, guid: 1887a808948344f60aec5776c3b588ad, type: 2}
   - {fileID: 11400000, guid: 0c71719a5bca07d3880f341020fdecf1, type: 2}
-  sceneName: 
+  sceneName: Overborne_Cap1_Scavenge
   levelPrefab: {fileID: 0}

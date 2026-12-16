@@ -20,5 +20,5 @@ MonoBehaviour:
   normalizedPosition: {x: 0.32, y: 0.8}
   nextNodes:
   - {fileID: 11400000, guid: 747b324f1c4299d8daa3a57ee19b554b, type: 2}
-  sceneName: 
+  sceneName: Overborne_Cap1_Waves
   levelPrefab: {fileID: 0}

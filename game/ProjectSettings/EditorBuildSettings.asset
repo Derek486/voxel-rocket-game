@@ -14,4 +14,10 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Overborne/Escenas/Cap1/Overborne_Cap1_Flight.unity
     guid: f863d69a0662710dd803224db98c9944
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Cap1/Overborne_Cap1_Scavenge.unity
+    guid: 2eaae663e925293bd8f8bf21d7b7103c
+  - enabled: 1
+    path: Assets/Overborne/Escenas/Cap1/Overborne_Cap1_Waves.unity
+    guid: 85d5c05694f903ab397452e00a2a1ab8
   m_configObjects: {}

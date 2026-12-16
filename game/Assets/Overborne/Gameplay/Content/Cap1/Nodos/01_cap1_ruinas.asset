@@ -21,5 +21,5 @@ MonoBehaviour:
   nextNodes:
   - {fileID: 11400000, guid: 22fbd154047bd79b2bb499647773f98b, type: 2}
   - {fileID: 11400000, guid: ce3ee1a4dae44ad40a98aa374a5b7fd6, type: 2}
-  sceneName: 
+  sceneName: Overborne_Cap1_Waves
   levelPrefab: {fileID: 0}
